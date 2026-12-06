@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/osmium_constants.dart';
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../state/app_controller.dart';
-import '../shared/home_widgets.dart';
-import 'captcha_webview_page.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/shared/home_widgets.dart';
+import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 enum _QrFlowStage { verifying, awaitingConfirm, submitting, confirmed, error }
 
@@ -75,7 +76,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
     final regRes = await svc.registerMobileQrLogin(widget.request);
     if (!mounted) return;
     if (!regRes.ok || regRes.data == null) {
-      _fail(regRes.message.isNotEmpty ? regRes.message : '扫码注册失败');
+      _fail(regRes.message.isNotEmpty ? regRes.message : context.l10n.qrSignUpFailed);
       return;
     }
 
@@ -102,13 +103,13 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
     } else if (verifyRes.ok && verifyRes.data != null) {
       ticketMap = verifyRes.data!;
     } else {
-      _fail(verifyRes.message.isNotEmpty ? verifyRes.message : '安全验证发起失败');
+      _fail(verifyRes.message.isNotEmpty ? verifyRes.message : context.l10n.couldnTStartTheSecurityCheck);
       return;
     }
 
     final ticket = QrConfirmTicket.fromJson(ticketMap);
     if (ticket.qrId.isEmpty || ticket.confirmToken.isEmpty) {
-      _fail('服务端返回的确认凭据无效');
+      _fail(context.l10n.theServerReturnedAnInvalidConfirmationToken);
       return;
     }
 
@@ -203,7 +204,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
     }
 
     _resolvedOnServer = true;
-    _fail(res.message.isNotEmpty ? res.message : '确认登录失败');
+    _fail(res.message.isNotEmpty ? res.message : context.l10n.signInConfirmationFailed);
   }
 
   Future<void> _cancel() async {
@@ -236,7 +237,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
 
     return MiuixScaffold(
       topBar: MiuixSmallTopAppBar(
-        title: '扫码登录',
+        title: context.l10n.qrSignIn,
         navigationIcon: IconButton(
           icon: Icon(Icons.close_rounded, color: colors.onSurface),
           onPressed: _cancel,
@@ -285,7 +286,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         ),
         const SizedBox(height: 16),
         MiuixText(
-          '正在验证二维码…',
+          context.l10n.verifyingTheQrCode,
           style: theme.textStyles.body1,
           color: colors.onSurfaceVariantSummary,
         ),
@@ -347,7 +348,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
                   ),
                 if (ticket.isExternal)
                   OsmiumStatusPill(
-                    label: '外部扫码',
+                    label: context.l10n.externalScan,
                     background: OsmiumColors.warnBg(isDark),
                     foreground: OsmiumColors.warnFg(isDark),
                   ),
@@ -361,25 +362,25 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
           child: Column(
             children: [
               _InfoRow(
-                label: '登录IP',
+                label: context.l10n.signInIp,
                 value: pc.ipMasked.isNotEmpty ? pc.ipMasked : '-',
                 mono: true,
               ),
               const MiuixHorizontalDivider(),
               _InfoRow(
-                label: '归属地',
-                value: pc.ipLocation.isNotEmpty ? pc.ipLocation : '未知位置',
+                label: context.l10n.location,
+                value: pc.ipLocation.isNotEmpty ? pc.ipLocation : context.l10n.unknownLocation,
               ),
               const MiuixHorizontalDivider(),
               _InfoRow(
-                label: '登录时间',
+                label: context.l10n.signInTime,
                 value: _formatLoginTime(pc.loginDateTime),
                 mono: true,
               ),
               if (pc.deviceId.isNotEmpty) ...[
                 const MiuixHorizontalDivider(),
                 _InfoRow(
-                  label: '设备码',
+                  label: context.l10n.deviceCode,
                   value: DeviceIdentity.formatDeviceId(pc.deviceId),
                   mono: true,
                 ),
@@ -410,7 +411,9 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
                     ),
                   )
                 : Text(
-                    locked ? '确认登录(${_cooldownSec}s)' : '确认登录',
+                    locked
+                        ? context.l10n.confirmSignInCountdown(_cooldownSec)
+                        : context.l10n.confirmSignIn,
                     style: theme.textStyles.button.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -421,7 +424,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         SizedBox(
           width: double.infinity,
           child: MiuixTextButton(
-            '取消登录',
+            context.l10n.cancelSignIn,
             enabled: !submitting,
             onPressed: submitting ? null : _cancel,
             minHeight: 44,
@@ -454,7 +457,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         ),
         const SizedBox(height: 16),
         MiuixText(
-          '已确认登录',
+          context.l10n.signInConfirmed,
           style: theme.textStyles.title4.copyWith(fontWeight: FontWeight.w600),
           color: colors.onSurface,
         ),
@@ -481,7 +484,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         ),
         const SizedBox(height: 16),
         MiuixText(
-          _error ?? '扫码登录失败',
+          _error ?? context.l10n.qrSignInFailed,
           style: theme.textStyles.body1,
           color: colors.onSurface,
           textAlign: TextAlign.center,
@@ -490,7 +493,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         SizedBox(
           width: 180,
           child: MiuixTextButton(
-            '返回',
+            context.l10n.back,
             onPressed: () => Navigator.of(context).pop(false),
             minHeight: 44,
             colors: MiuixButtonDefaults.buttonColorsPrimary(context),

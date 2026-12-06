@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 
 typedef OpenRelayRoute = Future<bool> Function(
   RelayFallbackEvent route,
@@ -153,7 +153,7 @@ Future<WebSocket> openVerifiedRelaySocket(
   if (address == null || address.isEmpty) return openRelaySocket(legacy());
   final target = InternetAddress.tryParse(address);
   if (target == null || target.type != InternetAddressType.IPv4) {
-    throw const FormatException('Invalid relay address');
+    return openRelaySocket(legacy());
   }
   final port = endpoint.hasPort ? endpoint.port : 443;
   final client = HttpClient();
@@ -170,9 +170,14 @@ Future<WebSocket> openVerifiedRelaySocket(
       headers: headers,
       customClient: client,
     ));
+  } catch (_) {
+    // The pinned node address can be unreachable from some mobile networks
+    // (CGNAT, IPv6-only APN, TLS through the pinned socket). Fall back to the
+    // endpoint host name; the URL still carries the same node host.
   } finally {
     client.close();
   }
+  return openRelaySocket(legacy());
 }
 
 Future<WebSocket> openRelaySocket(Future<WebSocket> opening) async {

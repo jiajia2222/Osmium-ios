@@ -5,10 +5,11 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../core/models/account_models.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../state/app_controller.dart';
-import 'qr_login_confirm_page.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/qr_login_confirm_page.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 class QrScannerPage extends ConsumerStatefulWidget {
   const QrScannerPage({super.key});
@@ -52,7 +53,7 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
       expectedBaseUrl: ref.read(accountServiceProvider).apiBaseUrl,
     );
     if (parsed == null) {
-      _showInvalidNotice('请扫描Osmium电脑端登录二维码');
+      _showInvalidNotice(context.l10n.scanTheQrCodeShownInTheOsmiumDesktopApp);
       return;
     }
 
@@ -109,8 +110,8 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
                       Text(
                         error.errorCode ==
                                 MobileScannerErrorCode.permissionDenied
-                            ? '需要相机权限以扫描二维码'
-                            : '无法启动相机',
+                            ? context.l10n.cameraAccessIsRequiredToScanQrCodes
+                            : context.l10n.canTStartTheCamera,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 15,

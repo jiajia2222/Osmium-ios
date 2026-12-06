@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 Future<bool> showExtendedDisplayInviteDialog(
   BuildContext context,
@@ -26,7 +27,7 @@ Future<bool> showExtendedDisplayInviteDialog(
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '无线扩展显示器',
+                context.l10n.wirelessExtendedDisplay,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onPrimaryContainer,
                   fontWeight: FontWeight.w600,
@@ -38,19 +39,22 @@ Future<bool> showExtendedDisplayInviteDialog(
           ],
         ),
         content: Text(
-          '${invite.hostDeviceName}请求将本设备作为 Windows 无线扩展显示器。\n\n'
-          '屏幕规格：$width × $height @ ${refreshRate}Hz\n'
-          '退出连接后，该虚拟显示器将自动从电脑移除。',
+          context.l10n.extendedDisplayInviteBody(
+            invite.hostDeviceName,
+            width,
+            height,
+            refreshRate,
+          ),
           style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('拒绝'),
+            child: Text(context.l10n.decline),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('确认作为扩展屏'),
+            child: Text(context.l10n.useAsExtendedDisplay),
           ),
         ],
       );

@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// Slide-in/out reveal that animates both size and opacity while keeping the
 /// child mounted, so its controllers and focus stay intact across collapses.
@@ -339,7 +340,7 @@ class OsmiumCopyMorph extends StatelessWidget {
         key: ValueKey(copied),
         size: size,
         color: color,
-        semanticLabel: copied ? '已复制' : '复制',
+        semanticLabel: copied ? context.l10n.copied : context.l10n.actionCopy,
       ),
     );
   }

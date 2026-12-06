@@ -1,5 +1,6 @@
 #include "AndroidVideoDecoder.h"
 #include "MobileTransport.h"
+#include "VideoStreamLimits.h"
 
 #include <android/log.h>
 #include <media/NdkMediaFormat.h>
@@ -110,6 +111,11 @@ namespace osmium::mobile
         DestroyCodecLocked();
     }
 
+    void AndroidVideoDecoder::SetRequestedFps(int fps)
+    {
+        m_RequestedFps.store(std::clamp(fps, 10, video::kMaxStreamFps), std::memory_order_relaxed);
+    }
+
     bool AndroidVideoDecoder::EnsureConfiguredLocked(
         uint8_t codecId,
         uint16_t width,
@@ -170,9 +176,8 @@ namespace osmium::mobile
             {
                 AMediaFormat_setInt32(fmt, "low-latency", 1);
                 AMediaFormat_setInt32(fmt, "priority", 0);
-                // Keep mobile video hardware decoder clocks at high throughput (60-120fps)
-                // instead of throttling down to 30fps power-saving clocks.
-                AMediaFormat_setInt32(fmt, "operating-rate", 240);
+                const int operatingRate = std::max(240, m_RequestedFps.load(std::memory_order_relaxed));
+                AMediaFormat_setFloat(fmt, "operating-rate", static_cast<float>(operatingRate));
                 AMediaFormat_setInt32(fmt, "vendor.qti-ext-dec-low-latency.enable", 1);
                 AMediaFormat_setInt32(fmt, "vendor.low-latency.enable", 1);
                 AMediaFormat_setInt32(fmt, "vendor.rtc-ext-dec-low-latency.enable", 1);

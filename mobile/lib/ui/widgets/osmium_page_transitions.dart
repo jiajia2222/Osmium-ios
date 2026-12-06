@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 
 /// HyperOS-style push: the incoming page slides in from the leading edge while
 /// the page underneath shifts a quarter of the width and dims.

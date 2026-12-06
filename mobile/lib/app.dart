@@ -3,15 +3,57 @@ import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/models/osmium_settings.dart';
-import 'core/theme/osmium_motion.dart';
-import 'core/theme/osmium_theme.dart';
-import 'state/app_controller.dart';
-import 'ui/shell/home_shell.dart';
-import 'ui/widgets/osmium_page_transitions.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
+import 'package:osmium_mobile/ui/shell/home_shell.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_page_transitions.dart';
 
-class OsmiumApp extends ConsumerWidget {
+class OsmiumApp extends ConsumerStatefulWidget {
   const OsmiumApp({super.key});
+
+  @override
+  ConsumerState<OsmiumApp> createState() => _OsmiumAppState();
+}
+
+class _OsmiumAppState extends ConsumerState<OsmiumApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  late final _account = ref.read(accountServiceProvider);
+  bool _storageCaptchaOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _account.solveReadCaptcha = _solveReadCaptcha;
+  }
+
+  @override
+  void dispose() {
+    if (_account.solveReadCaptcha == _solveReadCaptcha) {
+      _account.solveReadCaptcha = null;
+    }
+    super.dispose();
+  }
+
+  Future<bool> _solveReadCaptcha(AccountChallengeInfo challenge) async {
+    final navigator = _navigator.currentState;
+    if (navigator == null || _storageCaptchaOpen) return false;
+    _storageCaptchaOpen = true;
+    try {
+      final verified = await navigator.push<Map<String, dynamic>>(
+        MaterialPageRoute(
+          builder: (_) => CaptchaWebViewPage(challenge: challenge, accountService: _account),
+        ),
+      );
+      return mounted && verified != null;
+    } finally {
+      _storageCaptchaOpen = false;
+    }
+  }
 
   static const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
     builders: {
@@ -32,12 +74,25 @@ class OsmiumApp extends ConsumerWidget {
     };
   }
 
+  /// `null` hands locale resolution to Flutter, which follows the system
+  /// language and falls back to English for unsupported locales.
+  Locale? _resolveLocale(AppLanguage pref) {
+    return switch (pref) {
+      AppLanguage.system => null,
+      AppLanguage.zh => const Locale('zh'),
+      AppLanguage.en => const Locale('en'),
+    };
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final pref = ref.watch(
       appControllerProvider.select((c) => c.settings.themePreference),
     );
     final themeMode = _resolveThemeMode(pref);
+    final language = ref.watch(
+      appControllerProvider.select((c) => c.settings.languagePreference),
+    );
     OsmiumHaptics.enabled = ref.watch(
       appControllerProvider.select((c) => c.settings.enableHaptics),
     );
@@ -46,8 +101,12 @@ class OsmiumApp extends ConsumerWidget {
     final textStyles = OsmiumTheme.textStyles();
 
     return MaterialApp(
-      title: 'Osmium',
+      navigatorKey: _navigator,
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
+      locale: _resolveLocale(language),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       themeMode: themeMode,
       theme: ThemeData(
         useMaterial3: true,
@@ -72,6 +131,9 @@ class OsmiumApp extends ConsumerWidget {
         pageTransitionsTheme: _pageTransitions,
       ),
       builder: (context, child) {
+        // Keep the context-free accessor in sync with the resolved locale so
+        // services and models can format user-facing text too.
+        OsmiumI18n.install(context.l10n);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final miuixData = MiuixThemeData(
           colors: isDark ? darkColors : lightColors,

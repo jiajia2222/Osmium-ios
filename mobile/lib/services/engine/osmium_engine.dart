@@ -7,9 +7,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:ffi/ffi.dart';
 
-import '../../core/models/host_status.dart';
-import '../../core/models/osmium_settings.dart';
-import 'native_bindings.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/services/engine/native_bindings.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 class NativeKeyPair {
   NativeKeyPair({required this.handle, required this.publicKeySpkiDer});
@@ -164,23 +165,6 @@ class OsmiumEngine {
       if (b.deriveAudioKey(inPtr, outPtr) == 0) return null;
       return Uint8List.fromList(outPtr.asTypedList(32));
     } finally {
-      calloc.free(inPtr);
-      calloc.free(outPtr);
-    }
-  }
-
-  Uint8List? deriveChatKey(Uint8List aesKey32) {
-    final b = _bindings;
-    if (b == null || aesKey32.length < 32) return null;
-    final inPtr = calloc<Uint8>(32);
-    final outPtr = calloc<Uint8>(32);
-    try {
-      inPtr.asTypedList(32).setAll(0, aesKey32.take(32));
-      if (b.deriveChatKey(inPtr, outPtr) == 0) return null;
-      return Uint8List.fromList(outPtr.asTypedList(32));
-    } finally {
-      inPtr.asTypedList(32).fillRange(0, 32, 0);
-      outPtr.asTypedList(32).fillRange(0, 32, 0);
       calloc.free(inPtr);
       calloc.free(outPtr);
     }
@@ -519,7 +503,7 @@ class OsmiumEngine {
     int timeoutMs = 6000,
   }) {
     final b = _bindings;
-    if (b == null || transport == nullptr) return (0, '引擎未就绪');
+    if (b == null || transport == nullptr) return (0, OsmiumI18n.current.engineIsnTReady);
     final tagPtr = calloc<Uint8>(32);
     final cfgPtr = _allocConfig(settings);
     final errBuf = calloc<Uint8>(512);
@@ -804,6 +788,13 @@ class OsmiumEngine {
   void setAudioMute(Pointer<Void>? session, bool muted) {
     if (session == null || session == nullptr) return;
     _bindings?.setAudioMute(session, muted ? 1 : 0);
+  }
+
+  /// Local playback volume of the received audio, 0..1. No-op when the engine
+  /// build predates the export.
+  void setAudioVolume(Pointer<Void>? session, double volume) {
+    if (session == null || session == nullptr) return;
+    _bindings?.setAudioVolume?.call(session, volume.clamp(0.0, 1.0).toDouble());
   }
 
   void setVirtualAudio(

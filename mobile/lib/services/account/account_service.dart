@@ -3,10 +3,14 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
-import '../../core/constants/osmium_constants.dart';
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
-import '../storage/secure_storage_service.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/touch_key_layout.dart';
+import 'package:osmium_mobile/services/storage/secure_storage_service.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+
+typedef AccountRequestScope = ({String userId, String baseUrl});
 
 class AccountService {
   AccountService(
@@ -54,6 +58,9 @@ class AccountService {
   Future<AccountApiResult<AccountSessionData>>? _rotateInFlight;
   AccountSessionData? get session => _session;
   bool get isLoggedIn => _session != null && _session!.isStokenValid;
+  AccountRequestScope? get requestScope => isLoggedIn
+      ? (userId: _session!.userId, baseUrl: _apiBaseUrl)
+      : null;
   String get currentLtoken =>
       (_session != null && _session!.isLtokenValid) ? _session!.ltoken : '';
 
@@ -142,10 +149,12 @@ class AccountService {
     final hours = seconds ~/ 3600;
     final mins = (seconds % 3600) ~/ 60;
     final secs = seconds % 60;
-    if (hours > 0 && mins > 0) return '$hours小时$mins分钟';
-    if (hours > 0) return '$hours小时';
-    if (mins > 0) return '$mins分钟';
-    return '$secs秒';
+    if (hours > 0 && mins > 0) {
+      return OsmiumI18n.current.durationHoursMinutes(hours, mins);
+    }
+    if (hours > 0) return OsmiumI18n.current.durationHours(hours);
+    if (mins > 0) return OsmiumI18n.current.durationMinutes(mins);
+    return OsmiumI18n.current.durationSeconds(secs);
   }
 
   String _formatAccountError(
@@ -157,114 +166,114 @@ class AccountService {
     final wait = _formatWaitDuration(retryAfterSec);
     switch (code) {
       case OsmiumErrorCode.registrationDailyLimit:
-        return '今日注册用户已达上限';
+        return OsmiumI18n.current.dailySignUpLimitReached;
       case OsmiumErrorCode.usernameChangeCooldown:
         return wait.isNotEmpty
-            ? '名称每1小时最多修改一次，请在$wait后重试'
-            : '名称每1小时最多修改一次，请稍后再试';
+            ? OsmiumI18n.current.nameChangeCooldownWait(wait)
+            : OsmiumI18n.current.displayNameCanBeChangedOnceAnHourTryAgainLater;
       case OsmiumErrorCode.avatarChangeCooldown:
         return wait.isNotEmpty
-            ? '头像每1小时最多修改一次，请在$wait后重试'
-            : '头像每1小时最多修改一次，请稍后再试';
+            ? OsmiumI18n.current.avatarChangeCooldownWait(wait)
+            : OsmiumI18n.current.avatarCanBeChangedOnceAnHourTryAgainLater;
       case OsmiumErrorCode.emailChangeCooldown:
         return wait.isNotEmpty
-            ? '邮箱每24小时最多更换一次，请在$wait后重试'
-            : '邮箱每24小时最多更换一次，请稍后再试';
+            ? OsmiumI18n.current.emailChangeCooldownWait(wait)
+            : OsmiumI18n.current.emailCanBeChangedOnceEvery24HoursTryAgainLater;
       case OsmiumErrorCode.recoveryEmailChangeCooldown:
         return wait.isNotEmpty
-            ? '请在$wait后再修改保密邮箱'
-            : '保密邮箱每24小时仅可修改一次';
+            ? OsmiumI18n.current.recoveryEmailCooldownWait(wait)
+            : OsmiumI18n.current.recoveryEmailCanBeChangedOnlyOnceEvery24Hours;
       case OsmiumErrorCode.passwordResetCooldown:
         return wait.isNotEmpty
-            ? '密码每24小时最多重置一次，请在$wait后重试'
-            : '密码每24小时最多重置一次，请稍后再试';
+            ? OsmiumI18n.current.passwordResetCooldownWait(wait)
+            : OsmiumI18n.current.passwordCanBeResetOnceEvery24HoursTryAgainLater;
       case OsmiumErrorCode.invalidEmail:
-        return '请输入有效的电子邮箱地址';
+        return OsmiumI18n.current.enterAValidEmailAddress2;
       case OsmiumErrorCode.emailMismatch:
-        return '邮箱地址不匹配';
+        return OsmiumI18n.current.theEmailAddressesDonTMatch;
       case OsmiumErrorCode.recoveryEmailNotSet:
-        return '未设置保密邮箱';
+        return OsmiumI18n.current.noRecoveryEmailSet;
       case OsmiumErrorCode.recoveryEmailAlreadyUsed:
-        return '该邮箱已被使用';
+        return OsmiumI18n.current.thisEmailIsAlreadyInUse;
       case OsmiumErrorCode.recoveryEmailSameAsPrimary:
-        return '保密邮箱不能与主邮箱相同';
+        return OsmiumI18n.current.theRecoveryEmailCanTBeTheSameAsThePrimaryEmail;
       case OsmiumErrorCode.recoverySessionExpired:
-        return '验证已过期，请重试';
+        return OsmiumI18n.current.verificationExpiredPleaseTryAgain2;
       case OsmiumErrorCode.emailConfirmTooManyAttempts:
-        return '邮箱错误次数过多，请稍后再试';
+        return OsmiumI18n.current.tooManyIncorrectEmailAttemptsTryAgainLater;
       case OsmiumErrorCode.invalidPassword:
-        return '密码长度需在8至128位之间';
+        return OsmiumI18n.current.passwordMustBe8To128Characters;
       case OsmiumErrorCode.passwordMatchesAccount:
-        return '密码不能与用户名或邮箱相同';
+        return OsmiumI18n.current.thePasswordCanTMatchYourUsernameOrEmail;
       case OsmiumErrorCode.invalidUsername:
-        return '请输入有效的用户名称';
+        return OsmiumI18n.current.enterAValidDisplayName;
       case OsmiumErrorCode.invalidAvatar:
       case OsmiumErrorCode.payloadTooLarge:
-        return '头像图片无效或超出大小限制';
+        return OsmiumI18n.current.theAvatarImageIsInvalidOrTooLarge;
       case OsmiumErrorCode.invalidCredentials:
-        return '邮箱或密码错误';
+        return OsmiumI18n.current.incorrectEmailOrPassword;
       case OsmiumErrorCode.emailAlreadyRegistered:
-        return '该电子邮箱已被注册';
+        return OsmiumI18n.current.thisEmailIsAlreadyRegistered;
       case OsmiumErrorCode.accountNotFound:
-        return '未找到该邮箱对应的账户';
+        return OsmiumI18n.current.noAccountFoundForThisEmail;
       case OsmiumErrorCode.accountLocked:
-        return '账号已锁定，请先解锁';
+        return OsmiumI18n.current.theAccountIsLockedUnlockItFirst;
       case OsmiumErrorCode.otpExpired:
-        return '验证码已过期，请重新获取';
+        return OsmiumI18n.current.theCodeExpiredRequestANewOne;
       case OsmiumErrorCode.otpInvalid:
       case OsmiumErrorCode.invalidOtpFormat:
-        return '验证码不正确';
+        return OsmiumI18n.current.incorrectCode;
       case OsmiumErrorCode.otpTooManyAttempts:
-        return '验证码错误次数过多，请重新获取';
+        return OsmiumI18n.current.tooManyIncorrectCodesRequestANewOne;
       case OsmiumErrorCode.otpCooldown:
-        return '验证码发送过于频繁，请稍后再试';
+        return OsmiumI18n.current.codesAreBeingRequestedTooOftenTryAgainLater;
       case OsmiumErrorCode.smtpNotConfigured:
-        return '服务器暂未配置验证码邮件服务';
+        return OsmiumI18n.current.thisServerHasnTConfiguredEmailDeliveryYet;
       case OsmiumErrorCode.smtpSendFailed:
-        return '验证码邮件发送失败，请稍后重试';
+        return OsmiumI18n.current.couldnTSendTheCodeEmailTryAgainLater;
       case OsmiumErrorCode.smtpTimeout:
-        return '等待邮件服务器响应超时，请稍后重试';
+        return OsmiumI18n.current.theMailServerTimedOutTryAgainLater;
       case OsmiumErrorCode.rateLimited:
-        return '请求过于频繁，请稍后再试';
+        return OsmiumI18n.current.tooManyRequestsTryAgainLater;
       case OsmiumErrorCode.serviceQuotaExceeded:
-        return '服务暂不可用，请稍后重试';
+        return OsmiumI18n.current.theServiceIsTemporarilyUnavailableTryAgainLater;
       case OsmiumErrorCode.accountProfileIncomplete:
-        return '请先绑定邮箱并设置登录密码后再进行此操作';
+        return OsmiumI18n.current.bindAnEmailAndSetASignInPasswordBeforeDoingThis;
       case OsmiumErrorCode.accountEmailRequired:
-        return '请先绑定邮箱';
+        return OsmiumI18n.current.bindAnEmailFirst;
       case OsmiumErrorCode.passwordAlreadySet:
-        return '当前账号已设置登录密码';
+        return OsmiumI18n.current.thisAccountAlreadyHasASignInPassword;
       case OsmiumErrorCode.oauthAlreadyBound:
-        return '该账号已绑定其他Osmium账号';
+        return OsmiumI18n.current.thisAccountIsAlreadyLinkedToAnotherOsmiumAccount;
       case OsmiumErrorCode.oauthProviderAlreadyBound:
-        return '当前账号已绑定该平台';
+        return OsmiumI18n.current.thisAccountIsAlreadyLinkedToThatPlatform;
       case OsmiumErrorCode.oauthProviderInvalid:
-        return '不支持该登录方式';
+        return OsmiumI18n.current.thisSignInMethodIsnTSupported;
       case OsmiumErrorCode.oauthExpired:
-        return '登录授权已超时，请重试';
+        return OsmiumI18n.current.signInAuthorizationTimedOutPleaseTryAgain;
       case OsmiumErrorCode.oauthFailed:
-        return '登录授权未完成，请重试';
+        return OsmiumI18n.current.signInAuthorizationWasnTCompletedPleaseTryAgain;
       case OsmiumErrorCode.oauthNotConfigured:
-        return '暂不支持该登录方式，请稍后再试或使用邮箱登录';
+        return OsmiumI18n.current.thisSignInMethodIsnTAvailableYetTryAgainLaterOrS;
       case OsmiumErrorCode.twoFaInvalid:
-        return '动态验证码不正确，请重试';
+        return OsmiumI18n.current.incorrectAuthenticatorCodePleaseTryAgain;
       case OsmiumErrorCode.twoFaExpired:
-        return '两步验证已超时，请重新登录';
+        return OsmiumI18n.current.twoStepVerificationTimedOutPleaseSignInAgain;
       case OsmiumErrorCode.loginKeyInvalid:
-        return '登录密钥无效或已移除';
+        return OsmiumI18n.current.theLoginKeyIsInvalidOrWasRemoved;
       case OsmiumErrorCode.loginKeyLimitExceeded:
-        return '登录密钥数量已达上限（最多10个）';
+        return OsmiumI18n.current.youVeReachedTheLoginKeyLimit10;
       case OsmiumErrorCode.versionUnsupported:
-        return '当前客户端版本已停用，请更新到最新版本';
+        return OsmiumI18n.current.thisAppVersionIsNoLongerSupportedUpdateToTheLate;
       case OsmiumErrorCode.deviceIdConflict:
-        return '设备 ID 发生冲突，请重试';
+        return OsmiumI18n.current.deviceIdConflictPleaseTryAgain;
       case OsmiumErrorCode.forbidden:
       case OsmiumErrorCode.accountAuthRequired:
-        return '登录状态已失效，请重新登录';
+        return OsmiumI18n.current.yourSessionExpiredPleaseSignInAgain;
     }
-    if (status == 426) return '当前客户端版本已停用，请更新到最新版本';
-    if (status == 423) return '账号已锁定，请先解锁';
-    if (status == 429) return '请求过于频繁，请稍后再试';
+    if (status == 426) return OsmiumI18n.current.thisAppVersionIsNoLongerSupportedUpdateToTheLate;
+    if (status == 423) return OsmiumI18n.current.theAccountIsLockedUnlockItFirst;
+    if (status == 429) return OsmiumI18n.current.tooManyRequestsTryAgainLater;
     return fallback;
   }
 
@@ -296,13 +305,14 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
 
   Future<AccountApiResult<Map<String, dynamic>>> pollChallenge({
     required AccountChallengeInfo challenge,
+    required CancelToken cancelToken,
   }) async {
     try {
       final uri = resolveUri(
@@ -311,9 +321,11 @@ class AccountService {
             : '/api/challenge/${challenge.challengeId}',
       );
       final resp = await _dio.getUri<dynamic>(
-        uri,
+        uri.replace(queryParameters: {...uri.queryParameters, 'wait': '1'}),
+        cancelToken: cancelToken,
         options: Options(
           headers: {'X-Challenge-Secret': challenge.challengeSecret},
+          followRedirects: false,
         ),
       );
       final body = resp.data is Map<String, dynamic>
@@ -335,6 +347,9 @@ class AccountService {
 
       final parsed = _parseEnvelope<Map<String, dynamic>>(resp, (m) => m);
       final data = parsed.data;
+      if (cancelToken.isCancelled) {
+        return const AccountApiResult(ok: false, httpStatusCode: 0);
+      }
       if (parsed.ok && data != null && data.containsKey('stoken')) {
         return await _finishSignIn(
           parsed,
@@ -350,7 +365,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '验证失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.verificationFailed,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -391,7 +406,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -401,7 +416,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -451,7 +466,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -500,7 +515,7 @@ class AccountService {
           ok: false,
           httpStatusCode: parsed.httpStatusCode,
           code: parsed.code,
-          message: '无法连接到账号服务，请检查网络后重试',
+          message: OsmiumI18n.current.canTReachTheAccountServiceCheckYourNetworkAndTry,
         );
       }
       return parsed;
@@ -508,7 +523,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '无法连接到账号服务，请检查网络后重试',
+        message: OsmiumI18n.current.canTReachTheAccountServiceCheckYourNetworkAndTry,
       );
     }
   }
@@ -545,7 +560,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发起登录失败，请重试',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTStartTheSignInPleaseTryAgain,
           ),
         );
       }
@@ -554,7 +569,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -589,7 +604,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '授权未完成，请重试',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.authorizationWasnTCompletedPleaseTryAgain,
           ),
         );
       }
@@ -598,7 +613,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -618,10 +633,10 @@ class AccountService {
 
   Future<AccountApiResult<OAuthBindingsData>> fetchOAuthBindings() async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -644,7 +659,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '获取第三方账号绑定信息失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTLoadLinkedPlatformAccounts,
           ),
         );
       }
@@ -653,7 +668,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -662,10 +677,10 @@ class AccountService {
     required String provider,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -691,7 +706,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发起绑定失败，请重试',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTStartLinkingPleaseTryAgain,
           ),
         );
       }
@@ -700,7 +715,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -709,10 +724,10 @@ class AccountService {
     required String provider,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -730,7 +745,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '解除绑定失败，请重试',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTUnlinkPleaseTryAgain,
           ),
         );
       }
@@ -739,7 +754,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -761,10 +776,10 @@ class AccountService {
     final cur = _session;
     if (cur == null || !cur.isStokenValid) {
       await clearSession();
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -778,10 +793,10 @@ class AccountService {
         if (_session?.stoken == cur.stoken) {
           await clearSession();
         }
-        return const AccountApiResult(
+        return AccountApiResult(
           ok: false,
           httpStatusCode: 403,
-          message: '登录凭证已失效',
+          message: OsmiumI18n.current.yourSignInCredentialsExpired,
         );
       }
       final parsed = _parseEnvelope<Map<String, dynamic>>(resp, (m) => m);
@@ -791,10 +806,10 @@ class AccountService {
         if (ltok.isNotEmpty) {
           final latest = _session;
           if (latest == null || latest.stoken != cur.stoken) {
-            return const AccountApiResult(
+            return AccountApiResult(
               ok: false,
               httpStatusCode: 401,
-              message: '未登录',
+              message: OsmiumI18n.current.notSignedIn,
             );
           }
           final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -867,28 +882,143 @@ class AccountService {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? extraHeaders,
+    AccountRequestScope? scope,
   }) async {
+    if (scope != null && scope != requestScope) {
+      throw StateError('Account changed');
+    }
     await ensureAuthenticated();
-    Future<Response<dynamic>> sendOnce() => _dio.request<dynamic>(
-      path,
-      data: body,
-      options: Options(
-        method: method,
-        headers: {
-          ...?extraHeaders,
-          'X-LToken': currentLtoken,
-        },
-      ),
-    );
+    final requestOwner = requestScope;
+    Future<Response<dynamic>> sendOnce() {
+      if (scope != null && scope != requestScope) {
+        throw StateError('Account changed');
+      }
+      return _dio.request<dynamic>(
+        path,
+        data: body,
+        options: Options(
+          method: method,
+          headers: {
+            ...?extraHeaders,
+            'X-LToken': currentLtoken,
+          },
+        ),
+      );
+    }
 
     var resp = await sendOnce();
-    if ((resp.statusCode == 401 || resp.statusCode == 403) && isLoggedIn) {
+    if ((resp.statusCode == 401 || resp.statusCode == 403) &&
+        isLoggedIn &&
+        (scope == null || scope == requestScope)) {
       final rotated = await rotateLtoken();
       if (rotated.ok) {
         resp = await sendOnce();
       }
     }
+    final solver = solveReadCaptcha;
+    if (method == 'GET' && resp.statusCode == 202 && solver != null) {
+      final challenge = _parseEnvelope<Object?>(resp, null).challenge;
+      if (challenge != null && await solver(challenge) && requestOwner == requestScope) {
+        resp = await sendOnce();
+      }
+    }
     return resp;
+  }
+
+  Future<bool> Function(AccountChallengeInfo)? solveReadCaptcha;
+
+  Future<AccountApiResult<TouchLayoutSnapshot>> fetchTouchLayouts(
+    AccountRequestScope scope, {
+    String? cursor,
+  }) {
+    final query = Uri(queryParameters: {
+      'version': '2',
+      if (cursor != null) 'cursor': cursor,
+    }).query;
+    return _requestTouchLayouts(
+      'GET',
+      scope,
+      TouchLayoutSnapshot.fromJson,
+      suffix: '?$query',
+    );
+  }
+
+  Future<AccountApiResult<TouchLayoutPreset?>> fetchTouchLayout(
+    AccountRequestScope scope,
+    String id,
+  ) => _requestTouchLayouts(
+    'GET',
+    scope,
+    (data) {
+      final preset = data['preset'];
+      return preset is Map<String, dynamic>
+          ? TouchLayoutPreset.fromJson(preset)
+          : null;
+    },
+    suffix: '?id=${Uri.encodeQueryComponent(id)}',
+  );
+
+  Future<void> markTouchLayoutUsed(AccountRequestScope scope, String id) async {
+    await _requestTouchLayouts(
+      'POST',
+      scope,
+      (_) => true,
+      suffix: '/use',
+      body: {'id': id},
+    );
+  }
+
+  Future<AccountApiResult<({int revision, int? total})>> saveTouchLayouts(
+    AccountRequestScope scope,
+    int revision,
+    List<TouchLayoutPreset> presets,
+  ) => _requestTouchLayouts(
+    'POST',
+    scope,
+    (data) => (revision: data['revision'] as int, total: data['total'] as int?),
+    body: {
+      'revision': revision,
+      'presets': presets.map((preset) => preset.toJson()).toList(),
+    },
+  );
+
+  Future<AccountApiResult<({int revision, int? total})>> saveTouchLayoutChanges(
+    AccountRequestScope scope,
+    int revision,
+    List<TouchLayoutPreset> upserts,
+    List<String> removes,
+  ) => _requestTouchLayouts(
+    'POST',
+    scope,
+    (data) => (revision: data['revision'] as int, total: data['total'] as int?),
+    body: {
+      'revision': revision,
+      'upserts': upserts.map((preset) => preset.toJson()).toList(),
+      'removes': removes,
+    },
+  );
+
+  Future<AccountApiResult<T>> _requestTouchLayouts<T>(
+    String method,
+    AccountRequestScope scope,
+    T Function(Map<String, dynamic>) decode, {
+    Map<String, dynamic>? body,
+    String suffix = '',
+  }) async {
+    try {
+      final response = await _sendAuthed(
+        method,
+        '/api/account/touch-layouts$suffix',
+        body: body,
+        scope: scope,
+      );
+      if (scope != requestScope) {
+        return AccountApiResult<T>(ok: false, httpStatusCode: 401);
+      }
+      return _parseEnvelope<T>(response, decode);
+    } catch (_) {
+      return AccountApiResult<T>(ok: false, httpStatusCode: 0);
+    }
   }
 
   Future<Response<dynamic>> _sendAuthedUri(
@@ -923,26 +1053,26 @@ class AccountService {
   String _formatQrError(int code, int status, String fallback) {
     switch (code) {
       case OsmiumErrorCode.qrExpired:
-        return '二维码已过期，请在电脑端刷新后重扫';
+        return OsmiumI18n.current.theQrCodeExpiredRefreshItOnThePcAndScanAgain;
       case OsmiumErrorCode.qrNotFound:
-        return '登录二维码不存在或已失效';
+        return OsmiumI18n.current.theSignInQrCodeDoesnTExistOrHasExpired;
       case OsmiumErrorCode.qrInvalidSignature:
-        return '二维码签名校验失败';
+        return OsmiumI18n.current.qrCodeSignatureCheckFailed;
       case OsmiumErrorCode.qrStateInvalid:
-        return '该二维码状态已变更，请重新扫码';
+        return OsmiumI18n.current.theQrCodeChangedPleaseScanAgain;
       case OsmiumErrorCode.qrConfirmCooldown:
-        return '请先核对登录信息后再确认';
+        return OsmiumI18n.current.checkTheSignInDetailsBeforeConfirming;
       case OsmiumErrorCode.qrCancelled:
-        return '该登录请求已取消';
+        return OsmiumI18n.current.thisSignInRequestWasCancelled;
       case OsmiumErrorCode.accountLocked:
-        return '账号已锁定，无法授权扫码登录';
+        return OsmiumI18n.current.theAccountIsLockedSoQrSignInCanTBeAuthorized;
       case OsmiumErrorCode.rateLimited:
-        return '操作过于频繁，请稍后再试';
+        return OsmiumI18n.current.tooManyAttemptsTryAgainLater;
     }
     if (status == 401 || status == 403) {
-      return '登录状态已失效，请重新登录';
+      return OsmiumI18n.current.yourSessionExpiredPleaseSignInAgain;
     }
-    return fallback.isNotEmpty ? fallback : '请求失败($status)';
+    return fallback.isNotEmpty ? fallback : OsmiumI18n.current.requestFailedWithStatus(status);
   }
 
   /// Step 1 (mobile): Register the scanned QR login request on the server with
@@ -951,10 +1081,10 @@ class AccountService {
     QrParsedRequest request,
   ) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '请先登录Osmium账号',
+        message: OsmiumI18n.current.signInToYourOsmiumAccountFirst,
       );
     }
     try {
@@ -995,7 +1125,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1007,10 +1137,10 @@ class AccountService {
     QrMobileRegisterData registration,
   ) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '请先登录Osmium账号',
+        message: OsmiumI18n.current.signInToYourOsmiumAccountFirst,
       );
     }
     final verifyUri = resolveUri(registration.verifyUrl);
@@ -1019,11 +1149,11 @@ class AccountService {
         verifyUri.host.toLowerCase() != baseUri.host.toLowerCase() ||
         verifyUri.port != baseUri.port ||
         verifyUri.path != '/qr/login') {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 400,
         code: OsmiumErrorCode.qrInvalidSignature,
-        message: '验证地址域名异常，已拒绝请求',
+        message: OsmiumI18n.current.theVerificationAddressHasAnUnexpectedDomainReque,
       );
     }
     try {
@@ -1057,7 +1187,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1070,10 +1200,10 @@ class AccountService {
     required bool approve,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '请先登录Osmium账号',
+        message: OsmiumI18n.current.signInToYourOsmiumAccountFirst,
       );
     }
     try {
@@ -1106,7 +1236,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1117,10 +1247,10 @@ class AccountService {
   Future<AccountApiResult<AccountSessionData>> fetchAccountStatus() async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1129,10 +1259,10 @@ class AccountService {
       if (parsed.ok && parsed.data != null) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final d = parsed.data!;
@@ -1183,13 +1313,13 @@ class AccountService {
         ok: false,
         httpStatusCode: parsed.httpStatusCode,
         code: parsed.code,
-        message: parsed.message.isNotEmpty ? parsed.message : '获取账号信息失败',
+        message: parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTLoadTheAccount,
       );
     } catch (e) {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1204,10 +1334,10 @@ class AccountService {
   }) async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     final payload = <String, dynamic>{};
@@ -1229,10 +1359,10 @@ class AccountService {
       if (parsed.ok) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final d = parsed.data ?? const <String, dynamic>{};
@@ -1268,7 +1398,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '更新资料失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTUpdateTheProfile,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -1276,7 +1406,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1302,7 +1432,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '查找账号失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTFindTheAccount,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1312,7 +1442,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1341,7 +1471,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1351,7 +1481,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1384,7 +1514,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '重置密码失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.passwordResetFailed,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1394,7 +1524,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1421,7 +1551,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1431,7 +1561,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1471,7 +1601,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '登录失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.signInFailed,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1481,7 +1611,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1492,10 +1622,10 @@ class AccountService {
     required String newEmail,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1520,7 +1650,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1530,7 +1660,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1542,10 +1672,10 @@ class AccountService {
   }) async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1563,10 +1693,10 @@ class AccountService {
       if (parsed.ok) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final d = parsed.data ?? const <String, dynamic>{};
@@ -1593,7 +1723,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '更新邮箱失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTUpdateTheEmail,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -1601,7 +1731,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1612,10 +1742,10 @@ class AccountService {
     required String recoveryEmail,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1638,7 +1768,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1648,7 +1778,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1660,10 +1790,10 @@ class AccountService {
   }) async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1680,10 +1810,10 @@ class AccountService {
       if (parsed.ok) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final d = parsed.data ?? const <String, dynamic>{};
@@ -1706,7 +1836,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '更新保密邮箱失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTUpdateTheRecoveryEmail,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -1714,7 +1844,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1724,10 +1854,10 @@ class AccountService {
     required String confirmEmail,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1749,7 +1879,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1759,7 +1889,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1770,10 +1900,10 @@ class AccountService {
   }) async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1789,10 +1919,10 @@ class AccountService {
       if (parsed.ok) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final updated = latest.copyWith(
@@ -1814,7 +1944,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '移除保密邮箱失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTRemoveTheRecoveryEmail,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -1822,7 +1952,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1831,10 +1961,10 @@ class AccountService {
     required String confirmEmail,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1853,7 +1983,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '发送失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSend,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -1863,7 +1993,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -1874,10 +2004,10 @@ class AccountService {
   }) async {
     final cur = _session;
     if (!isLoggedIn || cur == null) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -1893,10 +2023,10 @@ class AccountService {
       if (parsed.ok) {
         final latest = _session;
         if (latest == null || latest.userId != cur.userId) {
-          return const AccountApiResult(
+          return AccountApiResult(
             ok: false,
             httpStatusCode: 401,
-            message: '未登录',
+            message: OsmiumI18n.current.notSignedIn,
           );
         }
         final d = parsed.data ?? const <String, dynamic>{};
@@ -1921,7 +2051,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '设置密码失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSetThePassword,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -1929,29 +2059,30 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
 
   Future<AccountApiResult<List<AccountDeviceDto>>> fetchDevices() async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
       final resp = await _sendAuthed('GET', '/api/account/devices');
       final status = resp.statusCode ?? 0;
       final body = resp.data;
-      if (status >= 200 && status < 300 && body is Map<String, dynamic>) {
+      if (status == 200 && body is Map<String, dynamic>) {
         final rawList = (body['data'] is Map<String, dynamic>)
             ? (body['data']['devices'] as List<dynamic>? ?? const [])
             : (body['devices'] as List<dynamic>? ?? const []);
         final devices = rawList
             .whereType<Map<String, dynamic>>()
+            .take(100)
             .map(AccountDeviceDto.fromJson)
             .toList();
         return AccountApiResult(
@@ -1963,7 +2094,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: status,
-        message: '获取设备列表失败',
+        message: OsmiumI18n.current.couldnTLoadTheDeviceList,
       );
     } catch (e) {
       return AccountApiResult(ok: false, httpStatusCode: 0, message: '$e');
@@ -1972,17 +2103,17 @@ class AccountService {
 
   Future<AccountApiResult<List<QuickLaunchAppDto>>> fetchQuickLaunchApps() async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
       final resp = await _sendAuthed('GET', '/api/account/quick-launch/apps');
       final status = resp.statusCode ?? 0;
       final body = resp.data;
-      if (status >= 200 && status < 300 && body is Map<String, dynamic>) {
+      if (status == 200 && body is Map<String, dynamic>) {
         final rawList = (body['data'] is Map<String, dynamic>)
             ? (body['data']['apps'] as List<dynamic>? ?? const [])
             : (body['apps'] as List<dynamic>? ?? const []);
@@ -1999,7 +2130,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: status,
-        message: '获取快速启动列表失败',
+        message: OsmiumI18n.current.couldnTLoadQuickLaunchApps,
       );
     } catch (e) {
       return AccountApiResult(ok: false, httpStatusCode: 0, message: '$e');
@@ -2071,29 +2202,29 @@ class AccountService {
   String _formatPowerError(int code, int status, String fallback) {
     switch (code) {
       case OsmiumErrorCode.powerDisabled:
-        return '目标电脑未开启远程开关机功能';
+        return OsmiumI18n.current.remotePowerIsOffOnTheTargetPc;
       case OsmiumErrorCode.powerUnsupported:
-        return '目标设备暂不支持远程开关机，或尚未获取到网卡MAC地址';
+        return OsmiumI18n.current.theTargetDeviceDoesnTSupportRemotePowerYetOrItsM;
       case OsmiumErrorCode.powerCooldown:
-        return '电源操作过于频繁，请稍候几秒后再试';
+        return OsmiumI18n.current.tooManyPowerActionsWaitAFewSecondsAndTryAgain;
       case OsmiumErrorCode.deviceOffline:
-        return '目标电脑当前离线，无法执行关机或重启';
+        return OsmiumI18n.current.theTargetPcIsOfflineSoItCanTBeShutDownOrRestarte;
       case OsmiumErrorCode.selfConnect:
-        return '无法对当前设备执行远程电源操作';
+        return OsmiumI18n.current.remotePowerCanTBeAppliedToThisDevice;
       case OsmiumErrorCode.accountLocked:
-        return '账号已锁定，无法执行远程电源操作';
+        return OsmiumI18n.current.theAccountIsLockedSoRemotePowerIsnTAvailable;
       case OsmiumErrorCode.accountProfileIncomplete:
-        return '为了保障设备安全，请先在「我的」中绑定邮箱并设置登录密码，完成后即可使用远程开关机功能';
+        return OsmiumI18n.current.toProtectYourDevicesBindAnEmailAndSetASignInPass2;
       case OsmiumErrorCode.forbidden:
       case OsmiumErrorCode.accountAuthRequired:
-        return '仅限登录同一账户的设备可操作目标计算机';
+        return OsmiumI18n.current.onlyDevicesSignedInToTheSameAccountCanControlThe;
       case OsmiumErrorCode.rateLimited:
-        return '操作过于频繁，请稍后再试';
+        return OsmiumI18n.current.tooManyAttemptsTryAgainLater;
     }
     if (status == 401 || status == 403) {
-      return '登录状态无效或无权操作该设备';
+      return OsmiumI18n.current.yourSessionIsInvalidOrYouCanTControlThisDevice;
     }
-    return fallback.isNotEmpty ? fallback : '远程电源操作失败($status)';
+    return fallback.isNotEmpty ? fallback : OsmiumI18n.current.remotePowerFailedWithStatus(status);
   }
 
   Future<AccountApiResult<DevicePowerResultData>> sendDevicePowerCommand({
@@ -2101,11 +2232,11 @@ class AccountService {
     required String action,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
         code: OsmiumErrorCode.accountAuthRequired,
-        message: '请先登录同一账户后再执行远程电源操作',
+        message: OsmiumI18n.current.signInToTheSameAccountBeforeUsingRemotePower,
       );
     }
     try {
@@ -2138,7 +2269,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2169,7 +2300,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '验证失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.verificationFailed,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -2179,7 +2310,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2215,7 +2346,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '登录失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.signInFailed,
             retryAfterSec: parsed.retryAfterSec,
           ),
         );
@@ -2225,17 +2356,17 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
 
   Future<AccountApiResult<LoginKeysListData>> fetchLoginKeys() async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -2252,7 +2383,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '获取登录密钥失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTGetTheLoginKey,
           ),
         );
       }
@@ -2261,7 +2392,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2270,10 +2401,10 @@ class AccountService {
     required String confirmEmail,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -2292,7 +2423,7 @@ class AccountService {
         message: _formatAccountError(
           parsed.code,
           parsed.httpStatusCode,
-          parsed.message.isNotEmpty ? parsed.message : '发送验证码失败',
+          parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTSendTheCode,
           retryAfterSec: parsed.retryAfterSec,
         ),
       );
@@ -2300,7 +2431,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2310,10 +2441,10 @@ class AccountService {
     required String name,
   }) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -2337,7 +2468,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '创建登录密钥失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTCreateTheLoginKey,
           ),
         );
       }
@@ -2346,7 +2477,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2355,10 +2486,10 @@ class AccountService {
     String id,
   ) async {
     if (!isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     try {
@@ -2376,7 +2507,7 @@ class AccountService {
           message: _formatAccountError(
             parsed.code,
             parsed.httpStatusCode,
-            parsed.message.isNotEmpty ? parsed.message : '移除登录密钥失败',
+            parsed.message.isNotEmpty ? parsed.message : OsmiumI18n.current.couldnTRemoveTheLoginKey,
           ),
         );
       }
@@ -2385,7 +2516,7 @@ class AccountService {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 0,
-        message: '网络连接失败: $e',
+        message: OsmiumI18n.current.networkError(e),
       );
     }
   }
@@ -2423,7 +2554,7 @@ class AccountService {
         ok: false,
         httpStatusCode: parsed.httpStatusCode,
         code: parsed.code,
-        message: '登录凭证缺失，请重试',
+        message: OsmiumI18n.current.missingSignInCredentialsPleaseTryAgain,
       );
     }
     await _setSession(session);

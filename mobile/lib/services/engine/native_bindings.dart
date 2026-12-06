@@ -135,12 +135,6 @@ class NativeBindings {
           int Function(Pointer<Uint8>, Pointer<Uint8>)
         >('OsmiumMobile_DeriveAudioKey');
 
-    deriveChatKey = _lib
-        .lookupFunction<
-          Int32 Function(Pointer<Uint8>, Pointer<Uint8>),
-          int Function(Pointer<Uint8>, Pointer<Uint8>)
-        >('OsmiumMobile_DeriveChatKey');
-
     createTransport = _lib
         .lookupFunction<
           Int32 Function(
@@ -529,7 +523,6 @@ class NativeBindings {
   deriveSessionMaterial;
   late final void Function(Pointer<Void>) destroyKeyPair;
   late final int Function(Pointer<Uint8>, Pointer<Uint8>) deriveAudioKey;
-  late final int Function(Pointer<Uint8>, Pointer<Uint8>) deriveChatKey;
 
   late final int Function(
     Pointer<Utf8>,
@@ -625,6 +618,24 @@ class NativeBindings {
   updateVideoParams;
   late final void Function(Pointer<Void>, int, int) setMouseMode;
   late final void Function(Pointer<Void>, int) setAudioMute;
+
+  /// Local playback gain. Optional: engine builds that do not export it (the
+  /// iOS library is built separately) keep working, the slider just does
+  /// nothing there. Resolved lazily so it can never break [tryLoad].
+  late final void Function(Pointer<Void>, double)? setAudioVolume =
+      _lookupSetAudioVolume();
+
+  void Function(Pointer<Void>, double)? _lookupSetAudioVolume() {
+    try {
+      return _lib.lookupFunction<
+        Void Function(Pointer<Void>, Float),
+        void Function(Pointer<Void>, double)
+      >('OsmiumMobile_SetAudioVolume');
+    } catch (_) {
+      return null;
+    }
+  }
+
   late final void Function(Pointer<Void>, int, int) setVirtualAudio;
   late final void Function(Pointer<Void>, int) setMicCaptureEnabled;
   late final void Function(Pointer<Void>, int) setTextFocusTracking;

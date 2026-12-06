@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
 
 class SecureStorageService {
   static const _kAccountSessionKey = 'osmium_account_session_v1';

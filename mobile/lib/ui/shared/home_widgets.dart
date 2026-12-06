@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 
 /// Computes horizontal padding that centers a [maxWidth] column inside a
 /// full-width scrollable viewport so blank side gutters on wide/tablet

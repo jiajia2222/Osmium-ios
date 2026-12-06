@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/constants/osmium_constants.dart';
-import '../signaling/signaling_client.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 
 class MobileAnnouncementService {
   static const _prefsKey = 'osmium_dismissed_announcement_ids';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 
 /// Keeps every tab mounted (state preserved) but only paints the active one.
 ///

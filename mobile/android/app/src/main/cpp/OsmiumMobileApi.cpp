@@ -959,12 +959,6 @@ extern "C"
         return DeriveDirectionalSubkey(aesKey32, "OSM2-AUDIO-KEY", outAudioKey32) ? 1 : 0;
     }
 
-    int32_t OsmiumMobile_DeriveChatKey(const uint8_t* aesKey32, uint8_t* outChatKey32)
-    {
-        if (!aesKey32 || !outChatKey32) return 0;
-        return DeriveDirectionalSubkey(aesKey32, "OSM2-CHAT-KEY", outChatKey32) ? 1 : 0;
-    }
-
     int32_t OsmiumMobile_CreateTransport(
         const char* stunHost,
         uint16_t stunPort,
@@ -1240,6 +1234,7 @@ extern "C"
         ctx->config = *cfg;
 
 #if defined(__ANDROID__)
+        ctx->decoder.SetRequestedFps(cfg->desiredFps);
         ANativeWindow* win = AcquireSurfaceById(surfaceHandleId);
         if (win)
         {
@@ -1607,6 +1602,9 @@ extern "C"
     {
         if (!session) return;
         auto* ctx = static_cast<MobileSessionContext*>(session);
+#if defined(__ANDROID__)
+        ctx->decoder.SetRequestedFps(fps);
+#endif
         osmium::proto::ControlVideoParamsPayload pkt{};
         pkt.targetWidth = w;
         pkt.targetHeight = h;
@@ -1656,6 +1654,13 @@ extern "C"
         {
             ctx->transport->SendEncrypted(osmium::proto::AppPacketType::AudioControl, &ctrl, sizeof(ctrl));
         }
+    }
+
+    void OsmiumMobile_SetAudioVolume(void* session, float volume)
+    {
+        if (!session) return;
+        auto* ctx = static_cast<MobileSessionContext*>(session);
+        ctx->audio.SetVolume(volume);
     }
 
     void OsmiumMobile_SetVirtualAudio(void* session, int32_t virtualSpeaker, int32_t virtualMic)

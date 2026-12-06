@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/constants/osmium_constants.dart';
-import '../../../core/theme/osmium_motion.dart';
-import '../../../core/theme/osmium_theme.dart';
-import '../../../services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 enum KeyboardOverlayMode { none, systemIme, pcFull }
 
@@ -406,7 +407,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
                             onTap: () => _tapPcKey(WinKeys.delete),
                           ),
                           _KeyChip(
-                            label: isIme ? 'PC键盘' : '输入法',
+                            label: isIme ? context.l10n.pcKeyboard : context.l10n.ime,
                             accent: true,
                             margin: EdgeInsets.zero,
                             onTap: () => widget.onModeChanged(
@@ -420,14 +421,14 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
                     ),
                     if (isIme)
                       _KeyChip(
-                        label: '待发',
+                        label: context.l10n.pending,
                         active: _draftMode,
                         margin: const EdgeInsets.only(left: 6),
                         onTap: _toggleDraftMode,
                       ),
                     // Pinned outside the scroll so it is always in reach.
                     _KeyChip(
-                      label: '收起',
+                      label: context.l10n.hide,
                       margin: const EdgeInsets.only(left: 6),
                       onTap: () =>
                           widget.onModeChanged(KeyboardOverlayMode.none),
@@ -460,10 +461,10 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
                             fontSize: 14,
                             color: Colors.white,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             border: InputBorder.none,
                             isDense: true,
-                            hintText: '待发内容',
+                            hintText: context.l10n.pendingText,
                             hintStyle: TextStyle(
                               color: Colors.white38,
                               fontSize: 13.5,

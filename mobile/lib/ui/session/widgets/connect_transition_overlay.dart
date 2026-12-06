@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../../core/theme/osmium_motion.dart';
-import '../../../core/theme/osmium_theme.dart';
-import '../../../services/session/remote_session_controller.dart';
-import 'session_signals.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// Staged connection transition & error recovery overlay.
 ///
@@ -128,7 +129,7 @@ class _ConnectTransitionOverlayState extends State<ConnectTransitionOverlay>
     final phase = widget.signals.phase.value;
     final isError = phase == SessionPhase.failed || phase == SessionPhase.ended;
     final status = phase == SessionPhase.streaming
-        ? '等待首帧画面'
+        ? context.l10n.waitingForTheFirstFrame
         : widget.signals.statusText.value;
     final reduce = OsmiumMotion.reduced(context);
 
@@ -187,7 +188,7 @@ class _ConnectTransitionOverlayState extends State<ConnectTransitionOverlay>
               child: isError
                   ? _ErrorBody(
                       key: const ValueKey('error'),
-                      message: widget.signals.errorMessage.value ?? '连接已断开',
+                      message: widget.signals.errorMessage.value ?? context.l10n.connectionLost,
                       onCancel: widget.onCancel,
                       onRetry: widget.onRetry,
                     )
@@ -262,7 +263,7 @@ class _ProgressBody extends StatelessWidget {
             disabledContentColor: Colors.white38,
           ),
           cornerRadius: 10,
-          child: const Text('取消'),
+          child: Text(context.l10n.actionCancel),
         ),
       ],
     );
@@ -308,7 +309,7 @@ class _ErrorBody extends StatelessWidget {
                 disabledContentColor: Colors.white38,
               ),
               cornerRadius: 10,
-              child: const Text('返回'),
+              child: Text(context.l10n.back),
             ),
             const SizedBox(width: 12),
             MiuixButton(
@@ -320,7 +321,7 @@ class _ErrorBody extends StatelessWidget {
                 disabledContentColor: Colors.white38,
               ),
               cornerRadius: 10,
-              child: const Text('重连'),
+              child: Text(context.l10n.reconnect),
             ),
           ],
         ),

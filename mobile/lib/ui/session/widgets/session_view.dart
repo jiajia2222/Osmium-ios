@@ -8,23 +8,24 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../../core/constants/osmium_constants.dart';
-import '../../../core/constants/osmium_strings.dart';
-import '../../../core/models/host_status.dart';
-import '../../../core/models/osmium_settings.dart';
-import '../../../core/models/touch_key_layout.dart';
-import '../../../core/theme/osmium_motion.dart';
-import '../../../core/theme/osmium_theme.dart';
-import '../../../services/session/remote_session_controller.dart';
-import 'connect_transition_overlay.dart';
-import 'control_panel_sheet.dart';
-import 'osd_capsule.dart';
-import 'remote_chat_sheet.dart';
-import 'session_rail.dart';
-import 'session_signals.dart';
-import 'touch_control_layer.dart';
-import 'touch_key_overlay.dart';
-import 'virtual_keyboard_overlay.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/constants/osmium_strings.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/models/touch_key_layout.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/ui/session/widgets/connect_transition_overlay.dart';
+import 'package:osmium_mobile/ui/session/widgets/control_panel_sheet.dart';
+import 'package:osmium_mobile/ui/session/widgets/osd_capsule.dart';
+import 'package:osmium_mobile/ui/session/widgets/port_mapping_panel.dart';
+import 'package:osmium_mobile/ui/session/widgets/session_rail.dart';
+import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
+import 'package:osmium_mobile/ui/session/widgets/touch_control_layer.dart';
+import 'package:osmium_mobile/ui/session/widgets/touch_key_overlay.dart';
+import 'package:osmium_mobile/ui/session/widgets/virtual_keyboard_overlay.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// The remote session surface.
 ///
@@ -53,13 +54,15 @@ class SessionView extends StatefulWidget {
     required this.onOpenTouchEditor,
     this.onEditTouchButton,
     this.onApplyTouchEditing,
+    this.touchEditorOpen = false,
+    this.onCloseTouchEditor,
+    this.touchTapMode = false,
+    this.onTapModeChanged,
     required this.onDisconnect,
     required this.onRetry,
-    this.chatOpen = false,
-    this.chatUnreadCount = 0,
-    this.chatSupported = true,
-    this.onOpenChat,
-    this.onCloseChat,
+    this.portMappingOpen = false,
+    this.onOpenPortMapping,
+    this.onClosePortMapping,
   });
 
   final RemoteSessionController controller;
@@ -89,13 +92,17 @@ class SessionView extends StatefulWidget {
   final VoidCallback onOpenTouchEditor;
   final ValueChanged<TouchButtonSpec>? onEditTouchButton;
   final VoidCallback? onApplyTouchEditing;
+  final bool touchEditorOpen;
+  final VoidCallback? onCloseTouchEditor;
+  final bool touchTapMode;
+  final ValueChanged<bool>? onTapModeChanged;
   final VoidCallback onDisconnect;
   final VoidCallback onRetry;
-  final bool chatOpen;
-  final int chatUnreadCount;
-  final bool chatSupported;
-  final VoidCallback? onOpenChat;
-  final VoidCallback? onCloseChat;
+
+  /// Port mapping, a second-level page of the control panel.
+  final bool portMappingOpen;
+  final VoidCallback? onOpenPortMapping;
+  final VoidCallback? onClosePortMapping;
 
   @override
   State<SessionView> createState() => _SessionViewState();
@@ -137,7 +144,7 @@ class _SessionViewState extends State<SessionView>
   bool _onHardwareKey(KeyEvent event) {
     if (!mounted ||
         widget.panelOpen ||
-        widget.chatOpen ||
+        widget.portMappingOpen ||
         widget.keyboardMode == KeyboardOverlayMode.systemIme ||
         widget.signals.phase.value != SessionPhase.streaming) {
       return false;
@@ -192,6 +199,12 @@ class _SessionViewState extends State<SessionView>
       _railFolded = false;
       _savedRailFolded = false;
     }
+    // Dragging the layout puts its Apply action in the rail, which only helps
+    // if the rail is actually unfolded.
+    if (widget.touchEditing && !oldWidget.touchEditing && _railFolded) {
+      _railFolded = false;
+      _savedRailFolded = false;
+    }
   }
 
   @override
@@ -210,12 +223,18 @@ class _SessionViewState extends State<SessionView>
   void _onPhaseChanged() {
     if (widget.signals.phase.value != SessionPhase.streaming) {
       _releaseHeldPhysicalKeys();
+      // The rail is the only way back into the port page.
+      if (widget.portMappingOpen) widget.onClosePortMapping?.call();
     }
     if (mounted) setState(() {});
   }
 
   void _setRailFolded(bool folded) {
     if (folded && widget.panelOpen) widget.onClosePanel();
+    // The editor has no in-panel close button, so folding the rail must not
+    // leave it floating with no way back.
+    if (folded && widget.touchEditorOpen) widget.onCloseTouchEditor?.call();
+    if (folded && widget.portMappingOpen) widget.onClosePortMapping?.call();
     if (_railFolded == folded) return;
     setState(() {
       _railFolded = folded;
@@ -267,6 +286,7 @@ class _SessionViewState extends State<SessionView>
     if (mode != KeyboardOverlayMode.none && widget.panelOpen) {
       widget.onClosePanel();
     }
+    // The page drops the port mapping page for us when the IME comes up.
     widget.onKeyboardModeChanged(mode);
   }
 
@@ -350,6 +370,9 @@ class _SessionViewState extends State<SessionView>
               controller: widget.controller,
               buttons: widget.touchButtons,
               enabled: widget.touchEnabled,
+              inputEnabled: phase == SessionPhase.streaming &&
+                  !widget.panelOpen && !widget.portMappingOpen &&
+                  widget.keyboardMode == KeyboardOverlayMode.none,
               gameMode: widget.touchGameMode,
               lookSpeed: settings.gameLookSpeed,
               lookSensitivity: settings.gameLookSensitivity,
@@ -358,7 +381,10 @@ class _SessionViewState extends State<SessionView>
               editing: widget.touchEditing,
               onButtonsChanged: widget.onTouchButtonsChanged,
               onEditButton: widget.onEditTouchButton,
-              onApply: widget.onApplyTouchEditing,
+              editorOpen: widget.touchEditorOpen,
+              onCloseEditor: widget.onCloseTouchEditor,
+              tapAsTouch: widget.touchTapMode,
+              onTapModeChanged: widget.onTapModeChanged,
             ),
           ),
 
@@ -389,9 +415,20 @@ class _SessionViewState extends State<SessionView>
               onOpenKeyboard: _setKeyboardMode,
               onClose: widget.onClosePanel,
               onDisconnect: widget.onDisconnect,
-              onOpenChat: widget.onOpenChat,
-              chatUnreadCount: widget.chatUnreadCount,
-              chatSupported: widget.chatSupported,
+              onOpenPortMapping: widget.onOpenPortMapping,
+            ),
+          ),
+
+          // Second-level page over the control panel, same glass and dock
+          RepaintBoundary(
+            child: PortMappingPanel(
+              controller: widget.controller,
+              visible: widget.portMappingOpen,
+              onClose: () => widget.onClosePortMapping?.call(),
+              onBack: () {
+                widget.onClosePortMapping?.call();
+                widget.onOpenPanel();
+              },
             ),
           ),
 
@@ -403,27 +440,26 @@ class _SessionViewState extends State<SessionView>
             actions: [
               SessionRailAction(
                 icon: Icons.tune_rounded,
-                label: '操作',
-                active: widget.panelOpen,
-                badgeCount: widget.chatOpen ? 0 : widget.chatUnreadCount,
+                label: context.l10n.controls,
+                active: widget.panelOpen || widget.portMappingOpen,
                 onTap: widget.panelOpen
                     ? widget.onClosePanel
                     : widget.onOpenPanel,
               ),
               SessionRailAction(
                 icon: Icons.keyboard_alt_outlined,
-                label: '键盘',
+                label: context.l10n.keyboard,
                 onTap: () => _setKeyboardMode(KeyboardOverlayMode.systemIme),
               ),
               SessionRailAction(
                 icon: Icons.near_me_rounded,
-                label: '鼠标',
+                label: context.l10n.mouse,
                 active: settings.controlMode == ControlMode.precisionMouse,
                 onTap: widget.onToggleControlMode,
               ),
               SessionRailAction(
                 icon: Icons.desktop_windows_outlined,
-                label: '桌面',
+                label: context.l10n.desktop,
                 onTap: () => widget.controller.sendCombo([
                   WinKeys.lWin,
                   WinKeys.byLabel['D']!,
@@ -431,7 +467,7 @@ class _SessionViewState extends State<SessionView>
               ),
               SessionRailAction(
                 icon: Icons.grid_view_rounded,
-                label: '多任务',
+                label: context.l10n.taskView,
                 onTap: () => widget.controller.sendCombo([
                   WinKeys.lWin,
                   WinKeys.tab,
@@ -440,9 +476,21 @@ class _SessionViewState extends State<SessionView>
               SessionRailAction(
                 icon: Icons.gamepad_outlined,
                 label: OsmiumStrings.keys,
-                active: widget.touchEnabled || widget.touchEditing,
+                active:
+                    widget.touchEditorOpen ||
+                    widget.touchEnabled ||
+                    widget.touchEditing,
                 onTap: widget.onOpenTouchEditor,
               ),
+              // While the layout is being dragged the commit sits here, so it
+              // never covers the buttons being placed.
+              if (widget.touchEditing && widget.onApplyTouchEditing != null)
+                SessionRailAction(
+                  icon: Icons.check_rounded,
+                  label: OsmiumStrings.apply,
+                  active: true,
+                  onTap: widget.onApplyTouchEditing!,
+                ),
             ],
           ),
 
@@ -454,14 +502,6 @@ class _SessionViewState extends State<SessionView>
             onModeChanged: _setKeyboardMode,
             visibleHeight: _keyboardBar,
           ),
-
-          // Ephemeral end-to-end encrypted RemoteChat sheet
-          if (widget.chatOpen && widget.onCloseChat != null)
-            RemoteChatSheet(
-              chatService: widget.controller.chatService,
-              platformBridge: widget.controller.platformBridge,
-              onClose: widget.onCloseChat!,
-            ),
 
           // Staged connection transition & error recovery overlay
           RepaintBoundary(

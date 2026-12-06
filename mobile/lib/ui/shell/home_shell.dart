@@ -5,27 +5,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/models/account_models.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../services/announcement/announcement_service.dart';
-import '../../services/session/remote_session_controller.dart';
-import '../../services/signaling/signaling_client.dart';
-import '../../services/update/mobile_update_service.dart';
-import '../../state/app_controller.dart';
-import '../auth/login_page.dart';
-import '../auth/qr_login_confirm_page.dart';
-import '../connect/connect_tab.dart';
-import '../devices/devices_tab.dart';
-import '../me/me_tab.dart';
-import '../quick_launch/quick_launch_tab.dart';
-import '../session/remote_session_page.dart';
-import '../shared/announcement_dialog.dart';
-import '../shared/extended_display_invite_dialog.dart';
-import '../shared/update_dialog.dart';
-import '../widgets/osmium_container_route.dart';
-import '../widgets/osmium_dock_scope.dart';
-import '../widgets/osmium_tab_switcher.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/announcement/announcement_service.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/update/mobile_update_service.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/login_page.dart';
+import 'package:osmium_mobile/ui/auth/qr_login_confirm_page.dart';
+import 'package:osmium_mobile/ui/connect/connect_tab.dart';
+import 'package:osmium_mobile/ui/devices/devices_tab.dart';
+import 'package:osmium_mobile/ui/me/me_tab.dart';
+import 'package:osmium_mobile/ui/quick_launch/quick_launch_tab.dart';
+import 'package:osmium_mobile/ui/session/remote_session_page.dart';
+import 'package:osmium_mobile/ui/shared/announcement_dialog.dart';
+import 'package:osmium_mobile/ui/shared/extended_display_invite_dialog.dart';
+import 'package:osmium_mobile/ui/shared/update_dialog.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_container_route.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_dock_scope.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_tab_switcher.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 const double _dockHeight = 52;
 const double _dockBottomGap = 12;
@@ -326,7 +327,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       final opened = await bridge.openExternalUrl(download.toString());
       if (!opened && mounted && !_remoteSessionOpen) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('无法打开下载链接')));
+            .showSnackBar(SnackBar(content: Text(context.l10n.unableToOpenTheDownloadLink)));
       }
     }
   }
@@ -445,22 +446,22 @@ class _HomeShellState extends ConsumerState<HomeShell>
                               alpha: 0.56,
                             ),
                             onSelect: _selectTab,
-                            items: const [
+                            items: [
                               MiuixGlassNavigationItem(
                                 icon: Icon(Icons.devices_rounded),
-                                label: '设备',
+                                label: context.l10n.tabDevices,
                               ),
                               MiuixGlassNavigationItem(
                                 icon: Icon(Icons.apps_rounded),
-                                label: '启动',
+                                label: context.l10n.tabLaunch,
                               ),
                               MiuixGlassNavigationItem(
                                 icon: Icon(Icons.bolt_rounded),
-                                label: '连接',
+                                label: context.l10n.tabConnect,
                               ),
                               MiuixGlassNavigationItem(
                                 icon: Icon(Icons.person_rounded),
-                                label: '我的',
+                                label: context.l10n.tabMe,
                               ),
                             ],
                           ),
@@ -495,20 +496,20 @@ class _HomeShellState extends ConsumerState<HomeShell>
             ),
             MiuixOverlayDialog(
               show: _unreachableVisible,
-              title: '无法连接服务器',
+              title: context.l10n.serverUnreachableTitle,
               onDismissRequest: _dismissUnreachable,
               content: Row(
                 children: [
                   Expanded(
                     child: MiuixTextButton(
-                      '取消',
+                      context.l10n.actionCancel,
                       onPressed: _dismissUnreachable,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: MiuixTextButton(
-                      '重试',
+                      context.l10n.actionRetry,
                       onPressed: _retrySignaling,
                       colors: MiuixButtonDefaults.buttonColorsPrimary(context),
                     ),

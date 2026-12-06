@@ -1,78 +1,97 @@
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+
 /// User-facing strings shared by the touch-key layout feature (#11) and the
 /// picture placement controls (#9).
 ///
-/// These were previously inlined in widgets. Keeping them here makes them
-/// reusable (rail, editor, picker and overlay all show the same labels) and
-/// gives a single place to translate when localization is added.
+/// Kept as a single façade so the rail, editor, picker and overlay all show the
+/// same labels. Every value comes from the generated [AppLocalizations], so it
+/// follows the app language; widgets should prefer `context.l10n` directly when
+/// they can, and this class only exists for code without a `BuildContext` and
+/// for the feature's historical call sites.
 class OsmiumStrings {
   OsmiumStrings._();
 
+  static AppLocalizations get _l => OsmiumI18n.current;
+
   // Touch layout editor.
-  static const String touchLayoutTitle = '触屏键位';
-  static const String showButtons = '显示按键';
-  static const String gameMode = '右手转向';
-  static const String dragLayout = '拖动布局';
-  static const String newPreset = '新建方案';
-  static const String deletePreset = '删除当前方案';
-  static const String emptyPreset = '这个方案还没有按键，点下面的按钮添加。';
-  static const String addButton = '添加按键';
-  static const String presetName = '方案名称';
-  static const String name = '名称';
-  static const String cancel = '取消';
-  static const String confirm = '确定';
-  static const String size = '大小';
-  static const String opacity = '透明度';
-  static const String defaultPreset = '默认';
-  static const String presetNumberPrefix = '方案 ';
+  static String get touchLayoutTitle => _l.touchLayoutTitle;
+  static String get showButtons => _l.showButtons;
+  static String get gameMode => _l.gameMode;
+  static String get dragLayout => _l.dragLayout;
+  static String get newPreset => _l.newPreset;
+  static String get deletePreset => _l.deletePreset;
+  static String get emptyPreset => _l.emptyPreset;
+  static String get addButton => _l.addButton;
+  static String get presetName => _l.presetName;
+  static String get name => _l.name;
+  static String get cancel => _l.actionCancel;
+  static String get confirm => _l.actionConfirm;
+  static String get size => _l.size;
+  static String get opacity => _l.opacity;
+  static String get defaultPreset => _l.defaultPreset;
+  static String get vrchatPreset => _l.vrchatPreset;
+  static String get copyPreset => _l.copyPreset;
+  static String get builtInPresetNotice => _l.builtInPresetNotice;
+  static String get presetNumberPrefix => _l.presetNumberPrefix;
+
+  // Short labels for the panel's quick-tile row.
+  static String get copyPresetShort => _l.copyPresetShort;
+  static String get deletePresetShort => _l.deletePresetShort;
 
   // Config export / import.
-  static const String exportConfig = '导出配置';
-  static const String importConfig = '导入配置';
-  static const String exportDialogTitle = '保存键位配置';
-  static const String importDialogTitle = '选择键位配置文件';
-  static const String configFileName = 'osmium-touch-layout.json';
-  static const String exportSuccess = '配置已导出';
-  static const String importSuccess = '配置已导入';
-  static const String exportFailed = '导出配置失败';
-  static const String importFailed = '导入失败，文件格式不正确';
+  static String get exportConfig => _l.exportConfig;
+  static String get importConfig => _l.importConfig;
+  static String get exportDialogTitle => _l.exportDialogTitle;
+  static String get importDialogTitle => _l.importDialogTitle;
+  static String get configFileName => _l.configFileName;
+  static String get exportSuccess => _l.exportSuccess;
+  static String get importSuccess => _l.importSuccess;
+  static String get exportFailed => _l.exportFailed;
+  static String get importFailed => _l.importFailed;
 
   // Single button editor.
-  static const String editButton = '编辑按键';
-  static const String changeBinding = '更换按键';
-  static const String horizontalPosition = '水平位置';
-  static const String verticalPosition = '垂直位置';
-  static const String deleteButton = '删除按键';
-  static const String placementHint = '关闭面板后拖动新按键定位，完成后点「应用」';
-  static const String apply = '应用';
-  static const String editPictureButtons = '编辑画面按键';
-  static const String close = '关闭';
-  static const String dragToReposition = '在画面上拖动按钮调整位置';
+  static String get editButton => _l.editButton;
+  static String get changeBinding => _l.changeBinding;
+  static String get horizontalPosition => _l.horizontalPosition;
+  static String get verticalPosition => _l.verticalPosition;
+  static String get deleteButton => _l.deleteButton;
+  static String get placementHint => _l.placementHint;
+  static String get apply => _l.actionApply;
+  static String get editPictureButtons => _l.editPictureButtons;
+  static String get close => _l.actionClose;
+  static String get dragToReposition => _l.dragToReposition;
+
+  // Session audio.
+  static String get volume => _l.volume;
+  static String get muted => _l.muted;
 
   // Right-finger look tuning.
-  static const String lookSpeed = '滑动速度';
-  static const String lookSensitivity = '滑动灵敏度';
-  static const String sprintShift = '摇杆叠加 Shift';
-  static const String sprintMiddle = '摇杆叠加中键';
-  static const String tapAsTouch = '触摸模式';
-  static const String tapAsMouse = '鼠标模式';
-  static const String middleKey = '中键';
+  static String get lookSpeed => _l.lookSpeed;
+  static String get lookSensitivity => _l.lookSensitivity;
+  static String get sprintShift => _l.sprintShift;
+  static String get stickAsWheel => _l.stickAsWheel;
+  static String get tapAsTouch => _l.tapAsTouch;
+  static String get tapAsMouse => _l.tapAsMouse;
+  static String get middleKey => _l.middleKey;
+  static String get wheelKey => _l.wheelKey;
 
   // Key picker.
-  static const String pickKey = '选择按键';
-  static const String singleKey = '单键';
-  static const String comboKey = '组合键';
-  static const String mouse = '鼠标';
-  static const String joystick = '摇杆';
-  static const String mouseLeft = '鼠标左键';
-  static const String mouseMiddle = '鼠标中键';
-  static const String mouseRight = '鼠标右键';
-  static const String shortMouseLeft = '左键';
-  static const String shortMouseMiddle = '中键';
-  static const String shortMouseRight = '右键';
-  static const String unbound = '未绑定';
+  static String get pickKey => _l.pickKey;
+  static String get singleKey => _l.singleKey;
+  static String get comboKey => _l.comboKey;
+  static String get mouse => _l.mouse;
+  static String get joystick => _l.joystick;
+  static String get mouseLeft => _l.mouseLeft;
+  static String get mouseMiddle => _l.mouseMiddle;
+  static String get mouseRight => _l.mouseRight;
+  static String get shortMouseLeft => _l.shortMouseLeft;
+  static String get shortMouseMiddle => _l.shortMouseMiddle;
+  static String get shortMouseRight => _l.shortMouseRight;
+  static String get unbound => _l.unbound;
 
   // Session controls.
-  static const String keys = '键位';
-  static const String screenRatio = '屏幕比例';
-  static const List<String> displayModes = ['自适应', '拉伸', '原始'];
+  static String get keys => _l.keys;
+  static String get screenRatio => _l.screenRatio;
+  static List<String> get displayModes =>
+      [_l.displayModeFit, _l.displayModeStretch, _l.displayModeOriginal];
 }

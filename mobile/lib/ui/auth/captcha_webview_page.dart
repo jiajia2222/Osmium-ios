@@ -1,12 +1,14 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../core/models/account_models.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../services/account/account_service.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/services/account/account_service.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// Displays the server-issued Captcha page and polls until verification completes.
 class CaptchaWebViewPage extends StatefulWidget {
@@ -24,17 +26,19 @@ class CaptchaWebViewPage extends StatefulWidget {
 }
 
 class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
-  static const _resultPathHint = '/api/auth/result';
-  static const _pollInterval = Duration(milliseconds: 1200);
-  static const _pollBurstDelay = Duration(milliseconds: 250);
-  static const _pollBurstAttempts = 6;
+  static const _resultPath = '/api/auth/result';
+  static const _pollInterval = Duration(seconds: 5);
+  static const _longPollThreshold = Duration(seconds: 11);
 
+  final _pollCancellation = CancelToken();
   late final WebViewController _webController;
   late final Uri _captchaUri;
-  DateTime? _deadline;
+  late final DateTime _deadline;
   Timer? _pollTimer;
   bool _loading = true;
   bool _polling = false;
+  bool _pollAgain = false;
+  bool _resultNotificationReceived = false;
   bool _completed = false;
   String? _error;
 
@@ -42,17 +46,20 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   void initState() {
     super.initState();
     _captchaUri = widget.accountService.resolveUri(widget.challenge.captchaUrl);
-    if (widget.challenge.expiresIn > 0) {
-      _deadline = DateTime.now().add(
-        Duration(seconds: widget.challenge.expiresIn),
-      );
-    }
+    final expiresIn = widget.challenge.expiresIn;
+    _deadline = DateTime.now().add(
+      Duration(seconds: (expiresIn > 0 ? expiresIn : 300) + 30),
+    );
 
     _webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: _onNavigationRequest,
+          onUrlChange: (change) {
+            final uri = Uri.tryParse(change.url ?? '');
+            if (uri != null && _isResultUri(uri)) _onResultNavigation();
+          },
           onPageStarted: (_) {
             if (mounted) setState(() => _loading = true);
           },
@@ -68,18 +75,16 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
       )
       ..loadRequest(_captchaUri);
 
-    _pollTimer = Timer.periodic(_pollInterval, (_) => _pollOnce());
+    unawaited(_pollOnce());
   }
 
-  /// The captcha provider redirects to `/api/auth/result` once solved. That URL
-  /// is JSON, so keep it out of the WebView and poll immediately instead.
   NavigationDecision _onNavigationRequest(NavigationRequest request) {
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.prevent;
     if (uri.scheme == 'about') return NavigationDecision.navigate;
     if (!_isAllowedNavigation(uri)) return NavigationDecision.prevent;
-    if (_isResultUri(uri)) {
-      unawaited(_pollBurst());
+    if (request.isMainFrame && _isResultUri(uri)) {
+      _onResultNavigation();
       return NavigationDecision.prevent;
     }
     return NavigationDecision.navigate;
@@ -102,44 +107,58 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   }
 
   bool _isResultUri(Uri uri) =>
-      uri.host == _captchaUri.host && uri.path.contains(_resultPathHint);
+      uri.scheme == _captchaUri.scheme &&
+      uri.host == _captchaUri.host &&
+      uri.port == _captchaUri.port &&
+      uri.path == _resultPath;
 
-  Future<void> _pollBurst() async {
-    for (var attempt = 0; attempt < _pollBurstAttempts; attempt++) {
-      if (_completed || !mounted) return;
-      await _pollOnce();
-      if (_completed || _error != null) return;
-      await Future<void>.delayed(_pollBurstDelay);
+  void _onResultNavigation() {
+    if (_resultNotificationReceived || _completed || !mounted) return;
+    _resultNotificationReceived = true;
+    _pollTimer?.cancel();
+    if (_polling) {
+      _pollAgain = true;
+    } else {
+      unawaited(_pollOnce());
     }
   }
 
   Future<void> _pollOnce() async {
     if (_polling || _completed || !mounted) return;
-    if (_deadline != null && DateTime.now().isAfter(_deadline!)) {
-      _fail('验证已失效，请重试');
+    if (DateTime.now().isAfter(_deadline)) {
+      _fail(context.l10n.verificationExpiredPleaseTryAgain);
       return;
     }
 
     _polling = true;
+    final elapsed = Stopwatch()..start();
+    var delay = _pollInterval;
     try {
       final res = await widget.accountService.pollChallenge(
         challenge: widget.challenge,
+        cancelToken: _pollCancellation,
       );
       if (!mounted || _completed) return;
 
-      if (res.ok) {
+      if (res.ok || res.requiresTwoFa) {
         _completed = true;
         _pollTimer?.cancel();
-        Navigator.of(context).pop(res.data ?? const <String, dynamic>{});
+        Navigator.of(context).pop(
+          res.requiresTwoFa
+              ? <String, dynamic>{'two_fa_token': res.twoFaToken}
+              : res.data ?? const <String, dynamic>{},
+        );
       } else if (res.isPending) {
-        // Code 101: the user is still solving the challenge.
-      } else if (res.httpStatusCode == 0) {
-        // Transient network failure; keep polling until the deadline.
-      } else {
-        _fail(res.message.isNotEmpty ? res.message : '验证已失效');
+        if (elapsed.elapsed >= _longPollThreshold) delay = Duration.zero;
+      } else if (res.httpStatusCode != 0) {
+        _fail(res.message.isNotEmpty ? res.message : context.l10n.verificationExpired);
       }
     } finally {
       _polling = false;
+      if (mounted && !_completed && _error == null) {
+        _pollTimer = Timer(_pollAgain ? Duration.zero : delay, _pollOnce);
+        _pollAgain = false;
+      }
     }
   }
 
@@ -152,6 +171,7 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _pollCancellation.cancel();
     super.dispose();
   }
 
@@ -162,7 +182,7 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
 
     return MiuixScaffold(
       topBar: MiuixSmallTopAppBar(
-        title: '安全验证',
+        title: context.l10n.securityCheck,
         navigationIcon: IconButton(
           icon: Icon(Icons.close_rounded, color: colors.onSurface),
           onPressed: () => Navigator.of(context).pop(),
@@ -235,7 +255,7 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
                               ),
                               const SizedBox(height: 20),
                               MiuixTextButton(
-                                '关闭',
+                                context.l10n.actionClose,
                                 onPressed: () => Navigator.of(context).pop(),
                                 colors: MiuixButtonDefaults.buttonColorsPrimary(
                                   context,

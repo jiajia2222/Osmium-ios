@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 
-import '../../core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 
 class MobileUpdate {
   const MobileUpdate(

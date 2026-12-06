@@ -30,6 +30,11 @@ namespace osmium::mobile
         void SetMuted(bool muted);
         bool IsMuted() const { return m_Muted.load(std::memory_order_relaxed); }
 
+        /// Local playback gain, 0.0..1.0. Purely a controller-side level: it is
+        /// applied to the decoded PCM, not negotiated with the host.
+        void SetVolume(float volume);
+        float GetVolume() const { return m_Volume.load(std::memory_order_relaxed); }
+
         void PushOpusFrame(
             const uint8_t* data,
             uint16_t bytes,
@@ -81,6 +86,7 @@ namespace osmium::mobile
         void UpdateAvSyncRate(uint64_t audioCaptureTimeUs, uint32_t ringFramesAvail);
         void ApplyFadeIn(float* pcm, int sampleCount, uint8_t ch);
         void ApplySoftLimiter(float* pcm, int totalFloats);
+        void ApplyGain(float* pcm, int totalFloats);
 
         static aaudio_data_callback_result_t PlaybackCallback(
             AAudioStream* stream,
@@ -117,6 +123,7 @@ namespace osmium::mobile
         int m_ConsecutivePlc = 0;
         int m_EmptyBridgePlc = 0;
         bool m_NeedFadeIn = true;
+        bool m_DecodeResetRequested = false;
         bool m_DecodeStop = false;
         std::thread m_DecodeThread;
 
@@ -147,7 +154,6 @@ namespace osmium::mobile
         double m_HwDacLatencyUs = 45000.0;
         uint64_t m_LastHwTimestampQueryUs = 0;
         double m_SmoothedRate = 1.0;
-        int m_HighErrorStreak = 0;
 
         OpusDecoder* m_Decoder = nullptr;
         AAudioStream* m_PlayStream = nullptr;
@@ -155,9 +161,11 @@ namespace osmium::mobile
         std::atomic<uint8_t> m_PlayChannels{2};
         std::atomic<bool> m_UseFloatOutput{true};
         std::atomic<bool> m_Muted{false};
+        std::atomic<float> m_Volume{1.0f};
         std::atomic<bool> m_StreamNeedsRebuild{false};
         std::atomic<double> m_PlaybackRate{1.0};
         std::atomic<bool> m_PendingRingReset{false};
+        std::atomic<uint32_t> m_DiscardRingBefore{0};
         std::atomic<uint32_t> m_PendingTrimKeepFrames{0};
         std::atomic<bool> m_StreamActiveForUnderrun{false};
         std::atomic<bool> m_HadUnderrun{false};

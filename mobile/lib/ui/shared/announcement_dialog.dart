@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 Future<bool> showServerAnnouncementDialog(
   BuildContext context,
@@ -80,7 +81,7 @@ class _ServerAnnouncementDialogState extends State<_ServerAnnouncementDialog> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                _isImportant ? '重要公告' : '系统公告',
+                _isImportant ? context.l10n.importantNotice : context.l10n.announcement,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: _isImportant
                       ? theme.colorScheme.onErrorContainer
@@ -107,7 +108,7 @@ class _ServerAnnouncementDialogState extends State<_ServerAnnouncementDialog> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
-                '请阅读公告',
+                context.l10n.pleaseReadThisAnnouncement,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -115,7 +116,11 @@ class _ServerAnnouncementDialogState extends State<_ServerAnnouncementDialog> {
             ),
           FilledButton(
             onPressed: locked ? null : () => Navigator.of(context).pop(true),
-            child: Text(locked ? '关闭 ($_remaining s)' : '我知道了'),
+            child: Text(
+              locked
+                  ? context.l10n.closeCountdown(_remaining)
+                  : context.l10n.gotIt2,
+            ),
           ),
         ],
       ),

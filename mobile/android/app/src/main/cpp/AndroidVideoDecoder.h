@@ -21,6 +21,7 @@ namespace osmium::mobile
         AndroidVideoDecoder& operator=(const AndroidVideoDecoder&) = delete;
 
         void SetSurface(ANativeWindow* window);
+        void SetRequestedFps(int fps);
         void Release();
 
         // Returns the number of decoded frames submitted to the output surface.
@@ -55,6 +56,7 @@ namespace osmium::mobile
         std::atomic<bool> m_HasSurface{false};
         std::atomic<bool> m_SurfaceStale{false};
         std::atomic<int32_t> m_InFlightFrames{0};
+        std::atomic<int> m_RequestedFps{60};
 
         std::atomic<uint8_t> m_CodecId{0};
         std::atomic<uint32_t> m_Width{0};

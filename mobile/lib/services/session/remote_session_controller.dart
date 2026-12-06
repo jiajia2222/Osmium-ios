@@ -12,18 +12,23 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../core/constants/osmium_constants.dart';
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
-import '../../core/models/host_status.dart';
-import '../../core/models/osmium_settings.dart';
-import '../../core/models/remote_session_profile.dart';
-import '../engine/osmium_engine.dart';
-import '../engine/platform_bridge.dart';
-import '../signaling/signaling_client.dart';
-import 'aux_channel.dart';
-import 'community_relay_connection.dart';
-import 'remote_chat_service.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
+import 'package:osmium_mobile/core/models/remote_session_profile.dart';
+import 'package:osmium_mobile/services/engine/osmium_engine.dart';
+import 'package:osmium_mobile/services/engine/platform_bridge.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/session/aux_channel.dart';
+import 'package:osmium_mobile/services/session/community_relay_connection.dart';
+import 'package:osmium_mobile/services/session/port_mapping_client.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+
+/// How long "punch only" / "direct only" keep their promise before behaving like Auto.
+const Duration strictModeGrace = Duration(seconds: 2);
 
 enum SessionPhase {
   idle,
@@ -141,8 +146,10 @@ typedef ConnectCaptchaSolver = Future<bool> Function(
   AccountChallengeInfo challenge,
 );
 
-const String _accountRequiredText = '仅已登录且状态正常的账户可发起远程控制，被控无需登录';
-const String _captchaRequiredText = '当日远控次数已达安全验证阈值，请先完成人机验证';
+String get _accountRequiredText =>
+    OsmiumI18n.current.onlySignedInAccountsInGoodStandingCanStartARemot;
+String get _captchaRequiredText =>
+    OsmiumI18n.current.youVeReachedTheDailyRemoteSessionSecurityThresho;
 
 /// Mirrors Windows `P2PCoordinator.FormatReject` (zh-CN strings).
 String formatConnectReject(ConnectRejectEvent rej) {
@@ -150,50 +157,50 @@ String formatConnectReject(ConnectRejectEvent rej) {
     case OsmiumErrorCode.accountAuthRequired:
       return _accountRequiredText;
     case OsmiumErrorCode.accountLocked:
-      return '该账户当前处于安全锁定状态，请先解锁';
+      return OsmiumI18n.current.thisAccountIsLockedUnlockItFirst;
     case OsmiumErrorCode.blacklistedByHost:
-      return '被控端账户已将您拉黑，无法发起远程控制';
+      return OsmiumI18n.current.theHostAccountBlockedYouSoYouCanTStartARemoteSes;
     case OsmiumErrorCode.captchaRequired:
       return _captchaRequiredText;
     case OsmiumErrorCode.connectCooldown:
       final waitSeconds = max(1, (max(1000, rej.cooldownMs) / 1000).ceil());
-      return '操作过于频繁，请等待$waitSeconds秒后再试';
+      return OsmiumI18n.current.tooManyAttemptsWait(waitSeconds);
     case OsmiumErrorCode.deviceOffline:
-      return '目标设备当前不在线';
+      return OsmiumI18n.current.theTargetDeviceIsOffline;
     case OsmiumErrorCode.remoteDisabled:
-      return '目标设备已关闭允许远程控制';
+      return OsmiumI18n.current.remoteControlIsDisabledOnTheTargetDevice;
     case OsmiumErrorCode.selfConnect:
-      return '不能连接本机自身';
+      return OsmiumI18n.current.youCanTConnectToThisDeviceItself;
     case OsmiumErrorCode.rateLimited:
-      return '请求过于频繁，请稍后再试';
+      return OsmiumI18n.current.tooManyRequestsTryAgainLater;
   }
 
   // Host-originated string codes; the host sends English reasons.
   switch (rej.code.trim().toUpperCase()) {
     case 'REMOTE_DISABLED':
-      return '目标设备已关闭允许远程控制';
+      return OsmiumI18n.current.remoteControlIsDisabledOnTheTargetDevice;
     case 'ENCRYPTION_MISMATCH':
-      return '加密传输设置不一致，需被控端与主控端同时开启或关闭';
+      return OsmiumI18n.current.encryptionSettingsDonTMatchTheHostAndTheControll;
     case 'INVALID_ACCESS_CODE':
-      return '远控代码不正确，对方拒绝接入';
+      return OsmiumI18n.current.incorrectAccessCodeTheHostDeclinedTheConnection;
     case 'HOST_BUSY':
-      return '目标设备正在被其他设备远程控制';
+      return OsmiumI18n.current.anotherDeviceIsAlreadyControllingTheTarget;
     case 'USER_DECLINED':
-      return '对方已拒绝本次连接';
+      return OsmiumI18n.current.theOtherSideDeclinedThisConnection;
     case 'VIRTUAL_DISPLAY_DRIVER_UNAVAILABLE':
-      return '电脑端尚未安装虚拟扩展显示器驱动，请在电脑端安装后重试';
+      return OsmiumI18n.current.thePcDoesnTHaveTheVirtualExtendedDisplayDriverYe;
     case 'VIRTUAL_DISPLAY_PLUG_FAILED':
-      return '电脑端创建虚拟扩展显示器失败，请重试';
+      return OsmiumI18n.current.thePcCouldnTCreateTheVirtualExtendedDisplayPleas;
     case 'EXTENDED_DISPLAY_SAME_ACCOUNT_REQUIRED':
-      return '无线扩展显示器仅支持同一账号下的设备使用';
+      return OsmiumI18n.current.wirelessExtendedDisplayOnlyWorksBetweenDevicesOn;
     case 'EXTENDED_DISPLAY_UNSUPPORTED_PLATFORM':
-      return '目标设备不支持无线扩展显示器功能（仅支持 Windows 电脑）';
+      return OsmiumI18n.current.theTargetDeviceDoesnTSupportWirelessExtendedDisp;
     case 'HOST_START_FAILED':
-      return '电脑端启动扩展屏幕串流失败';
+      return OsmiumI18n.current.thePcCouldnTStartExtendedScreenStreaming;
   }
 
   if (rej.reason.trim().isNotEmpty) return rej.reason.trim();
-  return rej.code.trim().isEmpty ? '目标主机拒绝连接' : '连接被拒绝 - ${rej.code.trim()}';
+  return rej.code.trim().isEmpty ? OsmiumI18n.current.theHostDeclinedTheConnection : OsmiumI18n.current.connectionDeclinedWithCode(rej.code.trim());
 }
 
 class RemoteSessionController extends ChangeNotifier {
@@ -214,19 +221,11 @@ class RemoteSessionController extends ChangeNotifier {
        profile = profile ?? RemoteSessionProfile(),
        _isolateEngineFactory = isolateEngineFactory ?? OsmiumEngine.new,
        _transportOpRunner = transportOpRunner ?? _defaultTransportOpRunner,
-       _engineOpRunner = engineOpRunner ?? _defaultEngineOpRunner {
-    chatService = RemoteChatService(
-      engine: engine,
-      signaling: signaling,
-      initialEnabledLocally: initialSettings.enableRemoteChat,
-      isConservativeNatPunch: () => _settings.conservativeNatPunch,
-    );
-  }
+       _engineOpRunner = engineOpRunner ?? _defaultEngineOpRunner {}
 
   final OsmiumEngine engine;
   final PlatformBridge platformBridge;
   final SignalingClient signaling;
-  late final RemoteChatService chatService;
 
   final ConnectCaptchaSolver? solveCaptcha;
   final Future<String?> Function()? refreshAuthToken;
@@ -273,10 +272,10 @@ class RemoteSessionController extends ChangeNotifier {
         final rawW = phys.width.round();
         final rawH = phys.height.round();
         if (rawW > 0 && rawH > 0) {
-          final w = max(rawW, rawH).clamp(320, 7680) & ~1;
-          final h = min(rawW, rawH).clamp(320, 4320) & ~1;
+          final w = max(rawW, rawH).clamp(320, OsmiumConstants.maxStreamWidth) & ~1;
+          final h = min(rawW, rawH).clamp(320, OsmiumConstants.maxStreamHeight) & ~1;
           final rawHz = view.display.refreshRate.round();
-          final hz = (rawHz > 0 ? rawHz : 60).clamp(30, 144);
+          final hz = (rawHz > 0 ? rawHz : 60).clamp(30, OsmiumConstants.maxStreamFps);
           return (width: w, height: h, refreshRate: hz);
         }
       }
@@ -288,6 +287,7 @@ class RemoteSessionController extends ChangeNotifier {
   String _hostName = '';
   String get hostName =>
       _hostName.isNotEmpty ? _hostName : (_request?.targetDeviceName ?? '');
+  String get targetDeviceId => _request?.targetDeviceId ?? '';
 
   int? _textureId;
   int? get textureId => _textureId;
@@ -310,6 +310,10 @@ class RemoteSessionController extends ChangeNotifier {
 
   bool _audioMuted = false;
   bool get audioMuted => _audioMuted;
+
+  /// Playback level of the received audio on this device, 0..1.
+  double _audioVolume = 1.0;
+  double get audioVolume => _audioVolume;
 
   bool _virtualSpeaker = false;
   bool get virtualSpeaker => _virtualSpeaker;
@@ -353,6 +357,9 @@ class RemoteSessionController extends ChangeNotifier {
   Timer? _videoRouteTimer;
   bool get _isVideoOnRelay => engine.getTransportRoute(_transportHandle) == 4;
   String _videoRelayLocation = '';
+
+  /// Which relay step failed last, surfaced in the error text for diagnostics.
+  String _relayStage = '';
   String get videoRelayLocation => _videoRelayLocation;
   WebSocket? _audioRelayWs;
   Timer? _audioRelayPumpTimer;
@@ -362,6 +369,7 @@ class RemoteSessionController extends ChangeNotifier {
   Timer? _statsTimer;
 
   AuxTransferChannel? _auxChannel;
+  PortMappingClient? _portMapping;
   StreamSubscription<NativeInputEvent>? _nativeInputSub;
   StreamSubscription<(String, String)>? _sessionEndSub;
   StreamSubscription<String>? _relayBitrateSub;
@@ -379,8 +387,9 @@ class RemoteSessionController extends ChangeNotifier {
   // `bridge_ready` reached means the host already holds a session handle for
   // us, so a failure must be reported with session_end(failed:true) or the host
   // keeps the slot reserved and rejects the retry with HOST_BUSY.
-  bool _bridgeReached = false;
+  bool _requestSubmitted = false;
   bool _signalingEndSent = false;
+  Future<void>? _cleanupFuture;
   bool _sessionConfirmed = false;
   bool _sessionEstablished = false;
   bool _reliableAuxTransport = false;
@@ -457,7 +466,14 @@ class RemoteSessionController extends ChangeNotifier {
     }
 
     final epoch = ++_connectEpoch;
-    final relayOnly = _settings.relayOnly;
+    final connectionMode = _settings.connectionMode;
+    var relayOnly = connectionMode == RemoteConnectionMode.relayOnly;
+    // "Direct only" must not punch through NAT; punch-only and direct-only may
+    // never fall back to the cloud relay — until the strict window runs out.
+    var punchEnabled = connectionMode != RemoteConnectionMode.directOnly;
+    var relayFallbackAllowed =
+        connectionMode == RemoteConnectionMode.auto || relayOnly;
+    final strictDeadline = DateTime.now().add(strictModeGrace);
     _cancelling = false;
     _request = req;
     _hostName = req.targetDeviceName;
@@ -466,19 +482,20 @@ class RemoteSessionController extends ChangeNotifier {
     _pendingCaptcha = null;
     _hasReceivedFirstFrame = false;
     _profileRestored = false;
-    _bridgeReached = false;
+    _requestSubmitted = false;
     _signalingEndSent = false;
     _sessionConfirmed = false;
     _sessionEstablished = false;
     _reliableAuxTransport = false;
     _relayAttempts = 0;
+    _relayStage = '';
     _audioTransportConnected = false;
     _audioTransportAttached = false;
 
     bool aborted() => _isStale(epoch);
 
     if (!engine.isAvailable) {
-      _fail('原生引擎库加载失败，仅支持Android设备运行');
+      _fail(OsmiumI18n.current.failedToLoadTheNativeEngineLibraryOnlyAndroidDev);
       return;
     }
 
@@ -487,7 +504,7 @@ class RemoteSessionController extends ChangeNotifier {
     );
     if (aborted()) return;
     if (!ready || signaling.state != SignalingConnectionState.connected) {
-      _fail('信令服务未连接，请检查网络后重试');
+      _fail(OsmiumI18n.current.notConnectedToSignalingCheckYourNetworkAndTryAga);
       return;
     }
 
@@ -516,12 +533,12 @@ class RemoteSessionController extends ChangeNotifier {
         .toUpperCase();
     _sessionId = sid;
 
-    _setPhase(SessionPhase.requesting, '正在联络目标主机');
+    _setPhase(SessionPhase.requesting, OsmiumI18n.current.contactingTheHost);
 
     // Step 1: Generate ephemeral ECDH P-256 keypair
     _keyPair = engine.generateKeyPair();
     if (_keyPair == null) {
-      _fail('密钥生成失败');
+      _fail(OsmiumI18n.current.keyGenerationFailed);
       return;
     }
 
@@ -531,6 +548,14 @@ class RemoteSessionController extends ChangeNotifier {
     final relayFallbackComp = Completer<RelayFallbackEvent>();
     final rejectComp = Completer<ConnectRejectEvent>();
     final wsLostComp = Completer<void>();
+    _sessionEndSub = signaling.sessionEndedStream.listen((event) {
+      if (event.$1 != sid || aborted()) return;
+      final route = engine.getTransportRoute(_transportHandle);
+      if (event.$2 == SignalingClient.peerOfflineReason &&
+          _phase == SessionPhase.streaming && route >= 1 && route <= 3) return;
+      _handleRemoteEnded(event.$2, fromSignaling: true);
+      if (!wsLostComp.isCompleted) wsLostComp.complete();
+    });
 
     final subs = <StreamSubscription<dynamic>>[
       signaling.stateStream.listen((s) {
@@ -579,7 +604,7 @@ class RemoteSessionController extends ChangeNotifier {
       ]);
       if (aborted()) return null;
       if (result is _SignalingLostSentinel) {
-        _fail('信令连接已断开，请重试');
+        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain);
         return null;
       }
       if (result is ConnectRejectEvent) {
@@ -605,7 +630,7 @@ class RemoteSessionController extends ChangeNotifier {
         return null;
       }
       if (result is _TimeoutSentinel) {
-        _fail('连接超时，请确认目标设备在线');
+        _fail(OsmiumI18n.current.connectionTimedOutMakeSureTheTargetDeviceIsOnlin);
         return null;
       }
       return result as T;
@@ -618,8 +643,8 @@ class RemoteSessionController extends ChangeNotifier {
     try {
       final engineFactory = _isolateEngineFactory;
       engine.setNatPunchConservative(_settings.conservativeNatPunch);
-      final preStunHost = relayOnly ? null : signaling.advertisedStunHost;
-      final preStunPort = relayOnly ? 0 : signaling.advertisedStunPort;
+      final preStunHost = punchEnabled ? signaling.advertisedStunHost : null;
+      final preStunPort = punchEnabled ? signaling.advertisedStunPort : 0;
 
       final nativeExtSpec = req.extendedDisplay
           ? resolveNativeExtendedDisplaySpec()
@@ -628,21 +653,21 @@ class RemoteSessionController extends ChangeNotifier {
           ? ((req.extendedDisplayWidth > 0
                     ? req.extendedDisplayWidth
                     : nativeExtSpec!.width)
-                .clamp(320, 7680) &
+                .clamp(320, OsmiumConstants.maxStreamWidth) &
               ~1)
           : 0;
       final extHeight = req.extendedDisplay
           ? ((req.extendedDisplayHeight > 0
                     ? req.extendedDisplayHeight
                     : nativeExtSpec!.height)
-                .clamp(320, 4320) &
+                .clamp(320, OsmiumConstants.maxStreamHeight) &
               ~1)
           : 0;
       final extRefreshHz = req.extendedDisplay
           ? (req.extendedDisplayRefreshRate > 0
                   ? req.extendedDisplayRefreshRate
                   : nativeExtSpec!.refreshRate)
-              .clamp(30, 144)
+              .clamp(30, OsmiumConstants.maxStreamFps)
           : 0;
       final effectiveSettings = req.extendedDisplay
           ? _settings.copyWith(
@@ -670,6 +695,7 @@ class RemoteSessionController extends ChangeNotifier {
         ltoken: ltoken,
         sameAccountConnect: req.sameAccount || req.extendedDisplay,
         viewOnly: req.viewOnly,
+        relayOnly: relayOnly,
         extendedDisplay: req.extendedDisplay,
         extendedDisplaySpec: req.extendedDisplay
             ? <String, dynamic>{
@@ -681,8 +707,9 @@ class RemoteSessionController extends ChangeNotifier {
               }
             : null,
       );
+      _requestSubmitted = reqSent;
       if (!reqSent) {
-        _fail('信令连接已断开，请重试');
+        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain);
         return;
       }
 
@@ -707,14 +734,24 @@ class RemoteSessionController extends ChangeNotifier {
         _hostName = challenge.hostName;
       }
 
+      // A host that asks for the relay cannot be reached directly. Honour the
+      // request as older builds did, otherwise the client advertises punch
+      // candidates the host will never use and the session strands on a direct
+      // attempt before it ever asks for a relay route.
+      if (challenge.relayOnly) {
+        relayOnly = true;
+        punchEnabled = false;
+        relayFallbackAllowed = true;
+      }
+
       // Windows rejects any host/controller encryption mismatch before ECDH.
       if (challenge.enableEncryption != encrypted) {
-        _fail('加密设置不一致：主机和控制器必须同时启用或关闭加密传输');
+        _fail(OsmiumI18n.current.encryptionMismatchTheHostAndControllerMustBothEn);
         return;
       }
 
       // Step 4: Derive ECDH + HKDF-SHA256 AES key & HMAC auth tag
-      _setPhase(SessionPhase.authenticating, '正在验证安全密钥');
+      _setPhase(SessionPhase.authenticating, OsmiumI18n.current.verifyingTheSecurityKey);
       final peerPubBytes = base64Decode(challenge.hostPublicKeyBase64);
       final nonceBytes = base64Decode(challenge.hostChallengeNonceBase64);
       final effectiveCode =
@@ -723,7 +760,7 @@ class RemoteSessionController extends ChangeNotifier {
           ? challenge.sameAccountAuthSecret!
           : DeviceIdentity.normalizeAccessCode(req.accessCode);
       if (effectiveCode.trim().isEmpty) {
-        _fail('访问码无效');
+        _fail(OsmiumI18n.current.invalidAccessCode);
         return;
       }
 
@@ -738,13 +775,13 @@ class RemoteSessionController extends ChangeNotifier {
       _keyPair = null;
 
       if (material == null) {
-        _fail('密钥协商失败');
+        _fail(OsmiumI18n.current.keyNegotiationFailed);
         return;
       }
 
       // Step 5: Claim speculatively pre-gathered UDP transport & STUN candidates, then piggyback
       // directly inside connect_auth for a 2-RTT handshake (zero extra version/bridge RTTs).
-      _setPhase(SessionPhase.negotiatingTransport, '正在探测网络直连');
+      _setPhase(SessionPhase.negotiatingTransport, OsmiumI18n.current.probingForADirectConnection);
       final stunHost = challenge.stunHost.isNotEmpty
           ? challenge.stunHost
           : signaling.advertisedStunHost;
@@ -754,15 +791,15 @@ class RemoteSessionController extends ChangeNotifier {
 
       Future<(int, String)?> claimProbe(Future<(int, String)?> probe) async {
         try {
-          final res = relayOnly
+          final res = !punchEnabled
               ? await probe
               : await probe.timeout(const Duration(milliseconds: 3500));
           if (res != null) return res;
         } on TimeoutException {
           unawaited(
-            probe.then((late) {
-              if (late != null) {
-                engine.destroyTransport(Pointer<Void>.fromAddress(late.$1));
+            probe.then((result) {
+              if (result != null) {
+                engine.destroyTransport(Pointer<Void>.fromAddress(result.$1));
               }
             }),
           );
@@ -782,7 +819,8 @@ class RemoteSessionController extends ChangeNotifier {
       var transportRes = await claimProbe(preTransportFuture);
       preTransportFuture = null;
 
-      if (!relayOnly &&
+      if (punchEnabled &&
+          !relayOnly &&
           !aborted() &&
           transportRes != null &&
           !transportRes.$2.contains('"srflx"') &&
@@ -797,7 +835,7 @@ class RemoteSessionController extends ChangeNotifier {
       }
 
       if (transportRes == null) {
-        if (!aborted()) _fail('网络传输初始化失败');
+        if (!aborted()) _fail(OsmiumI18n.current.failedToInitializeTheTransport);
         return;
       }
       final transportPtr = Pointer<Void>.fromAddress(transportRes.$1);
@@ -826,17 +864,28 @@ class RemoteSessionController extends ChangeNotifier {
         }
       }
 
+      final advertisedCandidatesJson = relayOnly
+          ? '[]'
+          : (punchEnabled
+                ? localCandidatesJson
+                : _stripPunchCandidates(localCandidatesJson));
+      final advertisedAudioCandidatesJson = relayOnly
+          ? '[]'
+          : (punchEnabled
+                ? localAudioCandidatesJson
+                : _stripPunchCandidates(localAudioCandidatesJson));
+
       final authSent = signaling.sendConnectAuth(
         sessionId: sid,
         targetDeviceId: req.targetDeviceId,
         authTagBase64: challenge.boundAuth
             ? base64Encode(material.bindSignalingAuthTag())
             : material.authTagBase64,
-        candidatesJson: relayOnly ? '[]' : localCandidatesJson,
-        audioCandidatesJson: relayOnly ? '[]' : localAudioCandidatesJson,
+        candidatesJson: advertisedCandidatesJson,
+        audioCandidatesJson: advertisedAudioCandidatesJson,
       );
       if (!authSent) {
-        _fail('信令连接已断开，请重试');
+        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain);
         return;
       }
 
@@ -844,8 +893,8 @@ class RemoteSessionController extends ChangeNotifier {
         if (!aborted() && !bridgeComp.isCompleted) {
           signaling.sendBridgeCandidates(
             sessionId: sid,
-            candidatesJson: relayOnly ? '[]' : localCandidatesJson,
-            audioCandidatesJson: relayOnly ? '[]' : localAudioCandidatesJson,
+            candidatesJson: advertisedCandidatesJson,
+            audioCandidatesJson: advertisedAudioCandidatesJson,
           );
         }
       });
@@ -856,7 +905,6 @@ class RemoteSessionController extends ChangeNotifier {
       bridgeRetry.cancel();
       bridgeRetry = null;
       if (bridge == null || aborted()) return;
-      _bridgeReached = true;
 
       engine.setTransportPunchHint(
         transport: transportPtr,
@@ -891,13 +939,19 @@ class RemoteSessionController extends ChangeNotifier {
               audioSessionToken: audioSessionToken,
               bridge: bridge,
               relayOnly: relayOnly,
+              allowRelay: relayFallbackAllowed,
+              strictDeadline: relayFallbackAllowed ? null : strictDeadline,
+              punchEnabled: punchEnabled,
               engineFactory: engineFactory,
             ),
           );
         }
       }
 
-      final peerCandidates = bridge.candidatesJson.trim();
+      var peerCandidates = bridge.candidatesJson.trim();
+      if (!punchEnabled) {
+        peerCandidates = _stripPunchCandidates(peerCandidates).trim();
+      }
       final skipDirectVideo = relayOnly ||
           peerCandidates.isEmpty || peerCandidates == '[]';
       const maxDirectAttempts = 2;
@@ -910,14 +964,14 @@ class RemoteSessionController extends ChangeNotifier {
           _setPhase(
             SessionPhase.negotiatingTransport,
             attempt == 1
-                ? '正在建立网络直连'
-                : '直连通道重试中（第$attempt/$maxDirectAttempts次）...',
+                ? OsmiumI18n.current.establishingADirectConnection
+                : OsmiumI18n.current.directRetry(attempt, maxDirectAttempts),
           );
           if (attempt > 1) {
             signaling.sendBridgeCandidates(
               sessionId: sid,
-              candidatesJson: localCandidatesJson,
-              audioCandidatesJson: localAudioCandidatesJson,
+              candidatesJson: advertisedCandidatesJson,
+              audioCandidatesJson: advertisedAudioCandidatesJson,
             );
           }
           final attemptStartMs = DateTime.now().millisecondsSinceEpoch;
@@ -950,7 +1004,7 @@ class RemoteSessionController extends ChangeNotifier {
       Future<bool> switchToRelay() async {
         _setPhase(
           SessionPhase.connectingRelay,
-          '正在连接云端中继',
+          OsmiumI18n.current.connectingToTheCloudRelay,
         );
         RelayFallbackEvent? allocation;
         var relayToken = bridge.relayToken;
@@ -968,7 +1022,7 @@ class RemoteSessionController extends ChangeNotifier {
               showQueue: (queue) {
                 if (!aborted()) {
                   _setPhase(SessionPhase.connectingRelay,
-                    '中继满载，排队第 ${queue.position} 位，共 ${queue.total} 人');
+                    OsmiumI18n.current.relayQueue(queue.position, queue.total));
                 }
               },
             );
@@ -977,9 +1031,17 @@ class RemoteSessionController extends ChangeNotifier {
             if (rf.relayPath.trim().isNotEmpty) relayPath = rf.relayPath;
           } catch (_) {}
         }
-        if (aborted() || relayToken.trim().isEmpty) return false;
+        if (aborted() || relayToken.trim().isEmpty) {
+          debugPrint(
+            '[OsmiumRelay] no relay token (bridge=${bridge.relayToken.isEmpty}, '
+            'allocation=${allocation == null ? 'none' : allocation.routeId}) '
+            'session=$sid',
+          );
+          _relayStage = 'no-token';
+          return false;
+        }
 
-        _setPhase(SessionPhase.connectingRelay, '正在连接云端中继');
+        _setPhase(SessionPhase.connectingRelay, OsmiumI18n.current.connectingToTheCloudRelay);
         final route = allocation;
         final bool relayOk;
         if (route != null && route.routeId.isNotEmpty) {
@@ -1012,34 +1074,62 @@ class RemoteSessionController extends ChangeNotifier {
             aborted: aborted,
           );
         }
-        if (aborted() || !relayOk) return false;
+        if (aborted() || !relayOk) {
+          if (!aborted() && _relayStage.isEmpty) _relayStage = 'route';
+          return false;
+        }
         _relayAttempts++;
-        engine.configureTransportP2pUpgrade(
-          transport: _transportHandle!,
-          enabled: !relayOnly,
-          stunHost: relayOnly ? null : stunHost,
-          stunPort: relayOnly ? 0 : stunPort,
-          initialDelayMs: 1000,
-          intervalMs: 15000,
-        );
         return true;
       }
+
+      // Arm the P2P upgrade before the first transport attempt, exactly as
+      // before the connection-mode change. Enabling it right after the relay
+      // came up started an upgrade attempt on the fresh relay socket and the
+      // session never got media.
+      engine.configureTransportP2pUpgrade(
+        transport: _transportHandle!,
+        enabled: !relayOnly,
+        stunHost: relayOnly ? null : stunHost,
+        stunPort: relayOnly ? 0 : stunPort,
+        initialDelayMs: 1000,
+        intervalMs: 15000,
+      );
 
       var usedRelay = false;
       final punched = await tryDirectVideo();
       if (aborted()) return;
       if (!punched) {
+        if (!relayFallbackAllowed) {
+          // Punch-only and direct-only hold for 2 seconds, then behave like Auto.
+          final remaining = strictDeadline.difference(DateTime.now());
+          if (remaining > Duration.zero) {
+            _setPhase(
+              SessionPhase.negotiatingTransport,
+              OsmiumI18n.current.backToAutoMode(remaining.inSeconds + 1),
+            );
+            await Future<void>.delayed(remaining);
+            if (aborted()) return;
+          }
+          punchEnabled = true;
+          relayFallbackAllowed = true;
+          _setPhase(SessionPhase.negotiatingTransport, OsmiumI18n.current.connectionTimedOutBackToAutoMode);
+        }
         usedRelay = await switchToRelay();
         if (aborted()) return;
         if (!usedRelay) {
-          _fail(skipDirectVideo ? '云端中继连接失败' : '直连与云端中继均失败');
+          final base = skipDirectVideo
+              ? OsmiumI18n.current.cloudRelayConnectionFailed
+              : OsmiumI18n.current.bothDirectAndRelayConnectionsFailed;
+          _fail(
+            _relayStage.isEmpty || !kDebugMode ? base : '$base [$_relayStage]',
+          );
           return;
         }
       }
 
       if (aborted()) return;
 
-      _setPhase(SessionPhase.startingStream, '正在启动硬件低延迟解码');
+      _setPhase(SessionPhase.startingStream, OsmiumI18n.current.startingHardwareLowLatencyDecoding);
       // Create the native texture in parallel with authentication.
       preSurfaceFuture = platformBridge.createSurface(
         width: effectiveSettings.desiredWidth,
@@ -1072,7 +1162,7 @@ class RemoteSessionController extends ChangeNotifier {
       var authOutcome = await authenticate(relay: usedRelay);
       if (aborted()) return;
 
-      if (authOutcome.$1 == 0 && !usedRelay && _relayAttempts == 0) {
+      if (authOutcome.$1 == 0 && !usedRelay && relayFallbackAllowed && _relayAttempts == 0) {
         if (await switchToRelay()) {
           usedRelay = true;
           engine.setTransportKcpEnabled(
@@ -1086,7 +1176,7 @@ class RemoteSessionController extends ChangeNotifier {
       _reliableAuxTransport = usedRelay || bridge.kcpEnabled;
 
       if (authOutcome.$1 <= 0) {
-        _fail(authOutcome.$2.isNotEmpty ? authOutcome.$2 : '流媒体鉴权失败');
+        _fail(authOutcome.$2.isNotEmpty ? authOutcome.$2 : OsmiumI18n.current.streamAuthenticationFailed);
         return;
       }
 
@@ -1097,7 +1187,7 @@ class RemoteSessionController extends ChangeNotifier {
         if (surface != null) {
           unawaited(platformBridge.destroySurface());
         }
-        if (!aborted()) _fail('视频渲染画布初始化失败');
+        if (!aborted()) _fail(OsmiumI18n.current.failedToInitializeTheVideoCanvas);
         return;
       }
 
@@ -1110,7 +1200,7 @@ class RemoteSessionController extends ChangeNotifier {
         settings: effectiveSettings,
       );
       if (_sessionHandle == null) {
-        _fail('解码会话启动失败');
+        _fail(OsmiumI18n.current.failedToStartTheDecoder);
         return;
       }
       if (aborted()) return;
@@ -1131,32 +1221,6 @@ class RemoteSessionController extends ChangeNotifier {
       // consider the session agreed before it has pushed real video).
       _setupRuntimePipelines();
 
-      // Activate RemoteChat context with derived chat key & session token.
-      final chatAesKey = engine.deriveChatKey(material.aesKey32);
-      if (chatAesKey != null) {
-        final chatStunHost = bridge.stunHost.trim().isNotEmpty
-            ? bridge.stunHost.trim()
-            : stunHost;
-        final chatStunPort = bridge.stunPort > 0 ? bridge.stunPort : stunPort;
-        chatService.activateContext(
-          RemoteChatContext(
-            sessionId: sid,
-            peerDeviceId: req.targetDeviceId,
-            peerName: hostName,
-            isLocalHost: false,
-            chatSupported: bridge.chatSupported,
-            samePublicNetwork: bridge.samePublicNetwork,
-            stunHost: chatStunHost,
-            stunPort: chatStunPort,
-            chatSessionToken16: RemoteChatProtocol.deriveChatSessionToken(
-              sessionToken,
-            ),
-            chatAesKey32: chatAesKey,
-          ),
-        );
-        chatAesKey.fillRange(0, chatAesKey.length, 0);
-      }
-
       unawaited(
         platformBridge.setOrientationLock(
           req.extendedDisplay ? 2 : _orientationMode,
@@ -1164,11 +1228,11 @@ class RemoteSessionController extends ChangeNotifier {
       );
       _setPhase(
         SessionPhase.streaming,
-        req.extendedDisplay ? '无线扩展显示器已连接' : '已连接',
+        req.extendedDisplay ? OsmiumI18n.current.wirelessExtendedDisplayConnected : OsmiumI18n.current.connected,
       );
     } catch (e) {
       if (!aborted()) {
-        _fail('连接异常: $e');
+        _fail(OsmiumI18n.current.connectionError(e));
       }
     } finally {
       bridgeRetry?.cancel();
@@ -1213,7 +1277,7 @@ class RemoteSessionController extends ChangeNotifier {
     bool captchaRetried,
     int epoch,
   ) async {
-    _setPhase(SessionPhase.requesting, '正在刷新登录状态');
+    _setPhase(SessionPhase.requesting, OsmiumI18n.current.refreshingSignInState);
     final freshLtoken = await refreshAuthToken!();
     if (_isStale(epoch)) return;
     if (freshLtoken == null || freshLtoken.trim().isEmpty) {
@@ -1239,7 +1303,7 @@ class RemoteSessionController extends ChangeNotifier {
     final solved = await solveCaptcha!(challenge);
     if (_isStale(epoch)) return;
     if (!solved) {
-      _fail('已取消安全人机验证');
+      _fail(OsmiumI18n.current.securityCheckCancelled);
       return;
     }
     await _connect(
@@ -1356,6 +1420,11 @@ class RemoteSessionController extends ChangeNotifier {
       var lastAckMs = 0;
       final ackClock = Stopwatch()..start();
       var lastRxMs = ackClock.elapsedMilliseconds;
+      // Media may arrive before the `relay_peer_ready` control frame (a slow
+      // host, or a node that never sends it). Treat the first media frame as
+      // readiness instead of dropping it, otherwise the route only ever fails
+      // on the 12 s peer-ready timeout.
+      var mediaStarted = false;
       inbound.listen(
         (dynamic data) {
           if (aborted() || !identical(_relayWs, ws)) return;
@@ -1370,10 +1439,13 @@ class RemoteSessionController extends ChangeNotifier {
                 if (!peerReady.isCompleted) peerReady.complete(bindNative());
               }
             } catch (_) {}
-          } else if (mediaAllowed && data is List<int>) {
+          } else if (data is List<int>) {
             if (!peerReady.isCompleted && data.length >= 10) {
+              mediaAllowed = true;
               peerReady.complete(bindNative());
             }
+            if (!mediaAllowed) return;
+            mediaStarted = true;
             if (_relayBound.contains(transportAddr) &&
                 !aborted() && _transportHandle?.address == transportAddr) {
               final bytes = data is Uint8List ? data : Uint8List.fromList(data);
@@ -1407,10 +1479,23 @@ class RemoteSessionController extends ChangeNotifier {
 
       final ready = await peerReady.future.timeout(
         const Duration(seconds: 12),
-        onTimeout: () => false,
+        onTimeout: () {
+          // The peer has not joined the route yet — usually because the host is
+          // still finishing its own direct attempts, which on a long-RTT link
+          // easily exceeds this window. Dropping the route here is what broke
+          // phone -> relay -> PC: keep the socket, bind the transport and let
+          // media flow whenever the host shows up (the pre-route behaviour).
+          if (aborted() || !identical(_relayWs, ws)) return false;
+          debugPrint(
+            '[OsmiumRelay] peer not ready after 12s; keeping route open',
+          );
+          mediaAllowed = true;
+          return bindNative();
+        },
       );
       if (!ready || aborted() || !identical(_relayWs, ws)) {
         if (!ready && !aborted()) {
+          _relayStage = 'peer';
           _logRelayFailure('peer_ready_timeout', relayUri, sessionId, null);
         }
         if (identical(_relayWs, ws)) {
@@ -1433,11 +1518,17 @@ class RemoteSessionController extends ChangeNotifier {
               timer.cancel();
               return;
             }
-            if (mediaAllowed &&
-                ackClock.elapsedMilliseconds - lastRxMs >= 4000) {
+            // Once media flows, 4 s of silence means the route stalled. Before
+            // the first frame, allow a long grace: the host may still be
+            // joining, and on a high-RTT link the handshake alone takes
+            // seconds. Replacing the route this early used to kill relays that
+            // would have come up a moment later.
+            final idleLimitMs = mediaStarted ? 4000 : 15000;
+            if (ackClock.elapsedMilliseconds - lastRxMs >= idleLimitMs) {
               timer.cancel();
               debugPrint(
-                '[OsmiumRelay] silent for >= 4s; requesting replacement route',
+                '[OsmiumRelay] silent for >= ${idleLimitMs}ms; '
+                'requesting replacement route',
               );
               unawaited(ws.close());
               ended('media_timeout');
@@ -1453,6 +1544,7 @@ class RemoteSessionController extends ChangeNotifier {
         _relayWs = null;
         unawaited(opened.close());
       }
+      _relayStage = 'ws';
       _logRelayFailure('connect', relayUri, sessionId, e);
       return false;
     }
@@ -1511,6 +1603,24 @@ class RemoteSessionController extends ChangeNotifier {
     }
   }
 
+  /// Drops NAT-punch candidates so only directly reachable addresses remain.
+  static String _stripPunchCandidates(String candidatesJson) {
+    final trimmed = candidatesJson.trim();
+    if (trimmed.isEmpty || trimmed == '[]') return candidatesJson;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! List) return candidatesJson;
+      final kept = decoded.where((entry) {
+        if (entry is! Map) return true;
+        final type = (entry['type'] ?? '').toString();
+        return !type.startsWith('nat-');
+      }).toList();
+      return kept.length == decoded.length ? candidatesJson : jsonEncode(kept);
+    } catch (_) {
+      return candidatesJson;
+    }
+  }
+
   Future<void> _setupAudioTransportAsync({
     required int epoch,
     required String sessionId,
@@ -1518,6 +1628,9 @@ class RemoteSessionController extends ChangeNotifier {
     required Uint8List audioSessionToken,
     required BridgeReadyEvent bridge,
     required bool relayOnly,
+    required bool allowRelay,
+    required DateTime? strictDeadline,
+    required bool punchEnabled,
     required OsmiumEngine Function() engineFactory,
   }) async {
     bool aborted() => _isStale(epoch);
@@ -1534,8 +1647,11 @@ class RemoteSessionController extends ChangeNotifier {
     try {
       var audioConnected = false;
       final audioCandidates = bridge.audioCandidatesJson.trim();
+      final directAudioCandidates = punchEnabled
+          ? audioCandidates
+          : _stripPunchCandidates(audioCandidates).trim();
       final skipDirectAudio = relayOnly ||
-          audioCandidates.isEmpty || audioCandidates == '[]';
+          directAudioCandidates.isEmpty || directAudioCandidates == '[]';
       if (!skipDirectAudio) {
         for (var attempt = 1; attempt <= 2; attempt++) {
           if (aborted()) return;
@@ -1545,7 +1661,7 @@ class RemoteSessionController extends ChangeNotifier {
               engineFactory,
               audioAddr,
               audioSessionToken,
-              audioCandidates,
+              directAudioCandidates,
               1800,
             ),
           );
@@ -1559,6 +1675,19 @@ class RemoteSessionController extends ChangeNotifier {
       }
 
       if (!audioConnected && !aborted()) {
+        // Strict modes hold the relay until their window closes, then act like Auto.
+        final hold = strictDeadline?.difference(DateTime.now());
+        if (hold != null && hold > Duration.zero) {
+          final step = const Duration(milliseconds: 250);
+          var left = hold;
+          while (left > Duration.zero && !aborted()) {
+            await Future<void>.delayed(left < step ? left : step);
+            left = strictDeadline!.difference(DateTime.now());
+          }
+        }
+      }
+
+      if (!audioConnected && !aborted() && (allowRelay || strictDeadline != null)) {
         RelayFallbackEvent? allocation;
         var arToken = bridge.audioRelayToken;
         if (!skipDirectAudio || arToken.trim().isEmpty) {
@@ -1708,10 +1837,12 @@ class RemoteSessionController extends ChangeNotifier {
                 peerReady.complete(true);
               }
             } catch (_) {}
-          } else if (mediaAllowed && data is List<int>) {
+          } else if (data is List<int>) {
             if (!peerReady.isCompleted && data.length >= 10) {
+              mediaAllowed = true;
               peerReady.complete(true);
             }
+            if (!mediaAllowed) return;
             if (!aborted() && _audioTransportHandle?.address == audioAddr) {
               final bytes = data is Uint8List ? data : Uint8List.fromList(data);
               engine.pushRelayBatch(audioTransport, bytes);
@@ -1733,7 +1864,11 @@ class RemoteSessionController extends ChangeNotifier {
 
       final ready = await peerReady.future.timeout(
         const Duration(seconds: 12),
-        onTimeout: () => false,
+        onTimeout: () {
+          if (aborted() || !identical(_audioRelayWs, ws)) return false;
+          mediaAllowed = true;
+          return true;
+        },
       );
       if (!ready || aborted() || !identical(_audioRelayWs, ws)) {
         if (identical(_audioRelayWs, ws)) {
@@ -1752,10 +1887,15 @@ class RemoteSessionController extends ChangeNotifier {
 
   void _setupRuntimePipelines() {
     _auxChannel?.dispose();
+    _portMapping?.dispose();
     _auxChannel = AuxTransferChannel(
       sendRaw: (bytes) => engine.sendAuxData(_sessionHandle, bytes),
       reliableUnderlyingTransport: _reliableAuxTransport,
     );
+    _portMapping = PortMappingClient(
+      channel: _auxChannel!,
+      log: (message) => _emitToast(message),
+    )..listen();
     _auxChannel!.sendFeatureConfig(
       sharedClipboard: _settings.sharedClipboardEnabled,
       fileTransfer: _settings.fileTransferEnabled,
@@ -1764,14 +1904,14 @@ class RemoteSessionController extends ChangeNotifier {
     _auxClipSub = _auxChannel!.clipboardTextStream.listen((text) {
       if (_settings.sharedClipboardEnabled && text.isNotEmpty) {
         Clipboard.setData(ClipboardData(text: text));
-        _emitToast('已同步远端剪贴板');
+        _emitToast(OsmiumI18n.current.remoteClipboardSynced);
       }
     });
 
     _auxFilesSub = _auxChannel!.filesReceivedStream.listen((paths) {
       _emitToast(Platform.isIOS
-          ? '已保存 ${paths.length} 个文件到「文件」中的 OsmiumReceived'
-          : '已接收${paths.length}个文件');
+          ? OsmiumI18n.current.savedFilesToOsmiumFolder(paths.length)
+          : OsmiumI18n.current.receivedFiles(paths.length));
     });
 
     _auxWallpaperSub = _auxChannel!.desktopWallpaperStream.listen((bytes) {
@@ -1793,15 +1933,6 @@ class RemoteSessionController extends ChangeNotifier {
     _relayBitrateSub = signaling.relayBitrateStream.listen((id) {
       if (_sessionId.toUpperCase() == id && _isVideoOnRelay) {
         _sendVideoParams(onRelay: true, keepSizeAndFps: true);
-      }
-    });
-    _sessionEndSub?.cancel();
-    _sessionEndSub = signaling.sessionEndedStream.listen((evt) {
-      if (evt.$1 == _sessionId && _phase == SessionPhase.streaming) {
-        // Only the host's signaling dropped: a direct UDP session keeps streaming,
-        // and the native transport times out on its own if the host is gone.
-        if (evt.$2 == SignalingClient.peerOfflineReason && !_isVideoOnRelay) return;
-        _handleRemoteEnded(evt.$2);
       }
     });
 
@@ -1850,11 +1981,11 @@ class RemoteSessionController extends ChangeNotifier {
               }
               if (actionChanged) {
                 if (next.lastAction == 'VIRTUAL_SPEAKER_ROUTE_FAILED') {
-                  _emitToast('被控端静音切换失败，请重试');
+                  _emitToast(OsmiumI18n.current.theHostCouldnTToggleMutePleaseTryAgain);
                 } else if (next.lastAction == 'VIRTUAL_AUDIO_ATTACH_FAILED') {
-                  _emitToast('被控端虚拟音频设备挂载失败，请重试');
+                  _emitToast(OsmiumI18n.current.theHostCouldnTAttachTheVirtualAudioDevicePleaseT);
                 } else if (next.lastAction == 'AUDIO_DRIVER_UNAVAILABLE') {
-                  _emitToast('被控端虚拟音频驱动未就绪，无法启用');
+                  _emitToast(OsmiumI18n.current.theHostSVirtualAudioDriverIsnTReadySoItCanTBeEna);
                 }
               }
               _restoreProfile();
@@ -1883,8 +2014,8 @@ class RemoteSessionController extends ChangeNotifier {
             break;
           case 4: // SessionEnded
             final reason = utf8.decode(ev.payload, allowMalformed: true);
-            _handleRemoteEnded(reason.isNotEmpty ? reason : '连接已断开');
-            break;
+            _handleRemoteEnded(reason.isNotEmpty ? reason : OsmiumI18n.current.connectionLost);
+            return;
           case 5: // RelayOutgoingPacket
             final ws = _relayWs;
             if (ws != null &&
@@ -2085,10 +2216,10 @@ class RemoteSessionController extends ChangeNotifier {
     if (trimmed.isEmpty ||
         trimmed == 'Host disconnected' ||
         trimmed.toLowerCase().contains('host ended')) {
-      return '被控端已主动断开连接';
+      return OsmiumI18n.current.theHostEndedTheSession;
     }
     if (trimmed == 'HOST_CAPTURE_INIT_FAILED') {
-      return '被控端屏幕采集初始化失败';
+      return OsmiumI18n.current.theHostCouldnTStartScreenCapture;
     }
     String codecArg(String s) {
       final idx = s.indexOf(':');
@@ -2100,28 +2231,33 @@ class RemoteSessionController extends ChangeNotifier {
     if (trimmed.startsWith('HOST_HW_ENCODER_UNAVAILABLE')) {
       final c = codecArg(trimmed);
       return c.isEmpty
-          ? '被控端硬件编码不可用，请改用自动编码或检查显卡驱动'
-          : '被控端不支持或无法启动 $c 硬件编码，请切换编码格式或改用自动编码';
+          ? OsmiumI18n.current.hardwareEncodingIsnTAvailableOnTheHostSwitchToAu
+          : OsmiumI18n.current.codecHardwareUnavailable(c);
     }
     if (trimmed.startsWith('HOST_ENCODER_UNSUPPORTED')) {
       final c = codecArg(trimmed);
       return c.isEmpty
-          ? '被控端不支持当前编码配置'
-          : '被控端不支持当前 $c 编码模式';
+          ? OsmiumI18n.current.theHostDoesnTSupportThisEncodingConfiguration
+          : OsmiumI18n.current.codecModeUnsupported(c);
     }
     if (trimmed.startsWith('HOST_ENCODER_INIT_FAILED')) {
       final c = codecArg(trimmed);
       return c.isEmpty
-          ? '被控端视频编码器初始化失败'
-          : '被控端 $c 视频编码器初始化失败';
+          ? OsmiumI18n.current.theHostSVideoEncoderFailedToStart
+          : OsmiumI18n.current.codecInitFailed(c);
     }
     return trimmed;
   }
 
-  void _handleRemoteEnded(String reason) {
-    // The peer already ended the session; never answer with another end.
-    _signalingEndSent = true;
-    _cleanupNative(notifySignaling: false);
+  void _handleRemoteEnded(String reason, {bool fromSignaling = false}) {
+    if (_disposed || _cancelling || _phase == SessionPhase.ended) return;
+    _cancelling = true;
+    if (fromSignaling) {
+      _signalingEndSent = true;
+    } else {
+      _sendSessionEnd(reason, failed: true);
+    }
+    unawaited(_cleanupNative(notifySignaling: false));
     final display = _formatRemoteEndReason(reason);
     _phase = SessionPhase.ended;
     _statusText = display;
@@ -2130,9 +2266,17 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void _fail(String message) {
-    // Once the host created a session handle for us it keeps the slot until it
-    // sees session_end; without `failed:true` the retry hits HOST_BUSY.
-    if (_bridgeReached &&
+    if (_disposed || _cancelling) return;
+    _sendSessionEnd(message, failed: true);
+    unawaited(_cleanupNative(notifySignaling: false));
+    _phase = SessionPhase.failed;
+    _statusText = message;
+    _errorMessage = message;
+    notifyListeners();
+  }
+
+  void _sendSessionEnd(String reason, {required bool failed}) {
+    if (_requestSubmitted &&
         !_signalingEndSent &&
         _sessionId.isNotEmpty &&
         _request != null) {
@@ -2140,15 +2284,10 @@ class RemoteSessionController extends ChangeNotifier {
       signaling.sendSessionEnd(
         sessionId: _sessionId,
         targetDeviceId: _request!.targetDeviceId,
-        reason: message,
-        failed: true,
+        reason: reason,
+        failed: failed,
       );
     }
-    _cleanupNative(notifySignaling: false);
-    _phase = SessionPhase.failed;
-    _statusText = message;
-    _errorMessage = message;
-    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -2247,7 +2386,6 @@ class RemoteSessionController extends ChangeNotifier {
 
   void applySettings(OsmiumSettings next, {bool updateVideo = false}) {
     _settings = next;
-    chatService.setLocalEnabled(next.enableRemoteChat);
     if (updateVideo) _sendVideoParams(onRelay: _isVideoOnRelay);
     notifyListeners();
   }
@@ -2277,7 +2415,7 @@ class RemoteSessionController extends ChangeNotifier {
     engine.switchDisplay(_sessionHandle, displayIndex);
     profile.displayIndex = displayIndex;
     _saveProfile();
-    _emitToast('正在切换显示器${displayIndex + 1}');
+    _emitToast(OsmiumI18n.current.switchingDisplay(displayIndex + 1));
   }
 
   void toggleMute() {
@@ -2285,6 +2423,24 @@ class RemoteSessionController extends ChangeNotifier {
     profile.audioMuted = _audioMuted;
     _saveProfile();
     engine.setAudioMute(_sessionHandle, _audioMuted);
+    notifyListeners();
+  }
+
+  /// Controller-side volume of the host's sound. Moving the slider while
+  /// muted also unmutes, otherwise the change would not be audible.
+  void setAudioVolume(double volume) {
+    final next = volume.clamp(0.0, 1.0).toDouble();
+    final changed = (next - _audioVolume).abs() >= 0.005;
+    if (!changed && !_audioMuted) return;
+    _audioVolume = next;
+    profile.audioVolume = next;
+    engine.setAudioVolume(_sessionHandle, next);
+    if (_audioMuted && next > 0.005) {
+      _audioMuted = false;
+      profile.audioMuted = false;
+      engine.setAudioMute(_sessionHandle, false);
+    }
+    _saveProfile();
     notifyListeners();
   }
 
@@ -2306,12 +2462,12 @@ class RemoteSessionController extends ChangeNotifier {
     if (enabled) {
       final status = await Permission.microphone.request();
       if (!status.isGranted) {
-        _emitToast('请授予麦克风权限');
+        _emitToast(OsmiumI18n.current.grantMicrophoneAccess);
         return;
       }
       if (_disposed || _sessionHandle != session) return;
       if (!await platformBridge.setMicrophoneAudioSession(true)) {
-        _emitToast('无法启动麦克风');
+        _emitToast(OsmiumI18n.current.canTStartTheMicrophone);
         return;
       }
     }
@@ -2336,7 +2492,7 @@ class RemoteSessionController extends ChangeNotifier {
     if (_disposed || _sessionHandle == null) return;
     if (Platform.isIOS) {
       // UIKit reports the actual lock state through NativePointerCaptureEvent.
-      if (next && !ok) _emitToast('请连接支持捕获的外接鼠标');
+      if (next && !ok) _emitToast(OsmiumI18n.current.connectAnExternalMouseThatSupportsCapture);
       return;
     }
     _setPointerCaptureActive(ok);
@@ -2407,6 +2563,12 @@ class RemoteSessionController extends ChangeNotifier {
       sendSystemAction(6);
     }
     if (profile.audioMuted == true && !_audioMuted) toggleMute();
+    final volume = profile.audioVolume;
+    if (volume != null &&
+        (volume.clamp(0.0, 1.0) - _audioVolume).abs() > 0.005) {
+      _audioVolume = volume.clamp(0.0, 1.0).toDouble();
+      engine.setAudioVolume(_sessionHandle, _audioVolume);
+    }
     final speaker = profile.virtualSpeaker;
     if (speaker != null && speaker != _virtualSpeaker) toggleVirtualSpeaker();
     if (profile.micEnabled == true && !_micEnabled) {
@@ -2438,17 +2600,29 @@ class RemoteSessionController extends ChangeNotifier {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text ?? '';
     if (text.isEmpty) {
-      _emitToast('剪贴板为空');
+      _emitToast(OsmiumI18n.current.clipboardIsEmpty);
       return;
     }
     _auxChannel?.sendClipboardText(text);
-    _emitToast('已发送到远端剪贴板');
+    _emitToast(OsmiumI18n.current.sentToTheRemoteClipboard);
   }
 
   Future<void> sendFile(File file) async {
     if (_auxChannel == null) return;
     await _auxChannel!.sendFile(file);
   }
+
+  /// Starts one port mapping rule; null means the tunnel is listening.
+  Future<String?> startPortMapping(PortMappingRule rule) async {
+    final client = _portMapping;
+    if (client == null) return OsmiumI18n.current.theRemoteSessionEnded;
+    return client.start(rule);
+  }
+
+  void stopPortMapping(String ruleId) => _portMapping?.stop(ruleId);
+
+  bool isPortMappingEnabled(String ruleId) =>
+      _portMapping?.isEnabled(ruleId) ?? false;
 
   Future<void> disconnect({
     bool notifySignaling = true,
@@ -2464,10 +2638,14 @@ class RemoteSessionController extends ChangeNotifier {
     }
   }
 
-  Future<void> _cleanupNative({required bool notifySignaling}) async {
-    chatService.destroyCurrentSession();
-    unawaited(platformBridge.chatCancelVoiceRecord());
-    unawaited(platformBridge.chatStopWavPlayback());
+  Future<void> _cleanupNative({required bool notifySignaling}) {
+    if (notifySignaling) _sendSessionEnd('CLIENT_CLOSED', failed: false);
+    return _cleanupFuture ??= _releaseNative().whenComplete(() {
+      _cleanupFuture = null;
+    });
+  }
+
+  Future<void> _releaseNative() async {
     final restoreOrientation = platformBridge.setOrientationLock(0);
     _eventPollTimer?.cancel();
     _eventPollTimer = null;
@@ -2512,20 +2690,10 @@ class RemoteSessionController extends ChangeNotifier {
     await _auxProgressSub?.cancel();
     _auxProgressSub = null;
 
+    _portMapping?.dispose();
+    _portMapping = null;
     _auxChannel?.dispose();
     _auxChannel = null;
-
-    if (notifySignaling &&
-        !_signalingEndSent &&
-        _sessionId.isNotEmpty &&
-        _request != null) {
-      _signalingEndSent = true;
-      signaling.sendSessionEnd(
-        sessionId: _sessionId,
-        targetDeviceId: _request!.targetDeviceId,
-        reason: '用户主动断开',
-      );
-    }
 
     if (_pointerCaptureActive) {
       _pointerCaptureActive = false;
@@ -2541,12 +2709,12 @@ class RemoteSessionController extends ChangeNotifier {
     }
 
     try {
-      await _relayWs?.close();
+      await _relayWs?.close().timeout(const Duration(seconds: 1));
     } catch (_) {}
     _relayWs = null;
 
     try {
-      await _audioRelayWs?.close();
+      await _audioRelayWs?.close().timeout(const Duration(seconds: 1));
     } catch (_) {}
     _audioRelayWs = null;
 
@@ -2594,7 +2762,6 @@ class RemoteSessionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     disconnect(notifySignaling: true, resetState: false);
-    chatService.dispose();
     super.dispose();
   }
 }

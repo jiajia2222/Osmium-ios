@@ -5,26 +5,30 @@ import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../services/session/remote_session_controller.dart';
-import '../../state/app_controller.dart';
-import '../auth/login_page.dart';
-import '../auth/qr_scanner_page.dart';
-import '../shared/home_widgets.dart';
-import '../shared/session_launcher.dart';
-import '../widgets/osmium_dock_scope.dart';
-import '../widgets/osmium_motion_widgets.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/login_page.dart';
+import 'package:osmium_mobile/ui/auth/qr_scanner_page.dart';
+import 'package:osmium_mobile/ui/shared/home_widgets.dart';
+import 'package:osmium_mobile/ui/shared/session_launcher.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_dock_scope.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_motion_widgets.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 enum _DeviceSortMode {
-  onlineFirst('在线优先'),
-  nameAsc('A-Z'),
-  nameDesc('Z-A');
+  onlineFirst,
+  nameAsc,
+  nameDesc;
 
-  const _DeviceSortMode(this.label);
-  final String label;
+  String get label => switch (this) {
+    _DeviceSortMode.onlineFirst => OsmiumI18n.current.onlineFirst,
+    _DeviceSortMode.nameAsc => 'A-Z',
+    _DeviceSortMode.nameDesc => 'Z-A',
+  };
 }
 
 class DevicesTab extends ConsumerStatefulWidget {
@@ -253,10 +257,16 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
       final result = await ref
           .read(appControllerProvider)
           .executeRemotePowerAction(device, action);
+      if (!mounted) return;
       final title = action == 'wake'
-          ? '远程开机'
-          : (action == 'restart' ? '远程重启' : '远程关机');
-      _showPowerResult(result.ok ? title : '$title失败', result.message);
+          ? context.l10n.wake
+          : (action == 'restart'
+                ? context.l10n.restart2
+                : context.l10n.shutDown2);
+      _showPowerResult(
+        result.ok ? title : context.l10n.failureTitle(title),
+        result.message,
+      );
     } finally {
       if (mounted) {
         setState(() => _powerBusy = false);
@@ -269,22 +279,22 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
     final app = ref.read(appControllerProvider);
     if (!app.isProfileComplete) {
       _showPowerResult(
-        '请完善账号安全信息',
-        '为了保障设备安全，请先在「我的」中绑定邮箱并设置登录密码，完成后即可使用远程开关机功能。',
+        context.l10n.completeYourAccountSecurity,
+        context.l10n.toProtectYourDevicesBindAnEmailAndSetASignInPass,
       );
       return;
     }
     if (!device.allowRemotePower) {
       _showPowerResult(
-        '远程电源未开启',
-        '目标电脑「${device.displayName}」尚未开启远程开关机功能。请先在该电脑的设置->远程开关机中开启，并确认主板BIOS已开启Wake-on-LAN。',
+        context.l10n.remotePowerIsOff,
+        context.l10n.remotePowerRequiredBody(device.displayName),
       );
       return;
     }
     if (action == 'wake' && device.wolMacs.isEmpty) {
       _showPowerResult(
-        '无法远程开机',
-        '尚未获取到「${device.displayName}」的网卡MAC地址，请先在目标电脑在线时开启远程开关机功能。',
+        context.l10n.canTWakeTheDevice,
+        context.l10n.wakeNoMacBody(device.displayName),
       );
       return;
     }
@@ -372,7 +382,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                   },
                   color: colors.primary,
                   contentPadding: EdgeInsets.only(top: headerHeight + 14),
-                  refreshTexts: const ['下拉刷新', '松开刷新', '刷新中…', '已刷新'],
+                  refreshTexts: [context.l10n.pullToRefresh, context.l10n.releaseToRefresh, context.l10n.refreshing, context.l10n.refreshed],
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final hPad = responsiveHorizontalPadding(
@@ -406,7 +416,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                           ),
                           const SizedBox(height: 6),
                           _CollapsibleSectionHeader(
-                            title: '电脑连接',
+                            title: context.l10n.computerConnection,
                             expanded: _sectionExpanded,
                             onTap: () {
                               OsmiumHaptics.selection();
@@ -479,7 +489,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
               child: ValueListenableBuilder<bool>(
                 valueListenable: _scrolled,
                 builder: (context, scrolled, _) => OsmiumTopHeader(
-                  title: '设备',
+                  title: context.l10n.tabDevices,
                   scrolled: scrolled,
                   leading: _ProfileAvatarButton(
                     avatarBytes: avatarBytes,
@@ -510,7 +520,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                           Icons.qr_code_scanner_rounded,
                           size: 21,
                           color: colors.onSurface,
-                          semanticLabel: '扫码登录',
+                          semanticLabel: context.l10n.qrSignIn,
                         ),
                       ),
                     MiuixIconButton(
@@ -524,7 +534,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                         Icons.add_rounded,
                         size: 25,
                         color: colors.onSurface,
-                        semanticLabel: '通过设备码连接',
+                        semanticLabel: context.l10n.connectWithDeviceCode,
                       ),
                     ),
                     if (app.isLoggedIn)
@@ -540,7 +550,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                           color: _searchVisible
                               ? colors.primary
                               : colors.onSurface,
-                          semanticLabel: '搜索设备',
+                          semanticLabel: context.l10n.searchDevices,
                         ),
                       ),
                   ],
@@ -551,7 +561,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                             cornerRadius: OsmiumFieldDefaults.cornerRadius,
                             controller: _searchCtrl,
                             focusNode: _searchFocus,
-                            label: '搜索设备',
+                            label: context.l10n.searchDevices,
                             useLabelAsPlaceholder: true,
                             singleLine: true,
                             insideMargin: OsmiumFieldDefaults.compactMargin,
@@ -646,12 +656,12 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
     final theme = MiuixTheme.of(context);
     final profileIncomplete = !app.isProfileComplete;
     final powerDisabled = profileIncomplete || !device.allowRemotePower;
-    final powerDisabledLabel = profileIncomplete ? '需完善账号' : '未开启';
+    final powerDisabledLabel = profileIncomplete ? context.l10n.finishAccountSetup : context.l10n.off2;
     final powerDisabledTag = profileIncomplete
-        ? '需完善账号'
+        ? context.l10n.finishAccountSetup
         : (!device.allowRemotePower
-              ? '未开启'
-              : (!device.isOnline && device.wolMacs.isEmpty ? '无MAC' : null));
+              ? context.l10n.off2
+              : (!device.isOnline && device.wolMacs.isEmpty ? context.l10n.noMac : null));
 
     return MiuixOverlayBottomSheet(
       show: _sheetVisible,
@@ -665,7 +675,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
           children: [
             if (device.isOnline && device.supportsRemoteHost) ...[
               MiuixArrowPreference(
-                title: '远程控制',
+                title: context.l10n.remoteControl,
                 startAction: const OsmiumPrefIcon(
                   Icons.desktop_windows_rounded,
                 ),
@@ -676,7 +686,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                 },
               ),
               MiuixArrowPreference(
-                title: '仅观看',
+                title: context.l10n.viewOnly,
                 startAction: const OsmiumPrefIcon(Icons.visibility_outlined),
                 onClick: () {
                   OsmiumHaptics.selection();
@@ -688,7 +698,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                   (device.osVersion.toLowerCase().contains('windows') ||
                       device.osVersion.toLowerCase().contains('macos')))
                 MiuixArrowPreference(
-                  title: '作为扩展显示器',
+                  title: context.l10n.useAsExtendedDisplay2,
                   startAction: const OsmiumPrefIcon(Icons.connected_tv_rounded),
                   onClick: () {
                     OsmiumHaptics.selection();
@@ -699,7 +709,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
             ],
             if (device.isComputerDevice && !device.isOnline)
               MiuixArrowPreference(
-                title: '远程开机（网卡唤醒）',
+                title: context.l10n.wakeWakeOnLan,
                 startAction: const OsmiumPrefIcon(
                   Icons.power_settings_new_rounded,
                 ),
@@ -722,7 +732,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
               ),
             if (device.isComputerDevice && device.isOnline) ...[
               MiuixArrowPreference(
-                title: '远程重启',
+                title: context.l10n.restart2,
                 startAction: const OsmiumPrefIcon(Icons.restart_alt_rounded),
                 titleColor: powerDisabled
                     ? MiuixBasicComponentColors(
@@ -742,7 +752,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                 onClick: () => _handlePowerMenuTap(device, 'restart'),
               ),
               MiuixArrowPreference(
-                title: '远程关机',
+                title: context.l10n.shutDown2,
                 startAction: const OsmiumPrefIcon(
                   Icons.power_settings_new_rounded,
                 ),
@@ -765,7 +775,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
               ),
             ],
             MiuixArrowPreference(
-              title: '重命名',
+              title: context.l10n.rename,
               startAction: const OsmiumPrefIcon(Icons.edit_outlined),
               onClick: () {
                 OsmiumHaptics.selection();
@@ -774,7 +784,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
               },
             ),
             MiuixArrowPreference(
-              title: '复制设备码',
+              title: context.l10n.copyDeviceCode,
               startAction: const OsmiumPrefIcon(Icons.copy_rounded),
               onClick: () {
                 OsmiumHaptics.selection();
@@ -784,7 +794,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
             ),
             if (device.isBeingControlled)
               MiuixArrowPreference(
-                title: '强制断开远控',
+                title: context.l10n.forceDisconnect,
                 startAction: const OsmiumPrefIcon(Icons.link_off_rounded),
                 onClick: () {
                   OsmiumHaptics.confirm();
@@ -793,7 +803,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                 },
               ),
             MiuixArrowPreference(
-              title: '移除设备',
+              title: context.l10n.removeDevice,
               startAction: const OsmiumPrefIcon(Icons.delete_outline_rounded),
               titleColor: MiuixBasicComponentColors(
                 color: OsmiumColors.dangerFg(isDark),
@@ -813,7 +823,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
 
     return MiuixOverlayDialog(
       show: _renameVisible,
-      title: '重命名设备',
+      title: context.l10n.renameDevice,
       onDismissRequest: _dismissRename,
       onDismissFinished: () {
         if (mounted) setState(() => _renameDevice = null);
@@ -828,7 +838,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _renameCtrl,
-              label: '设备名称',
+              label: context.l10n.deviceName,
               singleLine: true,
               autofocus: true,
               onSubmitted: (_) => _confirmRename(),
@@ -837,12 +847,12 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
             Row(
               children: [
                 Expanded(
-                  child: MiuixTextButton('取消', onPressed: _dismissRename),
+                  child: MiuixTextButton(context.l10n.actionCancel, onPressed: _dismissRename),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    '确定',
+                    context.l10n.actionConfirm,
                     onPressed: _confirmRename,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
                   ),
@@ -864,10 +874,10 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
     final action = _powerConfirmAction;
     if (device == null || action == null) return const SizedBox.shrink();
     final isRestart = action == 'restart';
-    final title = isRestart ? '确认远程重启' : '确认远程关机';
+    final title = isRestart ? context.l10n.confirmRemoteRestart : context.l10n.confirmRemoteShutdown;
     final body = isRestart
-        ? '确定要远程重启「${device.displayName}」吗？目标电脑将在约3秒后强制重启，未保存的工作可能会丢失。'
-        : '确定要远程关闭「${device.displayName}」吗？目标电脑将在约3秒后强制关机，未保存的工作可能会丢失。';
+        ? context.l10n.confirmRemoteRestartBody(device.displayName)
+        : context.l10n.confirmRemoteShutdownBody(device.displayName);
     final theme = MiuixTheme.of(context);
 
     return MiuixOverlayDialog(
@@ -896,12 +906,12 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
           Row(
             children: [
               Expanded(
-                child: MiuixTextButton('取消', onPressed: _dismissPowerConfirm),
+                child: MiuixTextButton(context.l10n.actionCancel, onPressed: _dismissPowerConfirm),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: MiuixTextButton(
-                  isRestart ? '立即重启' : '立即关机',
+                  isRestart ? context.l10n.restartNow : context.l10n.shutDownNow,
                   onPressed: () {
                     final target = device;
                     final act = action;
@@ -924,7 +934,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
     final colors = theme.colors;
     return MiuixOverlayDialog(
       show: _powerResultVisible,
-      title: _powerResultTitle.isNotEmpty ? _powerResultTitle : '远程电源',
+      title: _powerResultTitle.isNotEmpty ? _powerResultTitle : context.l10n.remotePower,
       onDismissRequest: _dismissPowerResult,
       onDismissFinished: _syncDock,
       content: Column(
@@ -938,7 +948,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
           ),
           const SizedBox(height: 18),
           MiuixTextButton(
-            '知道了',
+            context.l10n.gotIt,
             onPressed: _dismissPowerResult,
             colors: MiuixButtonDefaults.buttonColorsPrimary(context),
           ),
@@ -1033,12 +1043,12 @@ class _DeviceToolbar extends StatelessWidget {
                   MiuixDropdownEntry(
                     items: [
                       MiuixDropdownItem(
-                        text: '全部设备',
+                        text: context.l10n.allDevices,
                         selected: !onlineOnly,
                         onClick: () => onOnlineOnlyChanged(false),
                       ),
                       MiuixDropdownItem(
-                        text: '在线设备',
+                        text: context.l10n.onlineDevices,
                         selected: onlineOnly,
                         onClick: () => onOnlineOnlyChanged(true),
                       ),
@@ -1063,7 +1073,7 @@ class _DeviceToolbar extends StatelessWidget {
                       Flexible(
                         child: Text.rich(
                           TextSpan(
-                            text: onlineOnly ? '在线设备' : '全部设备',
+                            text: onlineOnly ? context.l10n.onlineDevices : context.l10n.allDevices,
                             children: [
                               TextSpan(
                                 text: '  ·  ${sortMode.label}',
@@ -1098,13 +1108,13 @@ class _DeviceToolbar extends StatelessWidget {
             entry: MiuixDropdownEntry(
               items: [
                 MiuixDropdownItem(
-                  text: '列表',
+                  text: context.l10n.list,
                   selected: !gridMode,
                   icon: const Icon(Icons.view_agenda_outlined, size: 18),
                   onClick: () => onGridModeChanged(false),
                 ),
                 MiuixDropdownItem(
-                  text: '网格',
+                  text: context.l10n.grid,
                   selected: gridMode,
                   icon: const Icon(Icons.grid_view_rounded, size: 18),
                   onClick: () => onGridModeChanged(true),
@@ -1115,7 +1125,7 @@ class _DeviceToolbar extends StatelessWidget {
               gridMode ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
               size: 19,
               color: colors.onSurface,
-              semanticLabel: '视图',
+              semanticLabel: context.l10n.view,
             ),
           ),
         ],
@@ -1212,9 +1222,9 @@ class _DeviceWallpaperCard extends StatelessWidget {
 
     final String idFormatted = DeviceIdentity.formatDeviceId(device.deviceId);
     final String subtitle = !online
-        ? '$idFormatted · 离线'
+        ? context.l10n.deviceIdOffline(idFormatted)
         : (controlled
-              ? '$idFormatted · 受控中'
+              ? context.l10n.deviceIdControlled(idFormatted)
               : (device.osVersion.isNotEmpty && !compact
                     ? '$idFormatted · ${device.osVersion}'
                     : idFormatted));
@@ -1275,7 +1285,7 @@ class _DeviceWallpaperCard extends StatelessWidget {
                     if (showWakeBtn)
                       _CardPowerButton(
                         icon: Icons.power_settings_new_rounded,
-                        label: '开机',
+                        label: context.l10n.powerOn,
                         compact: compact,
                         isDark: isDark,
                         accent: true,
@@ -1286,7 +1296,7 @@ class _DeviceWallpaperCard extends StatelessWidget {
                     if (showOnlinePowerBtns) ...[
                       _CardPowerButton(
                         icon: Icons.restart_alt_rounded,
-                        label: '重启',
+                        label: context.l10n.restart,
                         compact: compact,
                         isDark: isDark,
                         accent: false,
@@ -1297,7 +1307,7 @@ class _DeviceWallpaperCard extends StatelessWidget {
                       SizedBox(width: compact ? 5 : 6),
                       _CardPowerButton(
                         icon: Icons.power_settings_new_rounded,
-                        label: '关机',
+                        label: context.l10n.shutDown,
                         compact: compact,
                         isDark: isDark,
                         accent: false,
@@ -1411,7 +1421,7 @@ class _DeviceWallpaperCard extends StatelessWidget {
                                 : colors.onSurfaceVariantSummary.withValues(
                                     alpha: 0.80,
                                   ),
-                            semanticLabel: '更多',
+                            semanticLabel: context.l10n.more,
                           ),
                         ),
                       ],
@@ -1630,8 +1640,8 @@ class _UnloggedHeroCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Osmium',
+                      Text(
+                        context.l10n.appTitle,
                         style: TextStyle(
                           fontFamily: OsmiumTheme.fontFamily,
                           fontSize: 22,
@@ -1658,7 +1668,7 @@ class _UnloggedHeroCard extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               child: MiuixTextButton(
-                '登录账号',
+                context.l10n.signIn2,
                 onPressed: onLogin,
                 colors: MiuixButtonDefaults.buttonColorsPrimary(context),
               ),
@@ -1692,12 +1702,12 @@ class _EmptyDevicesCard extends StatelessWidget {
             foreground: colors.onSecondaryContainer,
           ),
           const SizedBox(height: 14),
-          MiuixText('暂无设备', style: theme.textStyles.headline1),
+          MiuixText(context.l10n.noDevicesYet, style: theme.textStyles.headline1),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
             child: MiuixTextButton(
-              '通过设备码连接',
+              context.l10n.connectWithDeviceCode,
               onPressed: onOpenConnect,
               colors: MiuixButtonDefaults.buttonColorsPrimary(context),
             ),
@@ -1721,9 +1731,9 @@ class _NoMatchCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
       child: Column(
         children: [
-          MiuixText('无匹配设备', style: theme.textStyles.headline2),
+          MiuixText(context.l10n.noMatchingDevices, style: theme.textStyles.headline2),
           const SizedBox(height: 14),
-          MiuixTextButton('重置筛选', onPressed: onReset),
+          MiuixTextButton(context.l10n.resetFilters, onPressed: onReset),
         ],
       ),
     );

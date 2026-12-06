@@ -4,15 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/models/account_models.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../services/session/remote_session_controller.dart';
-import '../../state/app_controller.dart';
-import '../auth/login_page.dart';
-import '../shared/home_widgets.dart';
-import '../shared/session_launcher.dart';
-import '../widgets/osmium_dock_scope.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/login_page.dart';
+import 'package:osmium_mobile/ui/shared/home_widgets.dart';
+import 'package:osmium_mobile/ui/shared/session_launcher.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_dock_scope.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 class QuickLaunchTab extends ConsumerStatefulWidget {
   const QuickLaunchTab({
@@ -83,8 +84,8 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
     _cancelToken = cancel;
 
     setState(() {
-      _launchTitle = '正在启动${app.name}';
-      _launchStage = '正在校验目标设备在线状态、权限与程序目录…';
+      _launchTitle = context.l10n.launchingName(app.name);
+      _launchStage = context.l10n.checkingTheTargetDeviceSStatusPermissionsAndAppF;
       _launchError = false;
       _launchDialogVisible = true;
     });
@@ -111,7 +112,7 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
 
     if (!result.ok) {
       setState(() {
-        _launchTitle = '无法启动';
+        _launchTitle = context.l10n.canTLaunch;
         _launchStage = result.message;
         _launchError = true;
       });
@@ -169,7 +170,7 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
                 },
                 color: colors.primary,
                 contentPadding: EdgeInsets.only(top: headerHeight + 14),
-                refreshTexts: const ['下拉刷新', '松开刷新', '刷新中…', '已刷新'],
+                refreshTexts: [context.l10n.pullToRefresh, context.l10n.releaseToRefresh, context.l10n.refreshing, context.l10n.refreshed],
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final hPad = responsiveHorizontalPadding(
@@ -191,10 +192,10 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
                               ? SliverToBoxAdapter(
                                   child: _EmptyPromptCard(
                                     icon: Icons.apps_rounded,
-                                    title: '登录账号以使用快速启动',
+                                    title: context.l10n.signInToUseQuickLaunch,
                                     subtitle:
-                                        '登录同一账户后，即可一键启动已在电脑端添加的游戏或程序，窗口就绪后自动进入远程控制。',
-                                    actionLabel: '前往登录',
+                                        context.l10n.onceYouReSignedInToTheSameAccountLaunchTheGamesA,
+                                    actionLabel: context.l10n.signIn,
                                     onAction: _openLogin,
                                   ),
                                 )
@@ -218,10 +219,10 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
                               ? SliverToBoxAdapter(
                                   child: _EmptyPromptCard(
                                     icon: Icons.rocket_launch_rounded,
-                                    title: '暂无快速启动程序',
+                                    title: context.l10n.noQuickLaunchAppsYet,
                                     subtitle:
-                                        '请在电脑端「快速启动」页面中选择已开启该功能的计算机并添加程序，添加后将自动同步到这里。',
-                                    actionLabel: '刷新列表',
+                                        context.l10n.onYourPcOpenQuickLaunchPickAComputerWithTheFeatu,
+                                    actionLabel: context.l10n.refreshList,
                                     onAction: () {
                                       unawaited(app.refreshQuickLaunchApps());
                                     },
@@ -295,7 +296,7 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
               left: 0,
               right: 0,
               child: OsmiumTopHeader(
-                title: '快速启动',
+                title: context.l10n.quickLaunch,
                 scrolled: _scrolled,
                 actions: [
                   if (app.isLoggedIn)
@@ -353,7 +354,7 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
                   ),
                   const SizedBox(height: 18),
                   MiuixTextButton(
-                    _launchError ? '知道了' : '取消',
+                    _launchError ? context.l10n.gotIt : context.l10n.actionCancel,
                     onPressed: _dismissLaunchDialog,
                     colors: _launchError
                         ? MiuixButtonDefaults.buttonColorsPrimary(context)

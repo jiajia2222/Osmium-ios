@@ -5,15 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/models/device_identity.dart';
-import '../../core/models/osmium_settings.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../services/session/remote_session_controller.dart';
-import '../../state/app_controller.dart';
-import '../shared/home_widgets.dart';
-import '../shared/session_launcher.dart';
-import '../widgets/osmium_motion_widgets.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/shared/home_widgets.dart';
+import 'package:osmium_mobile/ui/shared/session_launcher.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_motion_widgets.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 class ConnectTab extends ConsumerStatefulWidget {
   const ConnectTab({
@@ -117,7 +118,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
     if (digits.length != 9) {
       HapticFeedback.mediumImpact();
       _deviceIdShake.currentState?.shake();
-      setState(() => _error = '请输入9位设备码');
+      setState(() => _error = context.l10n.enterThe9DigitDeviceCode);
       return;
     }
     final app = ref.read(appControllerProvider);
@@ -231,7 +232,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                   cornerRadius:
                                       OsmiumFieldDefaults.cornerRadius,
                                   controller: _deviceIdCtrl,
-                                  label: '9位设备码',
+                                  label: context.l10n.str9DigitDeviceCode,
                                   singleLine: true,
                                   keyboardType: TextInputType.number,
                                   textInputAction: TextInputAction.next,
@@ -283,7 +284,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                 insideMargin:
                                     OsmiumFieldDefaults.floatingMargin,
                                 controller: _accessCodeCtrl,
-                                label: '访问密码',
+                                label: context.l10n.accessPassword,
                                 singleLine: true,
                                 obscureText: _obscureAccess,
                                 textCapitalization:
@@ -327,7 +328,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                   const Spacer(),
                                   if (sameAccount) ...[
                                     OsmiumStatusPill(
-                                      label: '免密',
+                                      label: context.l10n.noPassword,
                                       icon: Icons.lock_open_rounded,
                                       background: colors.tertiaryContainer,
                                       foreground: colors.onTertiaryContainer,
@@ -336,8 +337,8 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                   ],
                                   Tooltip(
                                     message: encryptionOn
-                                        ? '端到端加密已开启'
-                                        : '端到端加密已关闭',
+                                        ? context.l10n.endToEndEncryptionIsOn
+                                        : context.l10n.endToEndEncryptionIsOff,
                                     child: OsmiumIconTile(
                                       icon: encryptionOn
                                           ? Icons.lock_rounded
@@ -368,7 +369,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: MiuixText(
-                                      _error ?? '请输入9位设备码',
+                                      _error ?? context.l10n.enterThe9DigitDeviceCode,
                                       style: theme.textStyles.body2,
                                       color: OsmiumColors.dangerFg(isDark),
                                     ),
@@ -427,8 +428,8 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                                 color: colors.onPrimary,
                                               ),
                                               const SizedBox(width: 6),
-                                              const Text(
-                                                '立即连接',
+                                              Text(
+                                                context.l10n.connectNow,
                                                 style: TextStyle(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w600,
@@ -443,7 +444,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                           ),
                         ),
                         if (app.history.isNotEmpty) ...[
-                          const OsmiumSectionHeader('最近连接'),
+                          OsmiumSectionHeader(context.l10n.recentConnections),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
@@ -493,7 +494,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
               top: 0,
               left: 0,
               right: 0,
-              child: OsmiumTopHeader(title: '连接', scrolled: _scrolled),
+              child: OsmiumTopHeader(title: context.l10n.tabConnect, scrolled: _scrolled),
             ),
           ],
         );
@@ -547,7 +548,7 @@ class _ViewOnlyChip extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                '仅观看',
+                context.l10n.viewOnly,
                 style: TextStyle(
                   fontFamily: OsmiumTheme.fontFamily,
                   fontSize: 13,
@@ -680,7 +681,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                         if (entry.sameAccount) ...[
                           const SizedBox(width: 8),
                           OsmiumStatusPill(
-                            label: '免密',
+                            label: context.l10n.noPassword,
                             icon: Icons.lock_open_rounded,
                             background: offline
                                 ? colors.onSurface.withValues(alpha: 0.08)
@@ -699,7 +700,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                 ),
               ),
               Tooltip(
-                message: '删除记录',
+                message: context.l10n.deleteRecord,
                 child: MiuixIconButton(
                   onPressed: _delete,
                   minWidth: 36,

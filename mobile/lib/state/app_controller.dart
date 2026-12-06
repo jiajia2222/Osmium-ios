@@ -1,22 +1,24 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/constants/osmium_constants.dart';
-import '../core/models/account_models.dart';
-import '../core/models/device_identity.dart';
-import '../core/models/osmium_settings.dart';
-import '../core/models/remote_session_profile.dart';
-import '../services/account/account_service.dart';
-import '../services/engine/osmium_engine.dart';
-import '../services/engine/platform_bridge.dart';
-import '../services/network/wake_on_lan_service.dart';
-import '../services/signaling/signaling_client.dart';
-import '../services/storage/device_wallpaper_store.dart';
-import '../services/storage/secure_storage_service.dart';
-import '../services/storage/settings_repository.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/models/remote_session_profile.dart';
+import 'package:osmium_mobile/services/account/account_service.dart';
+import 'package:osmium_mobile/services/engine/osmium_engine.dart';
+import 'package:osmium_mobile/services/engine/platform_bridge.dart';
+import 'package:osmium_mobile/services/network/wake_on_lan_service.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/storage/device_wallpaper_store.dart';
+import 'package:osmium_mobile/services/storage/secure_storage_service.dart';
+import 'package:osmium_mobile/services/storage/settings_repository.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 final secureStorageProvider = Provider<SecureStorageService>(
   (ref) => SecureStorageService(),
@@ -116,11 +118,12 @@ class AppController extends ChangeNotifier {
   bool _devicesFetchInFlight = false;
   bool _pendingDevicesRefresh = false;
   bool _appInForeground = true;
+  bool _remoteSessionActive = false;
   int _activeTabIndex = 0;
   bool _rotatingWsAuth = false;
   DateTime _lastWsAuthRotateAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _ltokenRefreshTimer;
-  Timer? _foregroundPresenceTimer;
+  Timer? _presenceTimer;
 
   SignalingConnectionState _signalingState =
       SignalingConnectionState.disconnected;
@@ -223,6 +226,7 @@ class AppController extends ChangeNotifier {
       final prevUserId = _account?.userId;
       final prevLtoken = _account?.ltoken;
       _account = session;
+      if ((prevUserId == null) != (session == null)) _updateBackgroundPresence();
       if (session != null && session.assignedDeviceId != null) {
         final normAssigned = DeviceIdentity.normalizeDeviceId(
           session.assignedDeviceId!,
@@ -274,16 +278,18 @@ class AppController extends ChangeNotifier {
       }
     });
 
-    _foregroundPresenceTimer?.cancel();
-    _foregroundPresenceTimer = Timer.periodic(const Duration(seconds: 25), (_) {
-      if (!_appInForeground || !accountService.isLoggedIn) return;
+    _presenceTimer?.cancel();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      if ((!_appInForeground && !Platform.isAndroid) ||
+          (!accountService.isLoggedIn && !_remoteSessionActive)) return;
       signaling.ensureAlive();
-      if (_activeTabIndex == 0) {
+      if (_appInForeground && _activeTabIndex == 0 && accountService.isLoggedIn) {
         unawaited(refreshAccountDevices(silent: true));
       }
     });
 
     _initialized = true;
+    _updateBackgroundPresence();
     notifyListeners();
 
     if (accountService.isLoggedIn) {
@@ -351,6 +357,19 @@ class AppController extends ChangeNotifier {
     _appInForeground = inForeground;
   }
 
+  void setRemoteSessionActive(bool active) {
+    if (_remoteSessionActive == active) return;
+    _remoteSessionActive = active;
+    _updateBackgroundPresence();
+  }
+
+  void _updateBackgroundPresence() {
+    unawaited(platformBridge?.setConnectionPresence(
+      enabled: accountService.isLoggedIn || _remoteSessionActive,
+      sessionActive: _remoteSessionActive,
+    ));
+  }
+
   void setActiveTab(int index) {
     _activeTabIndex = index;
     if (index == 0 && accountService.isLoggedIn) {
@@ -362,6 +381,7 @@ class AppController extends ChangeNotifier {
   Future<void> onAppResumed() async {
     _appInForeground = true;
     if (!_initialized) return;
+    _updateBackgroundPresence();
     signaling.ensureAlive(forceProbe: true);
     if (!accountService.isLoggedIn) return;
     final sess = accountService.session;
@@ -396,10 +416,10 @@ class AppController extends ChangeNotifier {
 
   Future<AccountApiResult<AccountSessionData>> refreshAccountProfile() async {
     if (!accountService.isLoggedIn) {
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     final res = await accountService.fetchAccountStatus();
@@ -416,10 +436,10 @@ class AppController extends ChangeNotifier {
       _oauthBindings = null;
       _oauthBindingsLoading = false;
       _oauthBindingsFailed = false;
-      return const AccountApiResult(
+      return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
-        message: '未登录',
+        message: OsmiumI18n.current.notSignedIn,
       );
     }
     _oauthBindingsLoading = true;
@@ -689,43 +709,43 @@ class AppController extends ChangeNotifier {
     switch (reason.toUpperCase()) {
       case 'DIRECTORY_NOT_FOUND':
       case 'PATH_NOT_FOUND':
-        return '目标计算机上不存在该目录，请检查路径是否正确';
+        return OsmiumI18n.current.thatFolderDoesnTExistOnTheTargetPcCheckThePath;
       case 'BINARY_NOT_FOUND':
       case 'NO_EXECUTABLE_IN_DIR':
       case 'NOT_VALID_EXE':
       case 'INVALID_EXECUTABLE':
-        return '目标目录中未找到有效的可执行二进制文件';
+        return OsmiumI18n.current.noRunnableExecutableFoundInTheTargetFolder;
       case 'PROCESS_EXITED_EARLY':
-        return '程序启动后已提前退出，未检测到前台窗口';
+        return OsmiumI18n.current.theAppExitedBeforeAWindowAppeared;
       case 'FOREGROUND_TIMEOUT':
       case 'LAUNCH_TIMEOUT':
-        return '等待程序窗口抵达前台超时，请检查目标计算机状态';
+        return OsmiumI18n.current.timedOutWaitingForTheAppWindowCheckTheTargetPc;
       case 'HOST_BUSY':
-        return '目标计算机当前正在进行其他远程会话，请稍后再试';
+        return OsmiumI18n.current.theTargetPcIsInAnotherRemoteSessionTryAgainLater;
       case 'ACCESS_DENIED':
-        return '无权访问目标计算机上的该目录';
+        return OsmiumI18n.current.noPermissionToAccessThatFolderOnTheTargetPc;
     }
     switch (code) {
       case OsmiumErrorCode.deviceOffline:
-        return '目标计算机当前离线，无法校验并启动程序';
+        return OsmiumI18n.current.theTargetPcIsOfflineSoTheAppCanTBeVerifiedAndLau;
       case OsmiumErrorCode.forbidden:
-        return '目标设备不属于当前登录账户，无法操作';
+        return OsmiumI18n.current.theTargetDeviceIsnTOnTheSignedInAccount;
       case OsmiumErrorCode.quickLaunchDisabled:
-        return '目标计算机未开启快速启动功能';
+        return OsmiumI18n.current.quickLaunchIsDisabledOnTheTargetPc;
       case OsmiumErrorCode.remoteDisabled:
-        return '目标计算机未允许远程控制';
+        return OsmiumI18n.current.remoteControlIsnTAllowedOnTheTargetPc;
       case OsmiumErrorCode.quickLaunchNotFound:
-        return '目标目录中未找到有效的可执行二进制文件';
+        return OsmiumI18n.current.noRunnableExecutableFoundInTheTargetFolder;
       case OsmiumErrorCode.selfConnect:
-        return '无法对当前设备发起远程控制';
+        return OsmiumI18n.current.youCanTStartARemoteSessionOnThisDevice;
       case OsmiumErrorCode.accountLocked:
-        return '账号已锁定，请先解锁';
+        return OsmiumI18n.current.theAccountIsLockedUnlockItFirst;
       case OsmiumErrorCode.accountAuthRequired:
-        return '请先登录同一账户后再使用快速启动';
+        return OsmiumI18n.current.signInToTheSameAccountBeforeUsingQuickLaunch;
       case OsmiumErrorCode.rateLimited:
-        return '操作过于频繁，请稍后再试';
+        return OsmiumI18n.current.tooManyAttemptsTryAgainLater;
     }
-    return '启动失败，请检查网络与目标计算机状态后重试';
+    return OsmiumI18n.current.launchFailedCheckYourNetworkAndTheTargetPcThenTr;
   }
 
   Future<({bool ok, String message, String deviceName, bool cancelled})>
@@ -737,7 +757,7 @@ class AppController extends ChangeNotifier {
     if (!accountService.isLoggedIn) {
       return (
         ok: false,
-        message: '请先登录同一账户后再使用快速启动',
+        message: OsmiumI18n.current.signInToTheSameAccountBeforeUsingQuickLaunch,
         deviceName: app.deviceName,
         cancelled: false,
       );
@@ -745,7 +765,7 @@ class AppController extends ChangeNotifier {
     if (_signalingState != SignalingConnectionState.connected) {
       return (
         ok: false,
-        message: '尚未连接到信令服务器，请稍候重试',
+        message: OsmiumI18n.current.notConnectedToSignalingYetTryAgainShortly,
         deviceName: app.deviceName,
         cancelled: false,
       );
@@ -757,7 +777,7 @@ class AppController extends ChangeNotifier {
     if (peer == null) {
       return (
         ok: false,
-        message: '目标设备不属于当前登录账户，无法操作',
+        message: OsmiumI18n.current.theTargetDeviceIsnTOnTheSignedInAccount,
         deviceName: displayName,
         cancelled: false,
       );
@@ -765,7 +785,7 @@ class AppController extends ChangeNotifier {
     if (!peer.isOnline) {
       return (
         ok: false,
-        message: '目标计算机当前离线，无法校验并启动程序',
+        message: OsmiumI18n.current.theTargetPcIsOfflineSoTheAppCanTBeVerifiedAndLau,
         deviceName: displayName,
         cancelled: false,
       );
@@ -773,7 +793,7 @@ class AppController extends ChangeNotifier {
     if (!peer.allowQuickLaunch) {
       return (
         ok: false,
-        message: '目标计算机未开启快速启动功能',
+        message: OsmiumI18n.current.quickLaunchIsDisabledOnTheTargetPc,
         deviceName: displayName,
         cancelled: false,
       );
@@ -781,7 +801,7 @@ class AppController extends ChangeNotifier {
     if (!peer.allowRemote) {
       return (
         ok: false,
-        message: '目标计算机未允许远程控制',
+        message: OsmiumI18n.current.remoteControlIsnTAllowedOnTheTargetPc,
         deviceName: displayName,
         cancelled: false,
       );
@@ -789,13 +809,13 @@ class AppController extends ChangeNotifier {
     if (peer.isBeingControlled) {
       return (
         ok: false,
-        message: '目标计算机当前正在进行其他远程会话，请稍后再试',
+        message: OsmiumI18n.current.theTargetPcIsInAnotherRemoteSessionTryAgainLater,
         deviceName: displayName,
         cancelled: false,
       );
     }
 
-    onStage('正在校验目标设备在线状态、权限与程序目录…');
+    onStage(OsmiumI18n.current.checkingTheTargetDeviceSStatusPermissionsAndAppF);
 
     final rnd = Random.secure();
     final reqId =
@@ -806,7 +826,7 @@ class AppController extends ChangeNotifier {
     sub = signaling.quickLaunchStartResponseStream.listen((evt) {
       if (evt.requestId != reqId) return;
       if (evt.status.toLowerCase() == 'launching') {
-        onStage('校验通过，正在启动程序并等待窗口抵达前台…');
+        onStage(OsmiumI18n.current.checksPassedLaunchingTheAppAndWaitingForItsWindo);
         return;
       }
       if (!completer.isCompleted) {
@@ -857,7 +877,7 @@ class AppController extends ChangeNotifier {
       if (!sent) {
         return (
           ok: false,
-          message: '信令连接不可用，请稍后重试',
+          message: OsmiumI18n.current.signalingIsnTAvailableTryAgainShortly,
           deviceName: displayName,
           cancelled: false,
         );
@@ -873,7 +893,7 @@ class AppController extends ChangeNotifier {
         );
       }
       if (evt.ok && evt.status.toLowerCase() == 'ready') {
-        onStage('程序窗口已抵达前台，正在启动远程控制…');
+        onStage(OsmiumI18n.current.theAppWindowIsReadyStartingRemoteControl);
         return (
           ok: true,
           message: '',
@@ -957,13 +977,13 @@ class AppController extends ChangeNotifier {
   ) async {
     final normAction = action.trim().toLowerCase();
     if (!accountService.isLoggedIn) {
-      return (ok: false, message: '请先登录同一账户后再执行远程电源操作');
+      return (ok: false, message: OsmiumI18n.current.signInToTheSameAccountBeforeUsingRemotePower);
     }
     if (!isProfileComplete) {
-      return (ok: false, message: '为了保障设备安全，请先在「我的」中绑定邮箱并设置登录密码，完成后即可使用远程开关机功能');
+      return (ok: false, message: OsmiumI18n.current.toProtectYourDevicesBindAnEmailAndSetASignInPass2);
     }
     if (!device.isComputerDevice) {
-      return (ok: false, message: '仅支持对同账户电脑设备执行远程电源操作');
+      return (ok: false, message: OsmiumI18n.current.remotePowerWorksOnlyOnComputersOnTheSameAccount);
     }
 
     final res = await accountService.sendDevicePowerCommand(
@@ -973,7 +993,7 @@ class AppController extends ChangeNotifier {
     if (!res.ok || res.data == null) {
       return (
         ok: false,
-        message: res.message.isNotEmpty ? res.message : '远程电源操作失败',
+        message: res.message.isNotEmpty ? res.message : OsmiumI18n.current.remotePowerActionFailed,
       );
     }
 
@@ -981,7 +1001,7 @@ class AppController extends ChangeNotifier {
     final name = device.displayName;
     if (normAction == 'wake') {
       if (data.alreadyOnline) {
-        return (ok: true, message: '「$name」当前已处于在线状态，无需唤醒。');
+        return (ok: true, message: OsmiumI18n.current.deviceAlreadyOnline(name));
       }
       final macs = data.wolMacs.isNotEmpty ? data.wolMacs : device.wolMacs;
       final broadcasts = data.wolBroadcasts.isNotEmpty
@@ -999,23 +1019,23 @@ class AppController extends ChangeNotifier {
         return (
           ok: true,
           message:
-              '已向「$name」发送远程开机信号（通过本机局域网及${data.relayedCount}台在线设备协助唤醒），请等待15-60秒。',
+              OsmiumI18n.current.wakeRelayed(name, data.relayedCount),
         );
       }
       return (
         ok: true,
         message:
-            '已通过本机局域网向「$name」发送远程开机信号。若不在同一Wi-Fi/局域网，需目标局域网内有同账号在线电脑协助唤醒。',
+            OsmiumI18n.current.wakeLocal(name),
       );
     }
 
     if (normAction == 'restart') {
       final delay = data.delaySeconds > 0 ? data.delaySeconds : 3;
-      return (ok: true, message: '已向「$name」发送远程重启指令，目标电脑将在约$delay秒后重启。');
+      return (ok: true, message: OsmiumI18n.current.restartSent(name, delay));
     }
 
     final delay = data.delaySeconds > 0 ? data.delaySeconds : 3;
-    return (ok: true, message: '已向「$name」发送远程关机指令，目标电脑将在约$delay秒后关机。');
+    return (ok: true, message: OsmiumI18n.current.shutdownSent(name, delay));
   }
 
   Future<void> recordConnectionHistory({
@@ -1086,7 +1106,8 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _ltokenRefreshTimer?.cancel();
-    _foregroundPresenceTimer?.cancel();
+    _presenceTimer?.cancel();
+    unawaited(platformBridge?.setConnectionPresence(enabled: false, sessionActive: false));
     _sigStateSub?.cancel();
     _sigAccountAuthSub?.cancel();
     _sigDevicesSub?.cancel();

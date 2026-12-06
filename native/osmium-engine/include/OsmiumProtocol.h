@@ -63,7 +63,11 @@ namespace osmium::proto
         InputStateSync = 0x41,
         HostCursorShape = 0x42,
         HostGamepadRumble = 0x43,
-        ChatData = 0x44,
+        ControlDisplaySettings = 0x45,
+        HostDisplaySettings = 0x46,
+        InputKeyboardKey = 0x47,
+        InputKeyboardState = 0x48,
+        ControlKeyboard = 0x49,
         KcpSegment = 0x50,
         P2pUpgradeControl = 0x51,
         P2pPathProbe = 0x52
@@ -79,6 +83,14 @@ namespace osmium::proto
     constexpr uint8_t kVideoFlagHdr = 0x01;
     constexpr uint8_t kVideoFlagYuv444 = 0x02;
     constexpr uint8_t kAppFlagHasActionSeq = 0x01;
+    constexpr uint8_t kMouseMotionFlagModeChange = 0x01;
+    constexpr uint8_t kMouseButtonCount = 8;
+    constexpr size_t kKeyboardKeyCount = 1024;
+    constexpr size_t kKeyboardStateBytes = kKeyboardKeyCount / 8;
+    constexpr size_t kMaxKeyboardTextBytes = 4096;
+
+    enum class KeyboardEdge : uint8_t { Down = 1, Up = 2, Repeat = 3 };
+    enum class KeyboardMapping : uint8_t { Physical = 0, Layout = 1 };
 
 
     constexpr uint8_t kPingFlagHasTelemetry = 0x80;
@@ -90,8 +102,10 @@ namespace osmium::proto
     constexpr uint8_t kPeerCapGamepadRumble = 0x10;
     constexpr uint8_t kPeerCapAdaptiveRoute = 0x08;
     constexpr uint8_t kPeerCapDirectRecovery = 0x04;
+    constexpr uint8_t kPeerCapSystemDisplaySettings = 0x02;
+    constexpr uint8_t kPeerCapPersistentRoutes = 0x01;
     constexpr uint8_t kLocalPeerCaps = kPeerCapVideoFec | kPeerCapInputStateSync | kPeerCapP2pUpgrade |
-        kPeerCapAdaptiveRoute;
+        kPeerCapAdaptiveRoute | kPeerCapPersistentRoutes;
 
     enum class P2pUpgradeOp : uint8_t
     {
@@ -264,11 +278,38 @@ namespace osmium::proto
         uint16_t reserved2;
     };
 
+    struct InputKeyboardKeyPayload
+    {
+        AppPacketHeader hdr;
+        uint32_t generation;
+        uint32_t ordinal;
+        uint16_t scanCode;
+        uint16_t virtualKey;
+        KeyboardEdge edge;
+        KeyboardMapping mapping;
+    };
+
+    struct InputKeyboardStatePayload
+    {
+        AppPacketHeader hdr;
+        uint32_t generation;
+        uint32_t ordinal;
+        uint8_t held[kKeyboardStateBytes];
+    };
+
+    struct ControlKeyboardPayload
+    {
+        AppPacketHeader hdr;
+        uint32_t request;
+        uint8_t preferVirtualKeyboard;
+    };
+
     struct InputMouseMovePayload
     {
         AppPacketHeader hdr;
         uint8_t isAbsolute;
-        uint8_t reserved2[3];
+        uint8_t motionFlags;
+        uint16_t motionEpoch;
         float xOrDeltaX;
         float yOrDeltaY;
     };
@@ -278,7 +319,7 @@ namespace osmium::proto
         AppPacketHeader hdr;
         uint8_t button;
         uint8_t isDown;
-        uint16_t reserved2;
+        uint16_t pressId;
     };
 
     struct InputMouseWheelPayload
@@ -315,6 +356,12 @@ namespace osmium::proto
         uint16_t sample;
         uint8_t ready;
         uint8_t padding[1093];
+    };
+
+    struct P2pStandbyPayload
+    {
+        AppPacketHeader hdr;
+        uint8_t ready;
     };
 
     struct InputGamepadPayload
@@ -365,6 +412,15 @@ namespace osmium::proto
     {
         AppPacketHeader hdr;
         int32_t displayIndex;
+    };
+
+    struct ControlDisplaySettingsPayload
+    {
+        AppPacketHeader hdr;
+        uint32_t displayToken;
+        int32_t displayIndex;
+        int32_t setting;
+        int32_t value;
     };
 
     struct ControlVideoParamsPayload
@@ -465,10 +521,15 @@ namespace osmium::proto
         switch (type)
         {
         case AppPacketType::InputKey:
+        case AppPacketType::InputKeyboardKey:
+        case AppPacketType::InputKeyboardState:
+        case AppPacketType::ControlKeyboard:
         case AppPacketType::InputMouseButton:
         case AppPacketType::InputMouseWheel:
         case AppPacketType::InputUnicodeText:
         case AppPacketType::ControlSwitchDisplay:
+        case AppPacketType::ControlDisplaySettings:
+        case AppPacketType::HostDisplaySettings:
         case AppPacketType::ControlVideoParams:
         case AppPacketType::ControlMouseMode:
         case AppPacketType::ControlTextFocus:
@@ -480,6 +541,11 @@ namespace osmium::proto
         case AppPacketType::VideoIdrRequest:
         case AppPacketType::VideoKeyChunkNack:
             return kKcpConvControl;
+
+        case AppPacketType::InputMouseMove:
+            return payload && len >= sizeof(InputMouseMovePayload) &&
+                (reinterpret_cast<const InputMouseMovePayload*>(payload)->motionFlags & kMouseMotionFlagModeChange)
+                ? kKcpConvControl : 0;
 
         case AppPacketType::InputTouch:
             if (payload && len >= kInputTouchHeaderSize)
@@ -503,7 +569,6 @@ namespace osmium::proto
             return 0;
 
         case AppPacketType::AuxData:
-        case AppPacketType::ChatData:
             return kKcpConvAux;
 
         default:
@@ -517,6 +582,10 @@ namespace osmium::proto
         if (type == AppPacketType::InputKey && len >= sizeof(InputKeyPayload))
         {
             return reinterpret_cast<const InputKeyPayload*>(payload)->isDown != 0;
+        }
+        if (type == AppPacketType::InputKeyboardKey && len >= sizeof(InputKeyboardKeyPayload))
+        {
+            return reinterpret_cast<const InputKeyboardKeyPayload*>(payload)->edge == KeyboardEdge::Repeat;
         }
         if (type == AppPacketType::InputMouseButton && len >= sizeof(InputMouseButtonPayload))
         {

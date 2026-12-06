@@ -8,12 +8,13 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../../core/models/host_status.dart';
-import '../../../core/models/osmium_settings.dart';
-import '../../../core/theme/osmium_motion.dart';
-import '../../../core/theme/osmium_theme.dart';
-import '../../../services/session/remote_session_controller.dart';
-import 'session_signals.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/remote_session_controller.dart';
+import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 enum _TwoFingerMode { undecided, pinch, scroll }
 
@@ -1643,15 +1644,15 @@ class _PrecisionMouseDock extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _DockBtn(label: '左键', onTap: onLeftClick),
+                _DockBtn(label: context.l10n.shortMouseLeft, onTap: onLeftClick),
                 _DockDivider(),
                 _DockBtn(
-                  label: dragging ? '拖拽中' : '拖拽',
+                  label: dragging ? context.l10n.dragging : context.l10n.drag,
                   active: dragging,
                   onTap: onToggleDrag,
                 ),
                 _DockDivider(),
-                _DockBtn(label: '右键', onTap: onRightClick),
+                _DockBtn(label: context.l10n.shortMouseRight, onTap: onRightClick),
                 _DockDivider(),
                 _DockIconBtn(
                   icon: Icons.keyboard_arrow_up_rounded,

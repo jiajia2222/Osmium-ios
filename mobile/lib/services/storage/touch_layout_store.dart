@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/constants/osmium_strings.dart';
-import '../../core/models/touch_key_layout.dart';
+import 'package:osmium_mobile/core/constants/osmium_strings.dart';
+import 'package:osmium_mobile/core/models/touch_key_layout.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// Persists the virtual touch button layouts (#11).
 ///
@@ -11,6 +12,12 @@ import '../../core/models/touch_key_layout.dart';
 /// presets, not a flat setting, and they are shared by every session.
 class TouchLayoutStore {
   static const _kLayouts = 'osmium_touch_layouts_v1';
+  static const maxConfigBytes =
+      TouchLayoutPreset.maxSaved * TouchLayoutPreset.maxBytes + 64 * 1024;
+
+  String _storageKey(String? accountScope) => accountScope == null
+      ? _kLayouts
+      : '$_kLayouts.${base64Url.encode(utf8.encode(accountScope))}';
 
   SharedPreferences? _prefs;
 
@@ -20,14 +27,34 @@ class TouchLayoutStore {
 
   /// The stored presets, the active one, and whether the buttons are drawn.
   /// The buttons are opt-in: a fresh install must not cover the remote picture.
-  Future<({List<TouchLayoutPreset> presets, String activeId, bool enabled, bool gameMode})> load() async {
+  Future<
+    ({
+      List<TouchLayoutPreset> presets,
+      String activeId,
+      bool enabled,
+      bool gameMode,
+    })
+  >
+  load({String? accountScope}) async {
     final prefs = await _ensurePrefs();
-    final raw = prefs.getString(_kLayouts);
+    final raw = prefs.getString(_storageKey(accountScope));
     if (raw == null || raw.isEmpty) return _defaults();
     try {
       final config = TouchLayoutConfig.decode(raw);
+      // Ensure built-in presets are always present, even in configs saved
+      // before they were added (e.g. an existing install upgrading).
+      final presets = List<TouchLayoutPreset>.of(config.presets);
+      for (final builtIn in defaultTouchLayoutPresets()) {
+        final idx = presets.indexWhere((p) => p.id == builtIn.id);
+        if (idx < 0) {
+          presets.add(builtIn);
+        } else {
+          // Keep the shipped definition authoritative for built-ins.
+          presets[idx] = builtIn;
+        }
+      }
       return (
-        presets: config.presets,
+        presets: presets,
         activeId: config.activeId,
         enabled: config.enabled,
         gameMode: config.gameMode,
@@ -37,19 +64,25 @@ class TouchLayoutStore {
     }
   }
 
-  ({List<TouchLayoutPreset> presets, String activeId, bool enabled, bool gameMode})
-      _defaults() => (
-        presets: defaultTouchLayoutPresets(),
-        activeId: defaultTouchLayoutId,
-        enabled: false,
-        gameMode: true,
-      );
+  ({
+    List<TouchLayoutPreset> presets,
+    String activeId,
+    bool enabled,
+    bool gameMode,
+  })
+  _defaults() => (
+    presets: defaultTouchLayoutPresets(),
+    activeId: defaultTouchLayoutId,
+    enabled: false,
+    gameMode: true,
+  );
 
   Future<void> save(
     List<TouchLayoutPreset> presets,
     String activeId, {
     required bool enabled,
     required bool gameMode,
+    String? accountScope,
   }) async {
     final prefs = await _ensurePrefs();
     final config = TouchLayoutConfig(
@@ -58,7 +91,7 @@ class TouchLayoutStore {
       enabled: enabled,
       gameMode: gameMode,
     );
-    await prefs.setString(_kLayouts, config.encode());
+    await prefs.setString(_storageKey(accountScope), config.encode());
   }
 }
 
@@ -81,8 +114,6 @@ class TouchLayoutConfig {
   final bool gameMode;
 
   static const int formatVersion = 1;
-  static const int _maxPresets = 50;
-  static const int _maxButtonsPerPreset = 100;
   static const int _maxNameLength = 48;
   static const int _maxLabelLength = 32;
 
@@ -106,6 +137,9 @@ class TouchLayoutConfig {
   /// back to the first preset when the active id does not exist. Throws
   /// [FormatException] only when the file cannot be used at all.
   static TouchLayoutConfig decode(String raw) {
+    if (utf8.encode(raw).length > TouchLayoutStore.maxConfigBytes) {
+      throw const FormatException('Touch layout file is too large');
+    }
     final decoded = jsonDecode(raw);
     if (decoded is! Map) throw const FormatException(_errNotObject);
     final map = Map<String, dynamic>.from(decoded);
@@ -120,15 +154,30 @@ class TouchLayoutConfig {
       throw const FormatException(_errNoPresets);
     }
     final presets = <TouchLayoutPreset>[];
-    for (final item in rawPresets.take(_maxPresets)) {
+    final ids = <String>{};
+    var saved = 0;
+    for (final item in rawPresets.take(
+      TouchLayoutPreset.maxSaved + defaultTouchLayoutPresets().length,
+    )) {
       if (item is! Map) continue;
-      final preset = TouchLayoutPreset.fromJson(Map<String, dynamic>.from(item));
-      if (preset.id.isEmpty || preset.name.isEmpty) continue;
+      final preset = TouchLayoutPreset.fromJson(
+        Map<String, dynamic>.from(item),
+      );
+      if (preset.id.isEmpty || preset.name.isEmpty || !ids.add(preset.id)) {
+        continue;
+      }
+      final builtIn =
+          preset.id == defaultTouchLayoutId || preset.id == vrchatTouchLayoutId;
+      if (!builtIn && saved >= TouchLayoutPreset.maxSaved) continue;
+      if (!builtIn) saved++;
       presets.add(
         preset.copyWith(
           name: _clip(preset.name, _maxNameLength),
+          builtIn: builtIn,
           buttons: [
-            for (final button in preset.buttons.take(_maxButtonsPerPreset))
+            for (final button in preset.buttons.take(
+              TouchLayoutPreset.maxButtons,
+            ))
               button.copyWith(label: _clip(button.label, _maxLabelLength)),
           ],
         ),
@@ -153,40 +202,145 @@ class TouchLayoutConfig {
 
 /// Id of the preset that ships with the app.
 const String defaultTouchLayoutId = 'default';
+const String vrchatTouchLayoutId = 'vrchat';
 
 /// The starter layout: a stick plus a few common keys.
 List<TouchLayoutPreset> defaultTouchLayoutPresets() => [
-      TouchLayoutPreset(
-        id: defaultTouchLayoutId,
-        name: OsmiumStrings.defaultPreset,
-        buttons: [
-          TouchButtonSpec(
-            id: 'default-stick',
-            label: OsmiumStrings.joystick,
-            action: TouchButtonAction.joystick,
-            stickLabels: touchStickPalette,
-            x: 0.22,
-            y: 0.72,
-            size: 0.26,
-          ),
-          TouchButtonSpec(
-            id: 'default-esc',
-            label: 'Esc',
-            action: TouchButtonAction.key,
-            keyLabel: 'Esc',
-            x: 0.86,
-            y: 0.80,
-            size: 0.13,
-          ),
-          TouchButtonSpec(
-            id: 'default-ctrl-c',
-            label: 'Ctrl+C',
-            action: TouchButtonAction.combo,
-            comboLabels: const ['Ctrl', 'C'],
-            x: 0.72,
-            y: 0.86,
-            size: 0.15,
-          ),
-        ],
+  TouchLayoutPreset(
+    id: defaultTouchLayoutId,
+    name: OsmiumStrings.defaultPreset,
+    builtIn: true,
+    buttons: [
+      TouchButtonSpec(
+        id: 'default-stick',
+        label: OsmiumStrings.joystick,
+        action: TouchButtonAction.joystick,
+        stickLabels: touchStickPalette,
+        x: 0.18,
+        y: 0.75,
+        size: 0.26,
       ),
-    ];
+      TouchButtonSpec(
+        id: 'default-esc',
+        label: 'Esc',
+        action: TouchButtonAction.key,
+        keyLabel: 'Esc',
+        x: 0.12,
+        y: 0.18,
+        size: 0.11,
+      ),
+      const TouchButtonSpec(
+        id: 'default-ctrl-c',
+        label: 'Ctrl+C',
+        action: TouchButtonAction.combo,
+        comboLabels: ['Ctrl', 'C'],
+        x: 0.25,
+        y: 0.18,
+        size: 0.12,
+      ),
+      TouchButtonSpec(
+        id: 'default-aim',
+        label: OsmiumStrings.shortMouseLeft,
+        action: TouchButtonAction.mouse,
+        mouseButton: 1,
+        aimDrag: true,
+        x: 0.88,
+        y: 0.61,
+        size: 0.17,
+      ),
+      TouchButtonSpec(
+        id: 'default-secondary',
+        label: OsmiumStrings.shortMouseRight,
+        action: TouchButtonAction.mouse,
+        mouseButton: 3,
+        aimDrag: true,
+        x: 0.80,
+        y: 0.44,
+        size: 0.13,
+      ),
+      const TouchButtonSpec(
+        id: 'default-interact',
+        label: 'E',
+        action: TouchButtonAction.key,
+        keyLabel: 'E',
+        x: 0.92,
+        y: 0.34,
+        size: 0.11,
+      ),
+      const TouchButtonSpec(
+        id: 'default-reload',
+        label: 'R',
+        action: TouchButtonAction.key,
+        keyLabel: 'R',
+        x: 0.77,
+        y: 0.71,
+        size: 0.11,
+      ),
+      const TouchButtonSpec(
+        id: 'default-jump',
+        label: 'Space',
+        action: TouchButtonAction.key,
+        keyLabel: 'Space',
+        x: 0.87,
+        y: 0.88,
+        size: 0.14,
+      ),
+    ],
+  ),
+  _vrchatPreset(),
+];
+
+TouchLayoutPreset _vrchatPreset() {
+  TouchButtonSpec key(
+    String id,
+    String label,
+    String keyLabel,
+    double x,
+    double y, [
+    double size = 0.11,
+  ]) => TouchButtonSpec(
+    id: 'vr-$id',
+    label: label,
+    action: TouchButtonAction.key,
+    keyLabel: keyLabel,
+    x: x,
+    y: y,
+    size: size,
+  );
+  return TouchLayoutPreset(
+    id: vrchatTouchLayoutId,
+    name: OsmiumStrings.vrchatPreset,
+    builtIn: true,
+    buttons: [
+      // Left: movement stick only.
+      TouchButtonSpec(
+        id: 'vr-move',
+        label: OsmiumStrings.joystick,
+        action: TouchButtonAction.joystick,
+        stickLabels: touchStickPalette,
+        sprintShift: true,
+        x: 0.11,
+        y: 0.78,
+        size: 0.30,
+      ),
+      // Right edge column, below the top-right safety menu.
+      key('chatbubble', OsmiumI18n.current.chat, 'Y', 0.93, 0.38, 0.10),
+      key('radial', OsmiumI18n.current.radial, 'R', 0.93, 0.53, 0.10),
+      key('mic', OsmiumI18n.current.mic, 'V', 0.93, 0.68, 0.10),
+      // Top row: menu first, then third-person toggle.
+      key('menu', OsmiumI18n.current.menu, 'Esc', 0.35, 0.10, 0.10),
+      key(
+        'thirdperson',
+        OsmiumI18n.current.thirdPerson,
+        'F5',
+        0.50,
+        0.10,
+        0.10,
+      ),
+      // Bottom row: movement, left to right.
+      key('crouch', OsmiumI18n.current.crouch, 'C', 0.38, 0.93, 0.10),
+      key('prone', OsmiumI18n.current.prone, 'Z', 0.52, 0.93, 0.10),
+      key('jump', OsmiumI18n.current.jump, 'Space', 0.66, 0.93, 0.11),
+    ],
+  );
+}

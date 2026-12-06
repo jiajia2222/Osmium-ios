@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/models/device_identity.dart';
-import '../../core/models/osmium_settings.dart';
-import '../../core/models/remote_session_profile.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/models/remote_session_profile.dart';
 
 class SettingsRepository {
   static const _kDeviceId = 'osmium_device_id';

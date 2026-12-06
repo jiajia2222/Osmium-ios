@@ -1,5 +1,7 @@
-import '../constants/osmium_constants.dart';
-import '../constants/osmium_strings.dart';
+import 'dart:math';
+
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/constants/osmium_strings.dart';
 
 /// What a virtual on-screen button does when it is used (#11).
 enum TouchButtonAction {
@@ -27,7 +29,9 @@ class TouchButtonSpec {
     this.mouseButton = 0,
     this.stickLabels = const <String>[],
     this.sprintShift = false,
-    this.sprintMiddle = false,
+    this.stickAsWheel = false,
+    this.toggle = false,
+    this.aimDrag = false,
     this.x = 0.5,
     this.y = 0.85,
     this.size = 0.12,
@@ -57,7 +61,9 @@ class TouchButtonSpec {
   final bool sprintShift;
 
   /// Joystick only: hold the middle mouse button while steering.
-  final bool sprintMiddle;
+  final bool stickAsWheel;
+  final bool toggle;
+  final bool aimDrag;
 
   /// Normalized position inside the picture area.
   final double x;
@@ -78,7 +84,9 @@ class TouchButtonSpec {
     int? mouseButton,
     List<String>? stickLabels,
     bool? sprintShift,
-    bool? sprintMiddle,
+    bool? stickAsWheel,
+    bool? toggle,
+    bool? aimDrag,
     double? x,
     double? y,
     double? size,
@@ -93,7 +101,9 @@ class TouchButtonSpec {
       mouseButton: mouseButton ?? this.mouseButton,
       stickLabels: stickLabels ?? this.stickLabels,
       sprintShift: sprintShift ?? this.sprintShift,
-      sprintMiddle: sprintMiddle ?? this.sprintMiddle,
+      stickAsWheel: stickAsWheel ?? this.stickAsWheel,
+      toggle: toggle ?? this.toggle,
+      aimDrag: aimDrag ?? this.aimDrag,
       x: x ?? this.x,
       y: y ?? this.y,
       size: size ?? this.size,
@@ -110,7 +120,9 @@ class TouchButtonSpec {
     'mouseButton': mouseButton,
     'stickLabels': stickLabels,
     'sprintShift': sprintShift,
-    'sprintMiddle': sprintMiddle,
+    'stickAsWheel': stickAsWheel,
+    if (toggle) 'toggle': true,
+    if (aimDrag) 'aimDrag': true,
     'x': x,
     'y': y,
     'size': size,
@@ -130,11 +142,17 @@ class TouchButtonSpec {
       mouseButton: (json['mouseButton'] as num?)?.toInt() ?? 0,
       stickLabels: _stringList(json['stickLabels']),
       sprintShift: json['sprintShift'] == true,
-      sprintMiddle: json['sprintMiddle'] == true,
+      stickAsWheel: json['stickAsWheel'] == true,
+      toggle: json['toggle'] == true,
+      aimDrag: json['aimDrag'] == true,
       x: ((json['x'] as num?)?.toDouble() ?? 0.5).clamp(0.0, 1.0).toDouble(),
       y: ((json['y'] as num?)?.toDouble() ?? 0.85).clamp(0.0, 1.0).toDouble(),
-      size: ((json['size'] as num?)?.toDouble() ?? 0.12).clamp(0.04, 0.4).toDouble(),
-      opacity: ((json['opacity'] as num?)?.toDouble() ?? 0.85).clamp(0.2, 1.0).toDouble(),
+      size: ((json['size'] as num?)?.toDouble() ?? 0.12)
+          .clamp(0.04, 0.4)
+          .toDouble(),
+      opacity: ((json['opacity'] as num?)?.toDouble() ?? 0.85)
+          .clamp(0.2, 1.0)
+          .toDouble(),
     );
   }
 
@@ -146,25 +164,51 @@ class TouchButtonSpec {
 
 /// A named set of virtual buttons the user can switch between.
 class TouchLayoutPreset {
+  static const int maxSaved = 100;
+  static const int maxAccountSaved = 10000;
+  static const int cloudPageSize = 30;
+  static const int maxBytes = 16 * 1024;
+  static const int maxButtons = 100;
+
   const TouchLayoutPreset({
     required this.id,
     required this.name,
     this.buttons = const <TouchButtonSpec>[],
+    this.builtIn = false,
   });
 
   final String id;
   final String name;
   final List<TouchButtonSpec> buttons;
 
+  /// Built-in presets cannot be deleted; copy them to make an editable one.
+  final bool builtIn;
+
+  static String newId() {
+    final random = Random.secure();
+    return 'preset-${List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join()}';
+  }
+
+  TouchLayoutPreset duplicate({String? id, String? name}) => TouchLayoutPreset(
+    id: id ?? newId(),
+    name: name ?? this.name,
+    buttons: [
+      for (var i = 0; i < buttons.length; i++)
+        buttons[i].copyWith(id: 'button-${i + 1}'),
+    ],
+  );
+
   TouchLayoutPreset copyWith({
     String? id,
     String? name,
     List<TouchButtonSpec>? buttons,
+    bool? builtIn,
   }) {
     return TouchLayoutPreset(
       id: id ?? this.id,
       name: name ?? this.name,
       buttons: buttons ?? this.buttons,
+      builtIn: builtIn ?? this.builtIn,
     );
   }
 
@@ -172,6 +216,7 @@ class TouchLayoutPreset {
     'id': id,
     'name': name,
     'buttons': buttons.map((b) => b.toJson()).toList(),
+    'builtIn': builtIn,
   };
 
   factory TouchLayoutPreset.fromJson(Map<String, dynamic> json) {
@@ -190,6 +235,49 @@ class TouchLayoutPreset {
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
       buttons: buttons,
+      builtIn: json['builtIn'] == true,
+    );
+  }
+}
+
+class TouchLayoutSnapshot {
+  const TouchLayoutSnapshot(
+    this.revision,
+    this.presets, {
+    required this.total,
+    required this.paged,
+    this.nextCursor,
+  });
+
+  final int revision;
+  final List<TouchLayoutPreset> presets;
+  final int total;
+  final bool paged;
+  final String? nextCursor;
+
+  factory TouchLayoutSnapshot.fromJson(Map<String, dynamic> json) {
+    final revision = json['revision'];
+    final presets = json['presets'];
+    final total = json['total'];
+    final cursor = json['next_cursor'];
+    final paged = total is int;
+    if (revision is! int ||
+        revision < 0 ||
+        presets is! List ||
+        presets.length > (paged ? TouchLayoutPreset.cloudPageSize : TouchLayoutPreset.maxSaved) ||
+        (total is int && (total < presets.length || total > TouchLayoutPreset.maxAccountSaved)) ||
+        (cursor != null && (cursor is! String || cursor.length > 256))) {
+      throw const FormatException('Invalid touch layout snapshot');
+    }
+    return TouchLayoutSnapshot(
+      revision,
+      [
+        for (final item in presets)
+          TouchLayoutPreset.fromJson(Map<String, dynamic>.from(item as Map)),
+      ],
+      total: total is int ? total : presets.length,
+      paged: paged,
+      nextCursor: cursor as String?,
     );
   }
 }
@@ -243,12 +331,64 @@ const Map<String, WinKeySpec> _namedTouchKeys = {
 
 /// Key labels offered by the picker, in reading order.
 const List<String> touchKeyPalette = <String>[
-  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
-  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-  'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12',
-  'Space', 'Esc', 'Enter', 'Tab', 'Backspace', 'Delete',
-  'Up', 'Down', 'Left', 'Right',
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'F',
+  'G',
+  'H',
+  'I',
+  'J',
+  'K',
+  'L',
+  'M',
+  'N',
+  'O',
+  'P',
+  'Q',
+  'R',
+  'S',
+  'T',
+  'U',
+  'V',
+  'W',
+  'X',
+  'Y',
+  'Z',
+  '0',
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  'F1',
+  'F2',
+  'F3',
+  'F4',
+  'F5',
+  'F6',
+  'F7',
+  'F8',
+  'F9',
+  'F10',
+  'F11',
+  'F12',
+  'Space',
+  'Esc',
+  'Enter',
+  'Tab',
+  'Backspace',
+  'Delete',
+  'Up',
+  'Down',
+  'Left',
+  'Right',
 ];
 
 /// Modifier labels that can prefix a combination.
@@ -288,7 +428,7 @@ String describeTouchButton(TouchButtonSpec button) {
           : button.stickLabels.join(' / ');
       final mods = <String>[
         if (button.sprintShift) 'Shift',
-        if (button.sprintMiddle) OsmiumStrings.middleKey,
+        if (button.stickAsWheel) OsmiumStrings.wheelKey,
       ];
       return mods.isEmpty ? dirs : '$dirs + ${mods.join(' + ')}';
   }

@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// Decodes a server-returned `data:image/(jpeg|png|webp);base64,...` URI into
 /// raw image bytes. Returns `null` when absent or malformed.
@@ -861,7 +862,7 @@ class QrPcLoginInfo {
       deviceName: (json['device_name'] ?? 'Osmium PC').toString(),
       osVersion: (json['os_version'] ?? 'Windows').toString(),
       ipMasked: (json['ip_masked'] ?? '').toString(),
-      ipLocation: (json['ip_location'] ?? '未知位置').toString(),
+      ipLocation: (json['ip_location'] ?? OsmiumI18n.current.unknownLocation).toString(),
       loginTimeMs: (json['login_time'] as num?)?.toInt() ?? 0,
       loginTimeIso: (json['login_time_iso'] ?? '').toString(),
     );
@@ -924,7 +925,7 @@ class LoginKeyItemDto {
   factory LoginKeyItemDto.fromJson(Map<String, dynamic> json) {
     return LoginKeyItemDto(
       id: (json['id'] ?? '').toString(),
-      name: (json['name'] ?? '登录密钥').toString(),
+      name: (json['name'] ?? OsmiumI18n.current.loginKey).toString(),
       keyPrefix: (json['key_prefix'] ?? '').toString(),
       createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
       lastUsedAt: (json['last_used_at'] as num?)?.toInt() ?? 0,
@@ -974,7 +975,7 @@ class LoginKeyCreateData {
   factory LoginKeyCreateData.fromJson(Map<String, dynamic> json) {
     return LoginKeyCreateData(
       id: (json['id'] ?? '').toString(),
-      name: (json['name'] ?? '登录密钥').toString(),
+      name: (json['name'] ?? OsmiumI18n.current.loginKey).toString(),
       keyPrefix: (json['key_prefix'] ?? '').toString(),
       loginKey: (json['login_key'] ?? '').toString(),
       createdAt: (json['created_at'] as num?)?.toInt() ?? 0,

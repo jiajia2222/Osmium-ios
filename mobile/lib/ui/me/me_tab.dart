@@ -7,23 +7,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/osmium_constants.dart';
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
-import '../../core/models/osmium_settings.dart';
-import '../../core/theme/osmium_motion.dart';
-import '../../core/theme/osmium_theme.dart';
-import '../../services/signaling/signaling_client.dart';
-import '../../services/update/mobile_update_service.dart';
-import '../../state/app_controller.dart';
-import '../auth/captcha_webview_page.dart';
-import '../auth/login_page.dart';
-import '../auth/qr_scanner_page.dart';
-import '../shared/home_widgets.dart';
-import '../shared/update_dialog.dart';
-import '../widgets/osmium_dock_scope.dart';
-import '../widgets/osmium_motion_widgets.dart';
-import '../widgets/social_brand_icons.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/update/mobile_update_service.dart';
+import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
+import 'package:osmium_mobile/ui/auth/login_page.dart';
+import 'package:osmium_mobile/ui/auth/qr_scanner_page.dart';
+import 'package:osmium_mobile/ui/shared/home_widgets.dart';
+import 'package:osmium_mobile/ui/shared/update_dialog.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_dock_scope.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_motion_widgets.dart';
+import 'package:osmium_mobile/ui/widgets/social_brand_icons.dart';
 
 class MeTab extends ConsumerStatefulWidget {
   const MeTab({super.key, required this.bottomInset});
@@ -143,6 +144,8 @@ class _MeTabState extends ConsumerState<MeTab> {
     ('1080p', 1920, 1080),
     ('2K', 2560, 1440),
     ('4K', 3840, 2160),
+    ('5K', 5120, 2880),
+    ('8K', 7680, 4320),
   ];
 
   static const _fpsList = OsmiumConstants.fpsPresets;
@@ -262,7 +265,7 @@ class _MeTabState extends ConsumerState<MeTab> {
       case 'qq':
         return 'QQ';
       case 'wechat':
-        return '微信';
+        return context.l10n.wechat;
       default:
         return provider;
     }
@@ -287,8 +290,8 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(() {
           _checkingUpdate = false;
           _updateCheckResult = error is IosUpdateUnavailable
-              ? '当前服务器暂未发布 iOS 版本'
-              : '检查失败，请重试';
+              ? context.l10n.thisServerHasnTPublishedAnIosBuildYet
+              : context.l10n.checkFailedPleaseTryAgain;
         });
       }
       return;
@@ -297,15 +300,15 @@ class _MeTabState extends ConsumerState<MeTab> {
     setState(() {
       _checkingUpdate = false;
       _updateCheckResult = update == null
-          ? '已是最新版本'
-          : '发现新版本 ${update.version}';
+          ? context.l10n.youReOnTheLatestVersion
+          : OsmiumI18n.current.newVersionAvailable(update.version);
     });
     if (update == null) return;
     final download = update.downloadUri;
     if (await showMobileUpdateDialog(context, update) && download != null) {
       final opened = await bridge.openExternalUrl(download.toString());
       if (!opened && mounted) {
-        setState(() => _updateCheckResult = '无法打开下载链接');
+        setState(() => _updateCheckResult = context.l10n.unableToOpenTheDownloadLink);
       }
     }
   }
@@ -385,7 +388,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     if (!res.ok || res.data == null || res.data!.authorizeUrl.isEmpty) {
       setState(() {
         _oauthBindBusy = false;
-        _accountError = res.message.isNotEmpty ? res.message : '发起绑定失败，请重试';
+        _accountError = res.message.isNotEmpty ? res.message : context.l10n.couldnTStartLinkingPleaseTryAgain;
       });
       return;
     }
@@ -401,7 +404,7 @@ class _MeTabState extends ConsumerState<MeTab> {
       _stopOAuthBindPolling(cancelRemote: true);
       setState(() {
         _oauthBindBusy = false;
-        _accountError = '未能打开浏览器，请检查系统默认浏览器设置';
+        _accountError = context.l10n.couldnTOpenTheBrowserCheckYourDefaultBrowserSett;
       });
       return;
     }
@@ -448,7 +451,9 @@ class _MeTabState extends ConsumerState<MeTab> {
           });
           _syncDock();
           OsmiumHaptics.confirm();
-          _showAccountSuccess('已绑定$label账号，之后可直接使用$label登录');
+          _showAccountSuccess(
+            OsmiumI18n.current.linkedProviderAccount(label),
+          );
         }
         return;
       }
@@ -459,7 +464,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(() {
           _oauthBindDialogVisible = false;
           _oauthBindBusy = false;
-          _accountError = res.message.isNotEmpty ? res.message : '账号绑定未完成，请重试';
+          _accountError = res.message.isNotEmpty ? res.message : context.l10n.accountLinkingWasnTCompletedPleaseTryAgain;
         });
         _syncDock();
       }
@@ -503,10 +508,10 @@ class _MeTabState extends ConsumerState<MeTab> {
       _syncDock();
       if (res.ok) {
         OsmiumHaptics.confirm();
-        _showAccountSuccess('已解除$label账号绑定');
+        _showAccountSuccess(OsmiumI18n.current.unlinkedProviderAccount(label));
       } else {
         setState(
-          () => _accountError = res.message.isNotEmpty ? res.message : '解除绑定失败',
+          () => _accountError = res.message.isNotEmpty ? res.message : context.l10n.couldnTUnlinkTheAccount,
         );
       }
     } catch (_) {
@@ -514,7 +519,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(() {
           _oauthUnbindSubmitting = false;
           _oauthUnbindVisible = false;
-          _accountError = '解除绑定失败';
+          _accountError = context.l10n.couldnTUnlinkTheAccount;
         });
         _syncDock();
       }
@@ -544,7 +549,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         rawBytes = await File(picked.path!).readAsBytes();
       }
       if (rawBytes == null || rawBytes.isEmpty) {
-        if (mounted) setState(() => _accountError = '无法读取所选图片');
+        if (mounted) setState(() => _accountError = context.l10n.couldnTReadTheSelectedImage);
         return;
       }
 
@@ -553,7 +558,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           .compressAvatar(rawBytes);
       if (!mounted) return;
       if (dataUri == null || dataUri.isEmpty) {
-        setState(() => _accountError = '图片处理失败，请更换其他图片');
+        setState(() => _accountError = context.l10n.imageProcessingFailedTryADifferentImage);
         return;
       }
 
@@ -569,11 +574,11 @@ class _MeTabState extends ConsumerState<MeTab> {
         });
       } else {
         setState(
-          () => _accountError = res.message.isNotEmpty ? res.message : '更新头像失败',
+          () => _accountError = res.message.isNotEmpty ? res.message : context.l10n.couldnTUpdateTheAvatar,
         );
       }
     } catch (_) {
-      if (mounted) setState(() => _accountError = '头像上传失败');
+      if (mounted) setState(() => _accountError = context.l10n.avatarUploadFailed);
     } finally {
       if (mounted) setState(() => _avatarBusy = false);
     }
@@ -599,7 +604,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         });
       } else {
         setState(
-          () => _accountError = res.message.isNotEmpty ? res.message : '移除头像失败',
+          () => _accountError = res.message.isNotEmpty ? res.message : context.l10n.couldnTRemoveTheAvatar,
         );
       }
     } finally {
@@ -638,7 +643,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     if (_nicknameSubmitting) return;
     final trimmed = _nicknameCtrl.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _nicknameError = '请输入昵称');
+      setState(() => _nicknameError = context.l10n.enterADisplayName);
       return;
     }
     setState(() {
@@ -656,7 +661,7 @@ class _MeTabState extends ConsumerState<MeTab> {
       } else {
         setState(
           () =>
-              _nicknameError = res.message.isNotEmpty ? res.message : '修改昵称失败',
+              _nicknameError = res.message.isNotEmpty ? res.message : context.l10n.couldnTChangeTheDisplayName,
         );
       }
     } finally {
@@ -719,18 +724,18 @@ class _MeTabState extends ConsumerState<MeTab> {
     final currentEmail = isAddEmail ? null : _currentEmailCtrl.text.trim();
     final newEmail = _newEmailCtrl.text.trim();
     if (!isAddEmail && (password == null || password.isEmpty)) {
-      setState(() => _emailError = '请输入当前密码');
+      setState(() => _emailError = context.l10n.enterYourCurrentPassword);
       return;
     }
     if (!isAddEmail &&
         (currentEmail == null ||
             currentEmail.isEmpty ||
             !currentEmail.contains('@'))) {
-      setState(() => _emailError = '请输入当前完整邮箱');
+      setState(() => _emailError = context.l10n.enterYourCurrentFullEmail);
       return;
     }
     if (newEmail.isEmpty || !newEmail.contains('@')) {
-      setState(() => _emailError = isAddEmail ? '请输入有效的邮箱地址' : '请输入有效的新邮箱');
+      setState(() => _emailError = isAddEmail ? context.l10n.enterAValidEmailAddress : context.l10n.enterAValidNewEmail);
       return;
     }
     setState(() {
@@ -763,7 +768,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         _startEmailCooldown();
       } else {
         setState(
-          () => _emailError = res.message.isNotEmpty ? res.message : '发送失败',
+          () => _emailError = res.message.isNotEmpty ? res.message : context.l10n.couldnTSend,
         );
       }
     } finally {
@@ -780,15 +785,15 @@ class _MeTabState extends ConsumerState<MeTab> {
     final newEmail = _newEmailCtrl.text.trim();
     final code = _emailCodeCtrl.text.trim();
     if (!isAddEmail && (password == null || password.isEmpty)) {
-      setState(() => _emailError = '请输入当前密码');
+      setState(() => _emailError = context.l10n.enterYourCurrentPassword);
       return;
     }
     if (newEmail.isEmpty || !newEmail.contains('@')) {
-      setState(() => _emailError = isAddEmail ? '请输入有效的邮箱地址' : '请输入有效的新邮箱');
+      setState(() => _emailError = isAddEmail ? context.l10n.enterAValidEmailAddress : context.l10n.enterAValidNewEmail);
       return;
     }
     if (code.isEmpty) {
-      setState(() => _emailError = '请输入验证码');
+      setState(() => _emailError = context.l10n.enterTheCode);
       return;
     }
     setState(() {
@@ -809,7 +814,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(
           () => _emailError = res.message.isNotEmpty
               ? res.message
-              : (isAddEmail ? '绑定邮箱失败' : '更换邮箱失败'),
+              : (isAddEmail ? context.l10n.couldnTBindTheEmail : context.l10n.couldnTChangeTheEmail),
         );
       }
     } finally {
@@ -868,7 +873,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     if (_setPwdSendingCode || _setPwdCodeCooldown > 0) return;
     final confirmEmail = _setPwdConfirmEmailCtrl.text.trim();
     if (confirmEmail.isEmpty || !confirmEmail.contains('@')) {
-      setState(() => _setPwdError = '请输入完整邮箱');
+      setState(() => _setPwdError = context.l10n.enterYourFullEmail);
       return;
     }
     setState(() {
@@ -899,7 +904,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         _startSetPwdCooldown();
       } else {
         setState(
-          () => _setPwdError = res.message.isNotEmpty ? res.message : '发送失败',
+          () => _setPwdError = res.message.isNotEmpty ? res.message : context.l10n.couldnTSend,
         );
       }
     } finally {
@@ -913,15 +918,15 @@ class _MeTabState extends ConsumerState<MeTab> {
     final newPwd = _setPwdNewCtrl.text;
     final confirmPwd = _setPwdConfirmCtrl.text;
     if (code.length != 6) {
-      setState(() => _setPwdError = '请输入6位邮箱验证码');
+      setState(() => _setPwdError = context.l10n.enterThe6DigitEmailCode);
       return;
     }
     if (newPwd.length < 8 || newPwd.length > 128) {
-      setState(() => _setPwdError = '密码长度需在8至128位之间');
+      setState(() => _setPwdError = context.l10n.passwordMustBe8To128Characters);
       return;
     }
     if (newPwd != confirmPwd) {
-      setState(() => _setPwdError = '两次输入的密码不一致');
+      setState(() => _setPwdError = context.l10n.thePasswordsDonTMatch);
       return;
     }
     setState(() {
@@ -938,7 +943,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         _dismissSetPasswordDialog();
       } else {
         setState(
-          () => _setPwdError = res.message.isNotEmpty ? res.message : '设置密码失败',
+          () => _setPwdError = res.message.isNotEmpty ? res.message : context.l10n.couldnTSetThePassword,
         );
       }
     } finally {
@@ -995,7 +1000,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(
           () => _loginKeysError = res.message.isNotEmpty
               ? res.message
-              : '获取登录密钥失败',
+              : context.l10n.couldnTGetTheLoginKey,
         );
       }
     } finally {
@@ -1021,7 +1026,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(
           () => _loginKeysError = res.message.isNotEmpty
               ? res.message
-              : '移除登录密钥失败',
+              : context.l10n.couldnTRemoveTheLoginKey,
         );
       }
     } finally {
@@ -1034,7 +1039,7 @@ class _MeTabState extends ConsumerState<MeTab> {
   void _openCreateLoginKeyDialog() {
     final acct = ref.read(appControllerProvider).account;
     if (acct == null || !acct.hasEmail) {
-      setState(() => _loginKeysError = '请先绑定邮箱后再创建登录密钥');
+      setState(() => _loginKeysError = context.l10n.bindAnEmailBeforeCreatingALoginKey);
       return;
     }
     OsmiumHaptics.selection();
@@ -1084,7 +1089,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     if (_createKeySendingCode || _createKeyCooldown > 0) return;
     final confirmEmail = _keyConfirmEmailCtrl.text.trim();
     if (confirmEmail.isEmpty || !confirmEmail.contains('@')) {
-      setState(() => _createKeyError = '请输入完整邮箱');
+      setState(() => _createKeyError = context.l10n.enterYourFullEmail);
       return;
     }
     setState(() {
@@ -1118,7 +1123,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(
           () => _createKeyError = res.message.isNotEmpty
               ? res.message
-              : '发送验证码失败',
+              : context.l10n.couldnTSendTheCode,
         );
       }
     } finally {
@@ -1130,7 +1135,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     if (_createKeySubmitting) return;
     final code = _keyOtpCtrl.text.trim();
     if (code.length != 6) {
-      setState(() => _createKeyError = '请输入6位邮箱验证码');
+      setState(() => _createKeyError = context.l10n.enterThe6DigitEmailCode);
       return;
     }
     final name = _keyNameCtrl.text.trim();
@@ -1142,7 +1147,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     try {
       final res = await ref
           .read(accountServiceProvider)
-          .createLoginKey(code: code, name: name.isEmpty ? '登录密钥' : name);
+          .createLoginKey(code: code, name: name.isEmpty ? context.l10n.loginKey : name);
       if (!mounted) return;
       if (res.ok && res.data != null && res.data!.loginKey.isNotEmpty) {
         FocusScope.of(context).unfocus();
@@ -1158,7 +1163,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         setState(
           () => _createKeyError = res.message.isNotEmpty
               ? res.message
-              : '创建登录密钥失败',
+              : context.l10n.couldnTCreateTheLoginKey,
         );
       }
     } finally {
@@ -1240,15 +1245,15 @@ class _MeTabState extends ConsumerState<MeTab> {
     final curEmail = _recCurrentEmailCtrl.text.trim();
     final recEmail = _recNewEmailCtrl.text.trim();
     if (pwd.length < 8) {
-      setState(() => _recEmailError = '请输入当前登录密码');
+      setState(() => _recEmailError = context.l10n.enterYourCurrentPassword2);
       return;
     }
     if (curEmail.isEmpty || !curEmail.contains('@')) {
-      setState(() => _recEmailError = '请输入当前完整邮箱');
+      setState(() => _recEmailError = context.l10n.enterYourCurrentFullEmail);
       return;
     }
     if (!_recEmailRemoveMode && (recEmail.isEmpty || !recEmail.contains('@'))) {
-      setState(() => _recEmailError = '请输入有效的保密邮箱地址');
+      setState(() => _recEmailError = context.l10n.enterAValidRecoveryEmailAddress);
       return;
     }
     setState(() {
@@ -1287,7 +1292,7 @@ class _MeTabState extends ConsumerState<MeTab> {
         _startRecEmailCooldown();
       } else {
         setState(
-          () => _recEmailError = res.message.isNotEmpty ? res.message : '发送失败',
+          () => _recEmailError = res.message.isNotEmpty ? res.message : context.l10n.couldnTSend,
         );
       }
     } finally {
@@ -1301,15 +1306,15 @@ class _MeTabState extends ConsumerState<MeTab> {
     final recEmail = _recNewEmailCtrl.text.trim();
     final code = _recOtpCtrl.text.trim();
     if (pwd.length < 8) {
-      setState(() => _recEmailError = '请输入当前登录密码');
+      setState(() => _recEmailError = context.l10n.enterYourCurrentPassword2);
       return;
     }
     if (!_recEmailRemoveMode && (recEmail.isEmpty || !recEmail.contains('@'))) {
-      setState(() => _recEmailError = '请输入有效的保密邮箱地址');
+      setState(() => _recEmailError = context.l10n.enterAValidRecoveryEmailAddress);
       return;
     }
     if (code.length != 6) {
-      setState(() => _recEmailError = '请输入6位邮箱验证码');
+      setState(() => _recEmailError = context.l10n.enterThe6DigitEmailCode);
       return;
     }
     setState(() {
@@ -1329,10 +1334,10 @@ class _MeTabState extends ConsumerState<MeTab> {
       if (res.ok) {
         OsmiumHaptics.confirm();
         _dismissRecoveryEmailDialog();
-        _showAccountSuccess(_recEmailRemoveMode ? '已移除保密邮箱' : '保密邮箱已更新');
+        _showAccountSuccess(_recEmailRemoveMode ? context.l10n.recoveryEmailRemoved : context.l10n.recoveryEmailUpdated);
       } else {
         setState(
-          () => _recEmailError = res.message.isNotEmpty ? res.message : '操作失败',
+          () => _recEmailError = res.message.isNotEmpty ? res.message : context.l10n.operationFailed,
         );
       }
     } finally {
@@ -1397,7 +1402,7 @@ class _MeTabState extends ConsumerState<MeTab> {
   Future<void> _saveServerUrl() async {
     final raw = _serverUrlCtrl.text.trim();
     if (!SignalingClient.isValidServerOverride(raw)) {
-      setState(() => _serverUrlError = '请输入有效的服务器地址或留空使用默认官方服');
+      setState(() => _serverUrlError = context.l10n.enterAValidServerAddressOrLeaveItEmptyForTheOffi);
       return;
     }
     OsmiumHaptics.confirm();
@@ -1430,7 +1435,7 @@ class _MeTabState extends ConsumerState<MeTab> {
       _accountMenuExpanded = false;
       _accountError = null;
       _accountSuccess = null;
-      _loginKeys = const [];
+      _loginKeys = [];
       _loginKeysError = null;
     });
     await ref.read(appControllerProvider).logout();
@@ -1448,7 +1453,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     final app = ref.watch(appControllerProvider);
     final s = app.settings;
     final codecLabels = [
-      '自动',
+      context.l10n.auto,
       'H.264',
       'HEVC',
       if (!Platform.isIOS || ref.read(osmiumEngineProvider).supportsAv1) 'AV1',
@@ -1486,7 +1491,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                   },
                   color: colors.primary,
                   contentPadding: EdgeInsets.only(top: headerHeight + 14),
-                  refreshTexts: const ['下拉刷新', '松开刷新', '刷新中…', '已刷新'],
+                  refreshTexts: [context.l10n.pullToRefresh, context.l10n.releaseToRefresh, context.l10n.refreshing, context.l10n.refreshed],
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final hPad = responsiveHorizontalPadding(
@@ -1525,12 +1530,12 @@ class _MeTabState extends ConsumerState<MeTab> {
                             onManageLoginKeys: _openLoginKeysDialog,
                             onTapOAuthBinding: _handleOAuthBindingTap,
                           ),
-                          const OsmiumSectionHeader('本机'),
+                          OsmiumSectionHeader(context.l10n.thisDevice),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
                                 MiuixArrowPreference(
-                                  title: '本机设备码',
+                                  title: context.l10n.thisDeviceSCode,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.tag_rounded,
                                   ),
@@ -1561,7 +1566,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixArrowPreference(
-                                  title: '本机名称',
+                                  title: context.l10n.thisDeviceSName,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.badge_outlined,
                                   ),
@@ -1582,16 +1587,16 @@ class _MeTabState extends ConsumerState<MeTab> {
                               ],
                             ),
                           ),
-                          const OsmiumSectionHeader('操控'),
+                          OsmiumSectionHeader(context.l10n.control),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
                                 MiuixOverlayDropdownPreference(
-                                  title: '默认操控方式',
-                                  startAction: const OsmiumPrefIcon(
+                                  title: context.l10n.defaultControlMode,
+                                  startAction: OsmiumPrefIcon(
                                     Icons.touch_app_outlined,
                                   ),
-                                  items: const ['屏幕点控', '精细鼠标'],
+                                  items: [context.l10n.screenTouch2, context.l10n.precisionMouse],
                                   selectedIndex:
                                       s.controlMode == ControlMode.directTouch
                                       ? 0
@@ -1608,7 +1613,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '精细放大镜',
+                                  title: context.l10n.precisionMagnifier,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.zoom_in_rounded,
                                   ),
@@ -1619,7 +1624,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '精细鼠标底部栏',
+                                  title: context.l10n.precisionMouseBottomBar,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.mouse_outlined,
                                   ),
@@ -1630,7 +1635,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '双指缩放',
+                                  title: context.l10n.pinchToZoom,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.pinch_outlined,
                                   ),
@@ -1640,7 +1645,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '自动唤起输入法',
+                                  title: context.l10n.autoShowKeyboard,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.keyboard_alt_outlined,
                                   ),
@@ -1650,7 +1655,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '触觉反馈',
+                                  title: context.l10n.haptics,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.vibration_rounded,
                                   ),
@@ -1661,12 +1666,12 @@ class _MeTabState extends ConsumerState<MeTab> {
                               ],
                             ),
                           ),
-                          const OsmiumSectionHeader('画面与性能'),
+                          OsmiumSectionHeader(context.l10n.picturePerformance),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
                                 MiuixOverlayDropdownPreference(
-                                  title: '串流分辨率上限',
+                                  title: context.l10n.maxStreamResolution,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.aspect_ratio_rounded,
                                   ),
@@ -1684,7 +1689,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixOverlayDropdownPreference(
-                                  title: '帧率',
+                                  title: context.l10n.frameRate,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.speed_rounded,
                                   ),
@@ -1713,12 +1718,12 @@ class _MeTabState extends ConsumerState<MeTab> {
                                         ? options
                                         : ([...options, bitrate]..sort());
                                     return MiuixOverlayDropdownPreference(
-                                      title: '码率',
+                                      title: context.l10n.bitrate,
                                       startAction: const OsmiumPrefIcon(
                                         Icons.data_usage_rounded,
                                       ),
                                       items: [
-                                        '自动',
+                                        context.l10n.auto,
                                         ...list.map((b) => '${b ~/ 1000} Mbps'),
                                       ],
                                       selectedIndex: s.autoBitrate
@@ -1740,8 +1745,8 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '解锁高码率上限 (500 Mbps)',
-                                  summary: '默认最高 150 Mbps，开启后最高支持 500 Mbps',
+                                  title: context.l10n.unlockHighBitrateCap500Mbps,
+                                  summary: context.l10n.str150MbpsByDefaultUpTo500MbpsWhenEnabled,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.speed_rounded,
                                   ),
@@ -1761,7 +1766,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixOverlayDropdownPreference(
-                                  title: '编码格式',
+                                  title: context.l10n.codec,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.memory_rounded,
                                   ),
@@ -1801,33 +1806,44 @@ class _MeTabState extends ConsumerState<MeTab> {
                               ],
                             ),
                           ),
-                          const OsmiumSectionHeader('音频与传输'),
+                          OsmiumSectionHeader(context.l10n.audioTransfer2),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
                                 MiuixSwitchPreference(
-                                  title: '远程音频',
-                                  startAction: const OsmiumPrefIcon(
+                                  title: context.l10n.remoteAudio,
+                                  startAction: OsmiumPrefIcon(
                                     Icons.volume_up_rounded,
                                   ),
                                   value: s.enableAudio,
                                   onChanged: (v) =>
                                       _update(s.copyWith(enableAudio: v)),
                                 ),
-                                const OsmiumCardDivider(),
-                                MiuixSwitchPreference(
-                                  title: '仅使用云端中继',
-                                  startAction: const OsmiumPrefIcon(
+                                OsmiumCardDivider(),
+                                MiuixOverlayDropdownPreference(
+                                  title: context.l10n.connectionMode,
+                                  summary: context.l10n.appliesToConnectionsStartedHerePunchOnlyAndDirec,
+                                  startAction: OsmiumPrefIcon(
                                     Icons.cloud_outlined,
                                   ),
-                                  value: s.relayOnly,
-                                  onChanged: (v) =>
-                                      _update(s.copyWith(relayOnly: v)),
+                                  items: [
+                                    context.l10n.auto,
+                                    context.l10n.punchOnly,
+                                    context.l10n.directOnly,
+                                    context.l10n.relayOnly,
+                                  ],
+                                  selectedIndex: s.connectionMode.index,
+                                  onSelectedIndexChange: (i) => _update(
+                                    s.copyWith(
+                                      connectionMode:
+                                          RemoteConnectionMode.values[i],
+                                    ),
+                                  ),
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '保守打洞模式',
-                                  summary: '路由器易断流或卡顿时开启，降低 P2P 探测并发',
+                                  title: context.l10n.conservativePunching,
+                                  summary: context.l10n.turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.shield_outlined,
                                   ),
@@ -1838,7 +1854,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixSwitchPreference(
-                                  title: '剪贴板同步',
+                                  title: context.l10n.clipboardSync,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.content_paste_rounded,
                                   ),
@@ -1848,22 +1864,10 @@ class _MeTabState extends ConsumerState<MeTab> {
                                   ),
                                 ),
                                 const OsmiumCardDivider(),
-                                MiuixSwitchPreference(
-                                  title: '远程聊天',
-                                  summary: '支持在远程会话中收发端对端阅后即焚消息、图片、文件与语音',
-                                  startAction: const OsmiumPrefIcon(
-                                    Icons.chat_bubble_outline_rounded,
-                                  ),
-                                  value: s.enableRemoteChat,
-                                  onChanged: (v) => _update(
-                                    s.copyWith(enableRemoteChat: v),
-                                  ),
-                                ),
-                                const OsmiumCardDivider(),
                                 MiuixArrowPreference(
-                                  title: '服务器地址',
+                                  title: context.l10n.serverAddress,
                                   summary: s.signalingServerOverride.isEmpty
-                                      ? '默认官方服'
+                                      ? context.l10n.defaultOfficialServer
                                       : s.signalingServerOverride,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.dns_rounded,
@@ -1874,12 +1878,12 @@ class _MeTabState extends ConsumerState<MeTab> {
                               ],
                             ),
                           ),
-                          const OsmiumSectionHeader('安全与外观'),
+                          OsmiumSectionHeader(context.l10n.securityAppearance),
                           OsmiumSurfaceCard(
                             child: Column(
                               children: [
                                 MiuixSwitchPreference(
-                                  title: '端到端加密',
+                                  title: context.l10n.endToEndEncryption,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.lock_rounded,
                                   ),
@@ -1889,11 +1893,16 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixOverlayDropdownPreference(
-                                  title: '性能浮窗',
+                                  title: context.l10n.performanceOverlay,
                                   startAction: const OsmiumPrefIcon(
                                     Icons.monitor_heart_outlined,
                                   ),
-                                  items: const ['关闭', '精简', '标准', '详细'],
+                                  items: [
+                                    context.l10n.off,
+                                    context.l10n.compact,
+                                    context.l10n.standard,
+                                    context.l10n.detailed,
+                                  ],
                                   selectedIndex: s.osdLevel.index,
                                   onSelectedIndexChange: (i) {
                                     _update(
@@ -1903,11 +1912,39 @@ class _MeTabState extends ConsumerState<MeTab> {
                                 ),
                                 const OsmiumCardDivider(),
                                 MiuixOverlayDropdownPreference(
-                                  title: '外观',
+                                  title: context.l10n.settingsLanguage,
                                   startAction: const OsmiumPrefIcon(
+                                    Icons.translate_rounded,
+                                  ),
+                                  items: [
+                                    context.l10n.languageSystem,
+                                    context.l10n.languageChinese,
+                                    context.l10n.languageEnglish,
+                                  ],
+                                  selectedIndex:
+                                      s.languagePreference == AppLanguage.zh
+                                      ? 1
+                                      : (s.languagePreference == AppLanguage.en
+                                            ? 2
+                                            : 0),
+                                  onSelectedIndexChange: (i) {
+                                    final language = switch (i) {
+                                      1 => AppLanguage.zh,
+                                      2 => AppLanguage.en,
+                                      _ => AppLanguage.system,
+                                    };
+                                    _update(
+                                      s.copyWith(languagePreference: language),
+                                    );
+                                  },
+                                ),
+                                OsmiumCardDivider(),
+                                MiuixOverlayDropdownPreference(
+                                  title: context.l10n.appearance,
+                                  startAction: OsmiumPrefIcon(
                                     Icons.palette_outlined,
                                   ),
-                                  items: const ['跟随系统', '浅色', '深色'],
+                                  items: [context.l10n.languageSystem, context.l10n.light, context.l10n.dark],
                                   selectedIndex:
                                       s.themePreference == ThemePreference.light
                                       ? 1
@@ -1927,12 +1964,12 @@ class _MeTabState extends ConsumerState<MeTab> {
                               ],
                             ),
                           ),
-                          const OsmiumSectionHeader('关于'),
+                          OsmiumSectionHeader(context.l10n.about),
                           OsmiumSurfaceCard(
                             child: MiuixArrowPreference(
-                              title: '检查更新',
+                              title: context.l10n.checkForUpdates,
                               summary: _checkingUpdate
-                                  ? '正在检查…'
+                                  ? context.l10n.checking
                                   : _updateCheckResult,
                               startAction: const OsmiumPrefIcon(
                                 Icons.system_update_alt_rounded,
@@ -1952,7 +1989,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                           if (app.isLoggedIn) ...[
                             const SizedBox(height: 18),
                             MiuixTextButton(
-                              '退出登录',
+                              context.l10n.signOut,
                               onPressed: _confirmLogout,
                               minHeight: 44,
                               colors: MiuixButtonColors(
@@ -1976,7 +2013,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               left: 0,
               right: 0,
               child: OsmiumTopHeader(
-                title: '我的',
+                title: context.l10n.tabMe,
                 scrolled: _scrolled,
                 actions: [
                   if (app.isLoggedIn)
@@ -1995,7 +2032,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                         Icons.qr_code_scanner_rounded,
                         size: 21,
                         color: colors.onSurface,
-                        semanticLabel: '扫码登录',
+                        semanticLabel: context.l10n.qrSignIn,
                       ),
                     ),
                 ],
@@ -2022,7 +2059,7 @@ class _MeTabState extends ConsumerState<MeTab> {
   Widget _buildSelfNameDialog(BuildContext context) {
     return MiuixOverlayDialog(
       show: _nameVisible,
-      title: '本机名称',
+      title: context.l10n.thisDeviceSName,
       onDismissRequest: _dismissSelfName,
       content: SingleChildScrollView(
         child: Column(
@@ -2033,7 +2070,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _nameCtrl,
-              label: '名称',
+              label: context.l10n.name,
               singleLine: true,
               autofocus: true,
               onSubmitted: (_) => _saveSelfName(),
@@ -2043,14 +2080,14 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     onPressed: _dismissSelfName,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    '保存',
+                    context.l10n.actionSave,
                     onPressed: _saveSelfName,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
                   ),
@@ -2070,7 +2107,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _serverUrlVisible,
-      title: '服务器地址',
+      title: context.l10n.serverAddress,
       onDismissRequest: _dismissServerUrl,
       content: SingleChildScrollView(
         child: Column(
@@ -2078,7 +2115,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MiuixText(
-              '留空使用默认官方服 (${OsmiumConstants.defaultSignalingUrl})，支持 wss://、ws://、https://、http:// 或域名。',
+              context.l10n.serverAddressHint(OsmiumConstants.defaultSignalingUrl),
               style: theme.textStyles.body2,
               color: colors.onSurfaceVariantSummary,
             ),
@@ -2087,7 +2124,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _serverUrlCtrl,
-              label: '服务器地址',
+              label: context.l10n.serverAddress,
               singleLine: true,
               autofocus: true,
               keyboardType: TextInputType.url,
@@ -2123,7 +2160,7 @@ class _MeTabState extends ConsumerState<MeTab> {
             if (currentOverride.isNotEmpty) ...[
               const SizedBox(height: 10),
               MiuixTextButton(
-                '恢复默认官方服',
+                context.l10n.restoreTheDefaultServer,
                 onPressed: _resetServerUrl,
               ),
             ],
@@ -2132,14 +2169,14 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     onPressed: _dismissServerUrl,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    '保存',
+                    context.l10n.actionSave,
                     onPressed: _saveServerUrl,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
                   ),
@@ -2158,7 +2195,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _nicknameVisible,
-      title: '修改昵称',
+      title: context.l10n.changeDisplayName,
       onDismissRequest: _dismissNicknameDialog,
       content: SingleChildScrollView(
         child: Column(
@@ -2169,7 +2206,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _nicknameCtrl,
-              label: '昵称',
+              label: context.l10n.displayName,
               singleLine: true,
               autofocus: true,
               onSubmitted: (_) => _saveNickname(),
@@ -2200,14 +2237,14 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     onPressed: _dismissNicknameDialog,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    _nicknameSubmitting ? '保存中…' : '保存',
+                    _nicknameSubmitting ? context.l10n.saving : context.l10n.actionSave,
                     enabled: !_nicknameSubmitting,
                     onPressed: _saveNickname,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
@@ -2229,7 +2266,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _emailVisible,
-      title: isAddEmail ? '绑定邮箱' : '更换绑定邮箱',
+      title: isAddEmail ? context.l10n.bindEmail : context.l10n.changeEmail,
       onDismissRequest: _dismissChangeEmailDialog,
       content: SingleChildScrollView(
         child: Column(
@@ -2238,7 +2275,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           children: [
             if (!isAddEmail) ...[
               MiuixText(
-                '当前邮箱：${acct?.email ?? ''}',
+                context.l10n.currentEmailValue(acct?.email ?? ''),
                 style: theme.textStyles.body2,
                 color: colors.onSurfaceVariantSummary,
               ),
@@ -2247,7 +2284,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 cornerRadius: OsmiumFieldDefaults.cornerRadius,
                 insideMargin: OsmiumFieldDefaults.floatingMargin,
                 controller: _currentEmailCtrl,
-                label: '当前邮箱',
+                label: context.l10n.currentEmail,
                 singleLine: true,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -2257,7 +2294,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 cornerRadius: OsmiumFieldDefaults.cornerRadius,
                 insideMargin: OsmiumFieldDefaults.floatingMargin,
                 controller: _emailPasswordCtrl,
-                label: '当前密码',
+                label: context.l10n.currentPassword,
                 singleLine: true,
                 obscureText: _obscureEmailPassword,
                 textInputAction: TextInputAction.next,
@@ -2285,7 +2322,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _newEmailCtrl,
-              label: isAddEmail ? '邮箱地址' : '新邮箱',
+              label: isAddEmail ? context.l10n.emailAddress : context.l10n.newEmail,
               singleLine: true,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -2298,7 +2335,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                     cornerRadius: OsmiumFieldDefaults.cornerRadius,
                     insideMargin: OsmiumFieldDefaults.floatingMargin,
                     controller: _emailCodeCtrl,
-                    label: '验证码',
+                    label: context.l10n.code,
                     singleLine: true,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.done,
@@ -2309,7 +2346,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 MiuixTextButton(
                   _emailCodeCooldown > 0
                       ? '${_emailCodeCooldown}s'
-                      : (_emailSendingCode ? '…' : '获取'),
+                      : (_emailSendingCode ? '…' : context.l10n.getCode),
                   enabled: !_emailSendingCode && _emailCodeCooldown == 0,
                   onPressed: _sendChangeEmailCode,
                   minHeight: 44,
@@ -2342,14 +2379,14 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     onPressed: _dismissChangeEmailDialog,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    _emailSubmitting ? '提交中…' : '确认',
+                    _emailSubmitting ? context.l10n.submitting : context.l10n.confirm,
                     enabled: !_emailSubmitting,
                     onPressed: _confirmChangeEmail,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
@@ -2371,7 +2408,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _setPwdVisible,
-      title: '设置登录密码',
+      title: context.l10n.setSignInPassword,
       onDismissRequest: _dismissSetPasswordDialog,
       content: SingleChildScrollView(
         child: Column(
@@ -2380,7 +2417,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           children: [
             if (boundEmail.isNotEmpty) ...[
               MiuixText(
-                '接收邮箱：$boundEmail',
+                context.l10n.receiveEmailAt(boundEmail),
                 style: theme.textStyles.body2,
                 color: colors.onSurfaceVariantSummary,
               ),
@@ -2390,7 +2427,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _setPwdConfirmEmailCtrl,
-              label: '确认邮箱',
+              label: context.l10n.confirmEmail,
               singleLine: true,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -2403,7 +2440,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                     cornerRadius: OsmiumFieldDefaults.cornerRadius,
                     insideMargin: OsmiumFieldDefaults.floatingMargin,
                     controller: _setPwdCodeCtrl,
-                    label: '邮箱验证码',
+                    label: context.l10n.emailCode,
                     singleLine: true,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
@@ -2413,7 +2450,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 MiuixTextButton(
                   _setPwdCodeCooldown > 0
                       ? '${_setPwdCodeCooldown}s'
-                      : (_setPwdSendingCode ? '…' : '获取'),
+                      : (_setPwdSendingCode ? '…' : context.l10n.getCode),
                   enabled: !_setPwdSendingCode && _setPwdCodeCooldown == 0,
                   onPressed: _sendSetPasswordCode,
                   minHeight: 44,
@@ -2425,7 +2462,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _setPwdNewCtrl,
-              label: '登录密码（8-128位）',
+              label: context.l10n.signInPassword8128Characters,
               singleLine: true,
               obscureText: _obscureSetPwd,
               textInputAction: TextInputAction.next,
@@ -2450,7 +2487,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _setPwdConfirmCtrl,
-              label: '确认登录密码',
+              label: context.l10n.confirmSignInPassword,
               singleLine: true,
               obscureText: _obscureSetPwdConfirm,
               textInputAction: TextInputAction.done,
@@ -2499,14 +2536,14 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     onPressed: _dismissSetPasswordDialog,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    _setPwdSubmitting ? '提交中…' : '确认',
+                    _setPwdSubmitting ? context.l10n.submitting : context.l10n.confirm,
                     enabled: !_setPwdSubmitting,
                     onPressed: _confirmSetPassword,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
@@ -2525,20 +2562,20 @@ class _MeTabState extends ConsumerState<MeTab> {
     final isDark = MiuixTheme.of(context).brightness == Brightness.dark;
     return MiuixOverlayDialog(
       show: _logoutVisible,
-      title: '退出登录',
+      title: context.l10n.signOut,
       onDismissRequest: _closeLogout,
       content: Row(
         children: [
           Expanded(
             child: MiuixTextButton(
-              '取消',
+              context.l10n.actionCancel,
               onPressed: _closeLogout,
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: MiuixTextButton(
-              '退出',
+              context.l10n.exit,
               onPressed: _logout,
               colors: MiuixButtonColors(
                 color: OsmiumColors.dangerBg(isDark),
@@ -2560,7 +2597,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _oauthBindDialogVisible,
-      title: '绑定$label账号',
+      title: context.l10n.linkProviderAccount(label),
       onDismissRequest: _cancelOAuthBindFlow,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2580,14 +2617,14 @@ class _MeTabState extends ConsumerState<MeTab> {
             ),
           ),
           MiuixText(
-            '请在打开的浏览器中完成$label账号授权',
+            context.l10n.completeProviderLinkInBrowser(label),
             style: theme.textStyles.body1,
             color: colors.onSurface,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           MiuixText(
-            '授权完成后将自动返回应用并完成绑定',
+            context.l10n.youLlReturnToTheAppAutomaticallyOnceAuthorized,
             style: theme.textStyles.body2,
             color: colors.onSurfaceVariantSummary,
             textAlign: TextAlign.center,
@@ -2597,14 +2634,14 @@ class _MeTabState extends ConsumerState<MeTab> {
             children: [
               Expanded(
                 child: MiuixTextButton(
-                  '取消',
+                  context.l10n.actionCancel,
                   onPressed: _cancelOAuthBindFlow,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: MiuixTextButton(
-                  '重新打开',
+                  context.l10n.reopen,
                   onPressed: () {
                     final url = _oauthBindSession?.authorizeUrl ?? '';
                     if (url.isNotEmpty) {
@@ -2631,14 +2668,14 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _oauthUnbindVisible,
-      title: '解除账号绑定',
+      title: context.l10n.unlinkAccount,
       onDismissRequest: _dismissOAuthUnbindDialog,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MiuixText(
-            '确定要解除$label账号的绑定吗？解除后将无法通过$label登录当前账号。',
+            context.l10n.confirmUnlinkProvider(label),
             style: theme.textStyles.body2,
             color: colors.onSurfaceVariantSummary,
           ),
@@ -2647,7 +2684,7 @@ class _MeTabState extends ConsumerState<MeTab> {
             children: [
               Expanded(
                 child: MiuixTextButton(
-                  '取消',
+                  context.l10n.actionCancel,
                   enabled: !_oauthUnbindSubmitting,
                   onPressed: _dismissOAuthUnbindDialog,
                 ),
@@ -2655,7 +2692,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               const SizedBox(width: 10),
               Expanded(
                 child: MiuixTextButton(
-                  _oauthUnbindSubmitting ? '处理中…' : '解绑',
+                  _oauthUnbindSubmitting ? context.l10n.working : context.l10n.unlink,
                   enabled: !_oauthUnbindSubmitting,
                   onPressed: _confirmOAuthUnbind,
                   colors: MiuixButtonColors(
@@ -2685,14 +2722,14 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _loginKeysVisible,
-      title: '登录密钥',
+      title: context.l10n.loginKey,
       onDismissRequest: _dismissLoginKeysDialog,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MiuixText(
-            '使用登录密钥可免密码与两步验证快捷登录Osmium。',
+            context.l10n.aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr,
             style: theme.textStyles.body2,
             color: colors.onSurfaceVariantSummary,
           ),
@@ -2715,7 +2752,7 @@ class _MeTabState extends ConsumerState<MeTab> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: MiuixText(
-                '暂未创建登录密钥',
+                context.l10n.noLoginKeysYet,
                 style: theme.textStyles.body2,
                 color: colors.onSurfaceVariantSummary,
                 textAlign: TextAlign.center,
@@ -2762,14 +2799,14 @@ class _MeTabState extends ConsumerState<MeTab> {
             children: [
               Expanded(
                 child: MiuixTextButton(
-                  '关闭',
+                  context.l10n.actionClose,
                   onPressed: _dismissLoginKeysDialog,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: MiuixTextButton(
-                  '新建密钥',
+                  context.l10n.newKey,
                   enabled: canCreate,
                   onPressed: _openCreateLoginKeyDialog,
                   colors: MiuixButtonDefaults.buttonColorsPrimary(context),
@@ -2789,7 +2826,7 @@ class _MeTabState extends ConsumerState<MeTab> {
     final deleting = _deletingKeyIds.contains(item.id);
     final created = _formatKeyTime(item.createdAt);
     final lastUsed = item.lastUsedAt > 0
-        ? ' · 最近使用${_formatKeyTime(item.lastUsedAt)}'
+        ? context.l10n.lastUsedSuffix(_formatKeyTime(item.lastUsedAt))
         : '';
     final meta = created.isNotEmpty
         ? '${item.keyPrefix} · $created$lastUsed'
@@ -2826,7 +2863,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           ),
           const SizedBox(width: 8),
           MiuixTextButton(
-            deleting ? '…' : '移除',
+            deleting ? '…' : context.l10n.remove,
             enabled: !deleting,
             onPressed: () => _deleteLoginKey(item.id),
             minHeight: 32,
@@ -2853,7 +2890,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _createKeyVisible,
-      title: '创建登录密钥',
+      title: context.l10n.createLoginKey,
       onDismissRequest: _dismissCreateLoginKeyDialog,
       content: SingleChildScrollView(
         child: Column(
@@ -2862,7 +2899,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           children: [
             if (boundEmail.isNotEmpty) ...[
               MiuixText(
-                '接收邮箱：$boundEmail',
+                context.l10n.receiveEmailAt(boundEmail),
                 style: theme.textStyles.body2,
                 color: colors.onSurfaceVariantSummary,
               ),
@@ -2872,7 +2909,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _keyConfirmEmailCtrl,
-              label: '确认邮箱',
+              label: context.l10n.confirmEmail,
               singleLine: true,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -2882,7 +2919,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _keyNameCtrl,
-              label: '密钥名称（可选）',
+              label: context.l10n.keyNameOptional,
               singleLine: true,
               textInputAction: TextInputAction.next,
             ),
@@ -2894,7 +2931,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                     cornerRadius: OsmiumFieldDefaults.cornerRadius,
                     insideMargin: OsmiumFieldDefaults.floatingMargin,
                     controller: _keyOtpCtrl,
-                    label: '邮箱验证码',
+                    label: context.l10n.emailCode,
                     singleLine: true,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.done,
@@ -2905,7 +2942,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 MiuixTextButton(
                   _createKeyCooldown > 0
                       ? '${_createKeyCooldown}s'
-                      : (_createKeySendingCode ? '…' : '获取'),
+                      : (_createKeySendingCode ? '…' : context.l10n.getCode),
                   enabled: !_createKeySendingCode && _createKeyCooldown == 0,
                   onPressed: _sendCreateLoginKeyCode,
                   minHeight: 44,
@@ -2938,7 +2975,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     enabled: !_createKeySubmitting,
                     onPressed: _dismissCreateLoginKeyDialog,
                   ),
@@ -2946,7 +2983,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: MiuixTextButton(
-                    _createKeySubmitting ? '创建中…' : '创建',
+                    _createKeySubmitting ? context.l10n.creating : context.l10n.create,
                     enabled: !_createKeySubmitting,
                     onPressed: _confirmCreateLoginKey,
                     colors: MiuixButtonDefaults.buttonColorsPrimary(context),
@@ -2967,14 +3004,14 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _createdKeyVisible,
-      title: '登录密钥已创建',
+      title: context.l10n.loginKeyCreated,
       onDismissRequest: _dismissCreatedLoginKeyDialog,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MiuixText(
-            '密钥仅展示这一次，关闭后将无法再次查看，请立即复制并妥善保存。',
+            context.l10n.thisKeyIsShownOnlyOnceCopyAndStoreItSomewhereSaf,
             style: theme.textStyles.body2,
             color: colors.onSurfaceVariantSummary,
           ),
@@ -2998,7 +3035,7 @@ class _MeTabState extends ConsumerState<MeTab> {
             children: [
               Expanded(
                 child: MiuixTextButton(
-                  _createdKeyCopied ? '已复制' : '复制密钥',
+                  _createdKeyCopied ? context.l10n.copied : context.l10n.copyKey,
                   onPressed: _copyCreatedLoginKey,
                   colors: MiuixButtonDefaults.buttonColorsPrimary(context),
                 ),
@@ -3006,7 +3043,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               const SizedBox(width: 10),
               Expanded(
                 child: MiuixTextButton(
-                  '我已保存',
+                  context.l10n.iVeSavedIt,
                   onPressed: _dismissCreatedLoginKeyDialog,
                 ),
               ),
@@ -3030,7 +3067,7 @@ class _MeTabState extends ConsumerState<MeTab> {
 
     return MiuixOverlayDialog(
       show: _recEmailVisible,
-      title: hasRec ? '管理保密邮箱' : '添加保密邮箱',
+      title: hasRec ? context.l10n.manageRecoveryEmail : context.l10n.addRecoveryEmail,
       onDismissRequest: _dismissRecoveryEmailDialog,
       content: SingleChildScrollView(
         child: Column(
@@ -3039,7 +3076,7 @@ class _MeTabState extends ConsumerState<MeTab> {
           children: [
             if (hasRec) ...[
               MiuixText(
-                '当前保密邮箱：$maskedRec',
+                context.l10n.currentRecoveryEmailValue(maskedRec),
                 style: theme.textStyles.body2,
                 color: colors.onSurfaceVariantSummary,
               ),
@@ -3048,7 +3085,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 children: [
                   Expanded(
                     child: MiuixTextButton(
-                      '更换',
+                      context.l10n.change,
                       onPressed: () => setState(() {
                         _recEmailRemoveMode = false;
                         _recEmailError = null;
@@ -3062,7 +3099,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: MiuixTextButton(
-                      '移除',
+                      context.l10n.remove,
                       onPressed: () => setState(() {
                         _recEmailRemoveMode = true;
                         _recEmailError = null;
@@ -3084,7 +3121,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               const SizedBox(height: 12),
             ],
             MiuixText(
-              '当前邮箱：$maskedPrimary',
+              context.l10n.currentEmailValue(maskedPrimary),
               style: theme.textStyles.body2,
               color: colors.onSurfaceVariantSummary,
             ),
@@ -3093,7 +3130,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _recCurrentEmailCtrl,
-              label: '当前邮箱',
+              label: context.l10n.currentEmail,
               singleLine: true,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -3103,7 +3140,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _recPwdCtrl,
-              label: '当前密码',
+              label: context.l10n.currentPassword,
               singleLine: true,
               obscureText: _obscureRecPwd,
               textInputAction: TextInputAction.next,
@@ -3127,7 +3164,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 cornerRadius: OsmiumFieldDefaults.cornerRadius,
                 insideMargin: OsmiumFieldDefaults.floatingMargin,
                 controller: _recNewEmailCtrl,
-                label: '新保密邮箱',
+                label: context.l10n.newRecoveryEmail,
                 singleLine: true,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -3141,7 +3178,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                     cornerRadius: OsmiumFieldDefaults.cornerRadius,
                     insideMargin: OsmiumFieldDefaults.floatingMargin,
                     controller: _recOtpCtrl,
-                    label: '验证码',
+                    label: context.l10n.code,
                     singleLine: true,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.done,
@@ -3152,7 +3189,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                 MiuixTextButton(
                   _recEmailCooldown > 0
                       ? '${_recEmailCooldown}s'
-                      : (_recEmailSendingCode ? '…' : '获取'),
+                      : (_recEmailSendingCode ? '…' : context.l10n.getCode),
                   enabled: !_recEmailSendingCode && _recEmailCooldown == 0,
                   onPressed: _sendRecoveryEmailCode,
                   minHeight: 44,
@@ -3185,7 +3222,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               children: [
                 Expanded(
                   child: MiuixTextButton(
-                    '取消',
+                    context.l10n.actionCancel,
                     enabled: !_recEmailSubmitting && !_recEmailSendingCode,
                     onPressed: _dismissRecoveryEmailDialog,
                   ),
@@ -3194,8 +3231,8 @@ class _MeTabState extends ConsumerState<MeTab> {
                 Expanded(
                   child: MiuixTextButton(
                     _recEmailSubmitting
-                        ? '提交中…'
-                        : (_recEmailRemoveMode ? '确认移除' : '保存'),
+                        ? context.l10n.submitting
+                        : (_recEmailRemoveMode ? context.l10n.remove2 : context.l10n.actionSave),
                     enabled: !_recEmailSubmitting && !_recEmailSendingCode,
                     onPressed: _confirmRecoveryEmail,
                     colors: _recEmailRemoveMode
@@ -3296,8 +3333,8 @@ class _AccountHeroCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Osmium',
+                          Text(
+                            context.l10n.appTitle,
                             style: TextStyle(
                               fontFamily: OsmiumTheme.fontFamily,
                               fontSize: 20,
@@ -3308,7 +3345,7 @@ class _AccountHeroCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '登录账号',
+                            context.l10n.signIn2,
                             style: TextStyle(
                               fontFamily: OsmiumTheme.fontFamily,
                               fontSize: 13,
@@ -3409,9 +3446,9 @@ class _LoggedInAccountCard extends StatelessWidget {
     final avatarBytes = decodeAvatarDataUri(acct.avatarData);
     final displayName = acct.username.isNotEmpty
         ? acct.username
-        : (acct.hasEmail && acct.email.isNotEmpty ? acct.email : 'Osmium用户');
+        : (acct.hasEmail && acct.email.isNotEmpty ? acct.email : context.l10n.osmiumUser);
     final emailSubtitle = !acct.hasEmail
-        ? '未绑定邮箱'
+        ? context.l10n.noEmailBound
         : (acct.email.isNotEmpty && acct.email != displayName ? acct.email : '');
     final profileComplete = acct.isProfileComplete;
     final canManageEmail = !acct.hasEmail || profileComplete;
@@ -3466,7 +3503,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                   if (!profileComplete) ...[
                     const SizedBox(width: 8),
                     OsmiumStatusPill(
-                      label: '待完善',
+                      label: context.l10n.incomplete,
                       background: isDark
                           ? const Color(0x33F59E0B)
                           : const Color(0x22D97706),
@@ -3478,7 +3515,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                   if (acct.locked) ...[
                     const SizedBox(width: 8),
                     OsmiumStatusPill(
-                      label: '已锁定',
+                      label: context.l10n.locked,
                       background: OsmiumColors.dangerBg(isDark),
                       foreground: OsmiumColors.dangerFg(isDark),
                     ),
@@ -3528,8 +3565,8 @@ class _LoggedInAccountCard extends StatelessWidget {
                 ),
                 child: MiuixText(
                   !acct.hasEmail
-                      ? '为了保障账号安全，请先绑定邮箱并设置登录密码。完成后即可使用远程开关机及修改个人资料。'
-                      : '为了保障账号安全，请先设置登录密码。设置完成后即可使用远程开关机及修改个人资料。',
+                      ? context.l10n.forYourAccountSSecurityBindAnEmailAndSetASignInP
+                      : context.l10n.forYourAccountSSecuritySetASignInPasswordFirstRe,
                   style: theme.textStyles.body2,
                   color: isDark
                       ? const Color(0xFFFBBF24)
@@ -3594,9 +3631,9 @@ class _LoggedInAccountCard extends StatelessWidget {
                       const OsmiumCardDivider(),
                       _AccountDropdownItem(
                         icon: Icons.photo_camera_outlined,
-                        title: '修改头像',
+                        title: context.l10n.changeAvatar,
                         trailingTag: !profileComplete
-                            ? (acct.hasEmail ? '需先设密码' : '请先完善账号')
+                            ? (acct.hasEmail ? context.l10n.passwordRequired : context.l10n.completeYourAccount)
                             : null,
                         enabled: !avatarBusy && profileComplete,
                         onTap: onPickAvatar,
@@ -3605,9 +3642,9 @@ class _LoggedInAccountCard extends StatelessWidget {
                         const OsmiumCardDivider(),
                         _AccountDropdownItem(
                           icon: Icons.hide_image_outlined,
-                          title: '移除头像',
+                          title: context.l10n.removeAvatar,
                           trailingTag: !profileComplete
-                              ? (acct.hasEmail ? '需先设密码' : '请先完善账号')
+                              ? (acct.hasEmail ? context.l10n.passwordRequired : context.l10n.completeYourAccount)
                               : null,
                           enabled: !avatarBusy && profileComplete,
                           onTap: onClearAvatar,
@@ -3616,9 +3653,9 @@ class _LoggedInAccountCard extends StatelessWidget {
                       const OsmiumCardDivider(),
                       _AccountDropdownItem(
                         icon: Icons.badge_outlined,
-                        title: '修改昵称',
+                        title: context.l10n.changeDisplayName,
                         trailingTag: !profileComplete
-                            ? (acct.hasEmail ? '需先设密码' : '请先完善账号')
+                            ? (acct.hasEmail ? context.l10n.passwordRequired : context.l10n.completeYourAccount)
                             : null,
                         enabled: profileComplete,
                         onTap: onEditNickname,
@@ -3626,23 +3663,23 @@ class _LoggedInAccountCard extends StatelessWidget {
                       const OsmiumCardDivider(),
                       _AccountDropdownItem(
                         icon: Icons.mail_outline_rounded,
-                        title: acct.hasEmail ? '更换绑定邮箱' : '绑定邮箱',
+                        title: acct.hasEmail ? context.l10n.changeEmail : context.l10n.bindEmail,
                         trailingTag: !acct.hasEmail
-                            ? '未绑定'
-                            : (!profileComplete ? '需先设密码' : null),
+                            ? context.l10n.unbound
+                            : (!profileComplete ? context.l10n.passwordRequired : null),
                         enabled: canManageEmail,
                         onTap: onChangeEmail,
                       ),
                       const OsmiumCardDivider(),
                       _AccountDropdownItem(
                         icon: Icons.verified_user_outlined,
-                        title: '保密邮箱',
+                        title: context.l10n.recoveryEmail,
                         trailingTag: !profileComplete
-                            ? (acct.hasEmail ? '需先设密码' : '请先完善账号')
+                            ? (acct.hasEmail ? context.l10n.passwordRequired : context.l10n.completeYourAccount)
                             : (acct.hasRecoveryEmail &&
                                       acct.recoveryEmail.isNotEmpty
                                   ? acct.recoveryEmail
-                                  : '未设置'),
+                                  : context.l10n.notSet),
                         trailingHighlight:
                             profileComplete && !acct.hasRecoveryEmail,
                         enabled: profileComplete && !acct.locked,
@@ -3652,8 +3689,8 @@ class _LoggedInAccountCard extends StatelessWidget {
                         const OsmiumCardDivider(),
                         _AccountDropdownItem(
                           icon: Icons.lock_outline_rounded,
-                          title: '设置登录密码',
-                          trailingTag: acct.hasEmail ? '未设置' : '请先绑定邮箱',
+                          title: context.l10n.setSignInPassword,
+                          trailingTag: acct.hasEmail ? context.l10n.notSet : context.l10n.bindAnEmailFirst,
                           enabled: canSetPassword,
                           onTap: onSetPassword,
                         ),
@@ -3661,7 +3698,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                       const OsmiumCardDivider(),
                       _AccountDropdownItem(
                         icon: Icons.vpn_key_outlined,
-                        title: '登录密钥',
+                        title: context.l10n.loginKey,
                         enabled: !acct.locked,
                         onTap: onManageLoginKeys,
                       ),
@@ -3670,8 +3707,8 @@ class _LoggedInAccountCard extends StatelessWidget {
                         const OsmiumCardDivider(),
                         _AccountDropdownItem(
                           icon: Icons.link_rounded,
-                          title: '第三方平台绑定',
-                          trailingTag: oauthBindingsFailed ? '点击重试' : '加载中…',
+                          title: context.l10n.linkedPlatforms,
+                          trailingTag: oauthBindingsFailed ? context.l10n.tapToRetry : context.l10n.loading,
                           trailingHighlight: oauthBindingsFailed,
                           enabled: oauthBindingsFailed,
                           onTap: onRetryOAuthBindings,
@@ -3687,6 +3724,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                           if (oauthBindings!.isVisible(provider)) ...[
                             const OsmiumCardDivider(),
                             _buildOAuthBindingRow(
+                              context,
                               provider: provider,
                               isBound: oauthBindings!.isBound(provider),
                               isAvailable: oauthBindings!.isAvailable(provider),
@@ -3703,7 +3741,8 @@ class _LoggedInAccountCard extends StatelessWidget {
     );
   }
 
-  Widget _buildOAuthBindingRow({
+  Widget _buildOAuthBindingRow(
+    BuildContext context, {
     required String provider,
     required bool isBound,
     required bool isAvailable,
@@ -3721,16 +3760,16 @@ class _LoggedInAccountCard extends StatelessWidget {
       _ => const Icon(Icons.link_rounded, size: 19),
     };
     final title = switch (provider) {
-      'google' => 'Google账号',
-      'qq' => 'QQ账号',
-      'wechat' => '微信账号',
+      'google' => context.l10n.googleAccount,
+      'qq' => context.l10n.qqAccount,
+      'wechat' => context.l10n.wechatAccount,
       _ => provider,
     };
     final String trailingTag = isBound
-        ? '已绑定'
+        ? context.l10n.linked
         : (!profileComplete
-              ? (acct.hasEmail ? '需先设密码' : '请先完善账号')
-              : '去绑定');
+              ? (acct.hasEmail ? context.l10n.passwordRequired : context.l10n.completeYourAccount)
+              : context.l10n.link);
 
     return _AccountDropdownItem(
       leading: Opacity(opacity: enabled ? 1.0 : 0.45, child: brandIcon),

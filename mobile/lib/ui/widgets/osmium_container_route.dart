@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 
-import '../../core/theme/osmium_motion.dart';
-import 'osmium_page_transitions.dart';
+import 'package:osmium_mobile/core/theme/osmium_motion.dart';
+import 'package:osmium_mobile/ui/widgets/osmium_page_transitions.dart';
 
 /// Opens a full-screen route out of a source surface: a black rounded rectangle
 /// grows from [sourceKey] (or [sourceRect]) to fill the screen, then the page

@@ -1,9 +1,9 @@
 
 import 'package:flutter/material.dart';
 
-import '../../../core/models/host_status.dart';
-import '../../../core/models/osmium_settings.dart';
-import '../../../core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
+import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 
 class OsdCapsule extends StatelessWidget {
   const OsdCapsule({super.key, required this.level, required this.stats});

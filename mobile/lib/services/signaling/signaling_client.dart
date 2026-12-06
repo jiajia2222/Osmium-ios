@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import '../../core/constants/osmium_constants.dart';
-import '../../core/models/account_models.dart';
-import '../../core/models/device_identity.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 enum SignalingConnectionState { disconnected, connecting, connected }
 
@@ -17,6 +18,7 @@ class ConnectChallengeEvent {
     required this.hostPublicKeyBase64,
     required this.hostChallengeNonceBase64,
     required this.enableEncryption,
+    this.relayOnly = false,
     this.boundAuth = false,
     this.sameAccountAuthSecret,
     required this.stunHost,
@@ -29,6 +31,7 @@ class ConnectChallengeEvent {
   final String hostPublicKeyBase64;
   final String hostChallengeNonceBase64;
   final bool enableEncryption;
+  final bool relayOnly;
   final bool boundAuth;
   final String? sameAccountAuthSecret;
   final String stunHost;
@@ -83,7 +86,6 @@ class BridgeReadyEvent {
     this.audioRelayPath = '/relay-audio',
     this.kcpEnabled = false,
     this.samePublicNetwork = false,
-    this.chatSupported = false,
     this.punchDelayMs = 0,
   });
 
@@ -99,34 +101,7 @@ class BridgeReadyEvent {
   final String audioRelayPath;
   final bool kcpEnabled;
   final bool samePublicNetwork;
-  final bool chatSupported;
   final int punchDelayMs;
-}
-
-class ChatSignalEvent {
-  const ChatSignalEvent({
-    required this.sessionId,
-    this.fromDeviceId = '',
-    this.fromRole = '',
-    required this.action,
-    this.candidatesJson = '[]',
-    this.stunHost = '',
-    this.stunPort = 0,
-    this.samePublicNetwork = false,
-    this.punchDelayMs = 0,
-    this.reason = '',
-  });
-
-  final String sessionId;
-  final String fromDeviceId;
-  final String fromRole;
-  final String action;
-  final String candidatesJson;
-  final String stunHost;
-  final int stunPort;
-  final bool samePublicNetwork;
-  final int punchDelayMs;
-  final String reason;
 }
 
 typedef RelayQueueStatus = ({String sessionId, String channel, int position, int total});
@@ -268,6 +243,14 @@ class SignalingClient {
 
   String _serverUrl = OsmiumConstants.defaultSignalingUrl;
   String _deviceId = '';
+  bool _supportsSessionEndAck = false;
+  final _liveSessions = <String, (String, String)>{};
+  final _pendingSessionEnds = <String, ({
+    Map<String, dynamic> payload,
+    String server,
+    String device,
+    DateTime expiresAt,
+  })>{};
   String _deviceSecret = '';
   String _pendingFallbackDeviceSecret = '';
   final String _instanceId = DeviceIdentity.generateDeviceSecret().substring(0, 24);
@@ -288,7 +271,6 @@ class SignalingClient {
   final _challengeCtrl = StreamController<ConnectChallengeEvent>.broadcast();
   final _authVerifiedCtrl = StreamController<String>.broadcast();
   final _bridgeReadyCtrl = StreamController<BridgeReadyEvent>.broadcast();
-  final _chatSignalCtrl = StreamController<ChatSignalEvent>.broadcast();
   final _announcementsCtrl =
       StreamController<List<ServerAnnouncement>>.broadcast();
   final _relayBitrateCtrl = StreamController<String>.broadcast();
@@ -326,7 +308,6 @@ class SignalingClient {
   Stream<ConnectChallengeEvent> get challengeStream => _challengeCtrl.stream;
   Stream<String> get authVerifiedStream => _authVerifiedCtrl.stream;
   Stream<BridgeReadyEvent> get bridgeReadyStream => _bridgeReadyCtrl.stream;
-  Stream<ChatSignalEvent> get chatSignalStream => _chatSignalCtrl.stream;
   Stream<List<ServerAnnouncement>> get announcementsStream =>
       _announcementsCtrl.stream;
   Stream<RelayFallbackEvent> get relayFallbackStream =>
@@ -717,7 +698,9 @@ class SignalingClient {
           'type': 'ping',
           'clientTs': now.millisecondsSinceEpoch,
           if (_lastSignalingRttMs > 0) 'rttMs': _lastSignalingRttMs,
+          'sessionIds': _liveSessionIds(),
         };
+        _flushSessionEnds();
         if (sendJson(pingPayload)) {
           if (!_awaitingPong) {
             _awaitingPong = true;
@@ -839,7 +822,10 @@ class SignalingClient {
       return samples;
     }
     for (var i = 0; i < samples.length; i++) {
-      const timeout = Duration(milliseconds: 1500);
+      // A phone on cellular needs a longer budget than a desktop: TCP + TLS +
+      // the ping round trip alone can exceed 1.5 s, and a sample of 0 makes the
+      // server treat the node as unreachable.
+      const timeout = Duration(milliseconds: 4000);
       Socket? socket;
       SecureSocket? secure;
       final clock = Stopwatch()..start();
@@ -958,6 +944,12 @@ class SignalingClient {
           _deviceIdReassignedCtrl.add((_deviceId, rotatedSecret));
         }
         _registered = true;
+        _supportsSessionEndAck = root['sessionEndAck'] == true;
+        _flushSessionEnds();
+        final sessionIds = _liveSessionIds();
+        if (sessionIds.isNotEmpty) {
+          sendJson({'type': 'ping', 'sessionIds': sessionIds});
+        }
         _accountAuthenticated = root['accountAuthenticated'] == true;
         _failures = 0;
         _registerTimer?.cancel();
@@ -1006,6 +998,7 @@ class SignalingClient {
             hostChallengeNonceBase64: (root['hostChallengeNonce'] ?? '')
                 .toString(),
             enableEncryption: root['enableEncryption'] != false,
+            relayOnly: root['relayOnly'] == true,
             boundAuth: root['boundAuth'] == true,
             sameAccountAuthSecret: root['sameAccountAuthSecret'] as String?,
             stunHost: (root['stunHost'] as String?)?.isNotEmpty == true
@@ -1046,37 +1039,10 @@ class SignalingClient {
                 : '/relay-audio',
             kcpEnabled: root['kcpEnabled'] == true,
             samePublicNetwork: root['samePublicNetwork'] == true,
-            chatSupported: root['chatSupported'] == true,
             punchDelayMs: ((root['punchDelayMs'] as num?)?.toInt() ?? 0)
                 .clamp(0, 300),
           ),
         );
-        break;
-
-      case 'chat_signal':
-        final sid = (root['sessionId'] ?? '').toString();
-        final action = (root['action'] ?? '').toString();
-        if (sid.trim().isNotEmpty && action.trim().isNotEmpty) {
-          final cands = root['candidates'];
-          final rawStunHost = (root['stunHost'] as String?)?.trim() ?? '';
-          final rawStunPort = (root['stunPort'] as num?)?.toInt() ?? 0;
-          _chatSignalCtrl.add(
-            ChatSignalEvent(
-              sessionId: sid,
-              fromDeviceId: (root['fromDeviceId'] ?? '').toString(),
-              fromRole: (root['fromRole'] ?? '').toString(),
-              action: action,
-              candidatesJson: cands is List ? jsonEncode(cands) : '[]',
-              stunHost:
-                  rawStunHost.isNotEmpty ? rawStunHost : advertisedStunHost,
-              stunPort: rawStunPort > 0 ? rawStunPort : advertisedStunPort,
-              samePublicNetwork: root['samePublicNetwork'] == true,
-              punchDelayMs: ((root['punchDelayMs'] as num?)?.toInt() ?? 0)
-                  .clamp(0, 300),
-              reason: (root['reason'] ?? '').toString(),
-            ),
-          );
-        }
         break;
 
       case 'relay_auth_result':
@@ -1151,7 +1117,7 @@ class SignalingClient {
               : '/relay-audio',
           routeId: (root['routeId'] ?? '').toString(),
           unavailable: root['unavailable'] == true,
-          node: RelayNodeInfo.fromJson(root['node']),
+          node: RelayNodeInfo.fromJson(root['relayNode'] ?? root['node']),
         );
         if (allocation.routeId.isNotEmpty || allocation.unavailable) {
           _relayQueues.remove(_routeKey(allocation));
@@ -1222,21 +1188,32 @@ class SignalingClient {
         break;
 
       case 'session_end':
-        final endedSid = (root['sessionId'] ?? '').toString().toUpperCase();
+        final sid = (root['sessionId'] ?? '').toString();
+        final endedSid = sid.toUpperCase();
+        _liveSessions.remove(sid);
+        _pendingSessionEnds.remove(sid);
         _relayQueues.remove('$endedSid:video');
         _relayQueues.remove('$endedSid:audio');
         _releaseRelayChannel(endedSid);
         _sessionEndedCtrl.add((
-          (root['sessionId'] ?? '').toString(),
+          sid,
           root['peerOffline'] == true
               ? peerOfflineReason
-              : (root['reason'] ?? '会话已结束').toString(),
+              : (root['reason'] ?? OsmiumI18n.current.sessionEnded).toString(),
         ));
         break;
 
-      case 'session_established':
-        _sessionEstablishedCtrl.add((root['sessionId'] ?? '').toString());
+      case 'session_end_ack':
+        _pendingSessionEnds.remove(root['sessionId']);
         break;
+
+      case 'session_established': {
+        final sessionId = (root['sessionId'] ?? '').toString();
+        if (sessionId.isEmpty || _pendingSessionEnds.containsKey(sessionId)) break;
+        _liveSessions[sessionId] = (_serverUrl, _deviceId);
+        _sessionEstablishedCtrl.add(sessionId);
+        break;
+      }
 
       case 'quick_launch_apps_sync':
         _quickLaunchSyncCtrl.add(null);
@@ -1283,6 +1260,7 @@ class SignalingClient {
     required String ltoken,
     required bool sameAccountConnect,
     required bool viewOnly,
+    bool relayOnly = false,
     bool extendedDisplay = false,
     Map<String, dynamic>? extendedDisplaySpec,
   }) {
@@ -1294,6 +1272,7 @@ class SignalingClient {
       'clientPublicKey': clientPublicKeyBase64,
       'boundAuth': true,
       'enableEncryption': enableEncryption,
+      if (relayOnly) 'relayOnly': true,
       'ltoken': ltoken.isNotEmpty ? ltoken : _ltoken,
       'sameAccountConnect': sameAccountConnect,
       'viewOnly': viewOnly,
@@ -1357,7 +1336,6 @@ class SignalingClient {
         'community-relay-queue',
         'community-relay-quality-v1',
         'community-relay-path-v1',
-        'chat-v1',
       ];
     }
     return sendJson(payload);
@@ -1388,7 +1366,6 @@ class SignalingClient {
         'community-relay-queue',
         'community-relay-quality-v1',
         'community-relay-path-v1',
-        'chat-v1',
       ],
     });
   }
@@ -1570,7 +1547,9 @@ class SignalingClient {
   }
 
   void sendSessionConfirm({required String sessionId}) {
-    if (sessionId.isEmpty) return;
+    if (sessionId.isEmpty || _pendingSessionEnds.containsKey(sessionId)) return;
+    _liveSessions[sessionId] = (_serverUrl, _deviceId);
+    if (!_registered) return;
     sendJson({'type': 'session_confirm', 'sessionId': sessionId});
   }
 
@@ -1580,15 +1559,48 @@ class SignalingClient {
     required String reason,
     bool failed = false,
   }) {
+    if (sessionId.isEmpty) return;
     _releaseRelayChannel(sessionId);
-    sendJson({
-      'type': 'session_end',
-      'sessionId': sessionId,
-      'targetDeviceId': DeviceIdentity.normalizeDeviceId(targetDeviceId),
-      'reason': reason,
-      'role': 'client',
-      'failed': failed,
-    });
+    _liveSessions.remove(sessionId);
+    if (_pendingSessionEnds.length >= 128 &&
+        !_pendingSessionEnds.containsKey(sessionId)) {
+      _pendingSessionEnds.remove(_pendingSessionEnds.keys.first);
+    }
+    _pendingSessionEnds.putIfAbsent(sessionId, () => (
+      payload: {
+        'type': 'session_end',
+        'sessionId': sessionId,
+        'targetDeviceId': DeviceIdentity.normalizeDeviceId(targetDeviceId),
+        'reason': reason,
+        'role': 'client',
+        'failed': failed,
+      },
+      server: _serverUrl,
+      device: _deviceId,
+      expiresAt: DateTime.now().add(const Duration(minutes: 2)),
+    ));
+    _flushSessionEnds();
+  }
+
+  List<String> _liveSessionIds() {
+    _liveSessions.removeWhere((_, scope) => scope != (_serverUrl, _deviceId));
+    return _liveSessions.keys.take(64).toList(growable: false);
+  }
+
+  void _flushSessionEnds() {
+    final now = DateTime.now();
+    _pendingSessionEnds.removeWhere((_, notice) =>
+        notice.server != _serverUrl || notice.device != _deviceId ||
+        !now.isBefore(notice.expiresAt));
+    if (!_registered) return;
+    for (final entry in _pendingSessionEnds.entries.toList(growable: false)) {
+      final sent = sendJson({
+        ...entry.value.payload,
+        'ack': _supportsSessionEndAck,
+      });
+      if (!sent) break;
+      if (!_supportsSessionEndAck) _pendingSessionEnds.remove(entry.key);
+    }
   }
 
   void sendForceDisconnect(String targetHostDeviceId) {
@@ -1637,43 +1649,6 @@ class SignalingClient {
     });
   }
 
-  bool sendChatSignal({
-    required String sessionId,
-    required String action,
-    String? candidatesJson,
-    String? reason,
-  }) {
-    if (action == 'open' || action == 'accept') {
-      dynamic decoded = const <dynamic>[];
-      if (candidatesJson != null && candidatesJson.trim().isNotEmpty) {
-        try {
-          decoded = jsonDecode(candidatesJson);
-        } catch (_) {}
-      }
-      return sendJson({
-        'type': 'chat_signal',
-        'sessionId': sessionId,
-        'action': action,
-        'candidates': decoded,
-      });
-    }
-    if (action == 'reject') {
-      final effectiveReason =
-          (reason != null && reason.trim().isNotEmpty) ? reason.trim() : 'REJECTED';
-      return sendJson({
-        'type': 'chat_signal',
-        'sessionId': sessionId,
-        'action': 'reject',
-        'reason': effectiveReason,
-      });
-    }
-    return sendJson({
-      'type': 'chat_signal',
-      'sessionId': sessionId,
-      'action': action,
-    });
-  }
-
   void dispose() {
     stop();
     _stateCtrl.close();
@@ -1681,7 +1656,6 @@ class SignalingClient {
     _challengeCtrl.close();
     _authVerifiedCtrl.close();
     _bridgeReadyCtrl.close();
-    _chatSignalCtrl.close();
     _announcementsCtrl.close();
     _relayFallbackCtrl.close();
     _relayQueueCtrl.close();

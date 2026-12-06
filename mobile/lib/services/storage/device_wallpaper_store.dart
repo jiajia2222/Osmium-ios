@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
-import '../../core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/device_identity.dart';
 
 /// Persists the last received desktop wallpaper for each connected PC locally
 /// under `<appSupport>/device_wallpapers/<deviceId>_<timestamp>.<ext>`.

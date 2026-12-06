@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 
 enum ControlMode {
   /// Default: direct screen tap-to-click with precision drag/long-press right-click
@@ -26,7 +26,13 @@ enum DisplayMode {
 
 enum ThemePreference { system, light, dark, monetSystem }
 
+/// UI language. [system] follows the OS locale (English fallback).
+enum AppLanguage { system, zh, en }
+
 enum VideoCodecPref { auto, h264, hevc, av1 }
+
+/// How an outgoing session may reach the host, mirroring the desktop setting.
+enum RemoteConnectionMode { auto, punchOnly, directOnly, relayOnly }
 
 class ConnectionHistoryEntry {
   const ConnectionHistoryEntry({
@@ -68,6 +74,7 @@ class OsmiumSettings {
     this.cursorSensitivity = 1.15,
     this.gameLookSpeed = 2.2,
     this.gameLookSensitivity = 1.0,
+    this.touchTapMode = false,
     this.capturedMouseSensitivity = 1.0,
     this.cursorScale = 1.0,
     this.precisionMagnifierEnabled = true,
@@ -86,14 +93,14 @@ class OsmiumSettings {
     this.enableYuv444 = false,
     this.enableAudio = true,
     this.enableEncryption = true,
-    this.relayOnly = false,
+    this.connectionMode = RemoteConnectionMode.auto,
     this.conservativeNatPunch = false,
     this.signalingServerOverride = '',
     this.osdLevel = OsdLevel.compact,
     this.themePreference = ThemePreference.system,
+    this.languagePreference = AppLanguage.system,
     this.sharedClipboardEnabled = true,
     this.fileTransferEnabled = true,
-    this.enableRemoteChat = true,
     this.keyboardOpacity = 0.78,
     this.displayMode = DisplayMode.fit,
   });
@@ -104,6 +111,9 @@ class OsmiumSettings {
   /// Right-finger look pad: overall slide speed and fine sensitivity.
   final double gameLookSpeed;
   final double gameLookSensitivity;
+
+  /// Game picture tap mode: false = click at cursor, true = click at tapped spot.
+  final bool touchTapMode;
 
   final double capturedMouseSensitivity;
   final double cursorScale;
@@ -184,7 +194,10 @@ class OsmiumSettings {
   final bool enableYuv444;
   final bool enableAudio;
   final bool enableEncryption;
-  final bool relayOnly;
+  final RemoteConnectionMode connectionMode;
+
+  /// Legacy view used by the connection pipeline.
+  bool get relayOnly => connectionMode == RemoteConnectionMode.relayOnly;
   final bool conservativeNatPunch;
   final String signalingServerOverride;
   final OsdLevel osdLevel;
@@ -193,9 +206,11 @@ class OsmiumSettings {
       ? OsmiumConstants.defaultSignalingUrl
       : signalingServerOverride.trim();
   final ThemePreference themePreference;
+
+  /// Language used by the UI; [AppLanguage.system] follows the OS.
+  final AppLanguage languagePreference;
   final bool sharedClipboardEnabled;
   final bool fileTransferEnabled;
-  final bool enableRemoteChat;
   final double keyboardOpacity;
 
   /// Picture placement used by the session surface (#9).
@@ -206,6 +221,7 @@ class OsmiumSettings {
     double? cursorSensitivity,
     double? gameLookSpeed,
     double? gameLookSensitivity,
+    bool? touchTapMode,
     double? capturedMouseSensitivity,
     double? cursorScale,
     bool? precisionMagnifierEnabled,
@@ -224,14 +240,14 @@ class OsmiumSettings {
     bool? enableYuv444,
     bool? enableAudio,
     bool? enableEncryption,
-    bool? relayOnly,
+    RemoteConnectionMode? connectionMode,
     bool? conservativeNatPunch,
     String? signalingServerOverride,
     OsdLevel? osdLevel,
     ThemePreference? themePreference,
+    AppLanguage? languagePreference,
     bool? sharedClipboardEnabled,
     bool? fileTransferEnabled,
-    bool? enableRemoteChat,
     double? keyboardOpacity,
     DisplayMode? displayMode,
   }) {
@@ -240,6 +256,7 @@ class OsmiumSettings {
       cursorSensitivity: cursorSensitivity ?? this.cursorSensitivity,
       gameLookSpeed: gameLookSpeed ?? this.gameLookSpeed,
       gameLookSensitivity: gameLookSensitivity ?? this.gameLookSensitivity,
+      touchTapMode: touchTapMode ?? this.touchTapMode,
       capturedMouseSensitivity:
           capturedMouseSensitivity ?? this.capturedMouseSensitivity,
       cursorScale: cursorScale ?? this.cursorScale,
@@ -260,16 +277,16 @@ class OsmiumSettings {
       enableYuv444: enableYuv444 ?? this.enableYuv444,
       enableAudio: enableAudio ?? this.enableAudio,
       enableEncryption: enableEncryption ?? this.enableEncryption,
-      relayOnly: relayOnly ?? this.relayOnly,
+      connectionMode: connectionMode ?? this.connectionMode,
       conservativeNatPunch: conservativeNatPunch ?? this.conservativeNatPunch,
       signalingServerOverride:
           signalingServerOverride ?? this.signalingServerOverride,
       osdLevel: osdLevel ?? this.osdLevel,
       themePreference: themePreference ?? this.themePreference,
+      languagePreference: languagePreference ?? this.languagePreference,
       sharedClipboardEnabled:
           sharedClipboardEnabled ?? this.sharedClipboardEnabled,
       fileTransferEnabled: fileTransferEnabled ?? this.fileTransferEnabled,
-      enableRemoteChat: enableRemoteChat ?? this.enableRemoteChat,
       keyboardOpacity: keyboardOpacity ?? this.keyboardOpacity,
       displayMode: displayMode ?? this.displayMode,
     );
@@ -280,6 +297,7 @@ class OsmiumSettings {
     'cursorSensitivity': cursorSensitivity,
     'gameLookSpeed': gameLookSpeed,
     'gameLookSensitivity': gameLookSensitivity,
+    'touchTapMode': touchTapMode,
     'capturedMouseSensitivity': capturedMouseSensitivity,
     'cursorScale': cursorScale,
     'precisionMagnifierEnabled': precisionMagnifierEnabled,
@@ -299,16 +317,37 @@ class OsmiumSettings {
     'enableAudio': enableAudio,
     'enableEncryption': enableEncryption,
     'relayOnly': relayOnly,
+    'connectionMode': connectionMode.name,
     'conservativeNatPunch': conservativeNatPunch,
     'signalingServerOverride': signalingServerOverride,
     'osdLevel': osdLevel.index,
     'themePreference': themePreference.index,
+    'languagePreference': languagePreference.name,
     'sharedClipboardEnabled': sharedClipboardEnabled,
     'fileTransferEnabled': fileTransferEnabled,
-    'enableRemoteChat': enableRemoteChat,
     'keyboardOpacity': keyboardOpacity,
     'displayMode': displayMode.index,
   };
+
+  /// Reads the connection method, falling back to the flag older builds wrote.
+  static RemoteConnectionMode _connectionModeFromJson(Map<String, dynamic> json) {
+    final name = json['connectionMode']?.toString();
+    for (final mode in RemoteConnectionMode.values) {
+      if (mode.name == name) return mode;
+    }
+    return json['relayOnly'] == true
+        ? RemoteConnectionMode.relayOnly
+        : RemoteConnectionMode.auto;
+  }
+
+  /// Reads the language choice, falling back to the system locale.
+  static AppLanguage _languagePreferenceFromJson(Map<String, dynamic> json) {
+    final name = json['languagePreference']?.toString();
+    for (final language in AppLanguage.values) {
+      if (language.name == name) return language;
+    }
+    return AppLanguage.system;
+  }
 
   factory OsmiumSettings.fromJson(Map<String, dynamic> json) {
     T enumAt<T>(List<T> values, dynamic idx, T fallback) {
@@ -330,6 +369,7 @@ class OsmiumSettings {
       gameLookSensitivity:
           ((json['gameLookSensitivity'] as num?)?.toDouble() ?? 1.0)
               .clamp(0.4, 2.5),
+      touchTapMode: json['touchTapMode'] == true,
       capturedMouseSensitivity:
           ((json['capturedMouseSensitivity'] as num?)?.toDouble() ?? 1.0)
               .clamp(0.4, 2.5),
@@ -359,7 +399,7 @@ class OsmiumSettings {
       enableYuv444: json['enableYuv444'] == true,
       enableAudio: json['enableAudio'] != false,
       enableEncryption: json['enableEncryption'] != false,
-      relayOnly: json['relayOnly'] == true,
+      connectionMode: _connectionModeFromJson(json),
       conservativeNatPunch: json['conservativeNatPunch'] == true,
       signalingServerOverride:
           (json['signalingServerOverride'] ?? '').toString().trim(),
@@ -369,9 +409,9 @@ class OsmiumSettings {
         json['themePreference'],
         ThemePreference.system,
       ),
+      languagePreference: _languagePreferenceFromJson(json),
       sharedClipboardEnabled: json['sharedClipboardEnabled'] != false,
       fileTransferEnabled: json['fileTransferEnabled'] != false,
-      enableRemoteChat: json['enableRemoteChat'] != false,
       keyboardOpacity: (json['keyboardOpacity'] as num?)?.toDouble() ?? 0.78,
       displayMode: enumAt(DisplayMode.values, json['displayMode'], DisplayMode.fit),
     );
