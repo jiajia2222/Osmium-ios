@@ -1,0 +1,90 @@
+name: Build iOS Unsigned IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Check build tools
+        run: |
+          xcodebuild -version
+          cmake --version
+          pod --version
+
+      - name: Build unsigned iOS app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter build ios --release --no-codesign --no-pub
+
+      - name: Verify native engine exports
+        run: |
+          xcrun nm -gU build/ios/iphoneos/Runner.app/Runner > "$RUNNER_TEMP/ios-exports"
+          for symbol in OsmiumMobile_GenerateKeyPair OsmiumMobile_CreateTransport OsmiumMobile_StartSession OsmiumMac_CreateFrameSink; do
+            grep -E "[[:space:]]_${symbol}$" "$RUNNER_TEMP/ios-exports"
+          done
+          test "$(xcrun lipo -archs build/ios/iphoneos/Runner.app/Runner)" = arm64
+
+      - name: Package unsigned IPA
+        run: |
+          stage="$(mktemp -d "$RUNNER_TEMP/osmium-ipa.XXXXXX")"
+          mkdir "$stage/Payload"
+          ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
+          find "$stage/Payload" -depth \( -name '*.app' -o -name '*.appex' -o -name '*.framework' -o -name '*.dylib' \) -print0 |
+            while IFS= read -r -d '' bundle; do
+              if codesign -d "$bundle" >/dev/null 2>&1; then
+                codesign --remove-signature "$bundle"
+              fi
+            done
+          ipa="$PWD/build/Osmium-iOS-unsigned.ipa"
+          ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
+          unzip -tq "$ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Osmium-iOS-unsigned
+          path: mobile/build/Osmium-iOS-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Publish Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3.0-ios
+          name: Osmium iOS v1.3.0 (Unsigned IPA)
+          body: |
+            Unsigned iOS build (`Osmium-iOS-unsigned.ipa`) based on [OsmiumRemote/Osmium](https://github.com/OsmiumRemote/Osmium).
+            
+            - Minimum iOS: 15.0+
+            - Architecture: `arm64` (Flutter + Swift/ObjC++ VideoToolbox + C++ Osmium Engine)
+            - Install via TrollStore, AltStore, SideStore, Sideloadly, or self-sign with Xcode.
+          files: mobile/build/Osmium-iOS-unsigned.ipa
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
