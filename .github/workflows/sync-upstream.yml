@@ -1,0 +1,81 @@
+name: Sync Upstream iOS & Auto Release
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.sync.outputs.updated }}
+      upstream_sha: ${{ steps.sync.outputs.upstream_sha }}
+    steps:
+      - name: Checkout Osmium-ios
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Sync iOS & native engine from OsmiumRemote/Osmium
+        id: sync
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rm -rf /tmp/upstream-osmium
+          git clone --depth 1 https://github.com/OsmiumRemote/Osmium.git /tmp/upstream-osmium
+          upstream_sha=$(git -C /tmp/upstream-osmium rev-parse --short HEAD)
+          echo "upstream_sha=${upstream_sha}" >> "$GITHUB_OUTPUT"
+
+          # Sync mobile/ (preserve submodule gitlink for mobile/third_party/mbedtls)
+          rsync -a --delete \
+            --exclude 'third_party/mbedtls' \
+            --exclude '.dart_tool' \
+            --exclude 'build' \
+            /tmp/upstream-osmium/mobile/ mobile/
+
+          # Sync native/deps/opus and native/osmium-engine/include
+          mkdir -p native/deps/opus native/osmium-engine/include
+          rsync -a --delete /tmp/upstream-osmium/native/deps/opus/ native/deps/opus/
+          rsync -a --delete /tmp/upstream-osmium/native/osmium-engine/include/ native/osmium-engine/include/
+
+          # Sync mac/macos/engine VideoToolbox decoder & compat headers
+          mkdir -p mac/macos/engine/compat
+          cp /tmp/upstream-osmium/mac/macos/engine/AppleVideoDecoder.h mac/macos/engine/
+          cp /tmp/upstream-osmium/mac/macos/engine/AppleVideoDecoder.mm mac/macos/engine/
+          rsync -a --delete /tmp/upstream-osmium/mac/macos/engine/compat/ mac/macos/engine/compat/
+
+          # Sync .gitmodules, LICENSE, .gitignore
+          cp /tmp/upstream-osmium/.gitmodules .gitmodules
+          cp /tmp/upstream-osmium/LICENSE LICENSE
+          cp /tmp/upstream-osmium/.gitignore .gitignore
+
+          # Update mbedtls submodule commit pointer to match upstream
+          mbedtls_sha=$(git -C /tmp/upstream-osmium ls-tree HEAD mobile/third_party/mbedtls | awk '{print $3}')
+          if [ -n "$mbedtls_sha" ]; then
+            git update-index --add --cacheinfo "160000,${mbedtls_sha},mobile/third_party/mbedtls"
+          fi
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No upstream iOS changes detected (upstream ${upstream_sha})."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(sync): sync iOS & engine from OsmiumRemote/Osmium@${upstream_sha}"
+            git push origin HEAD:main
+            echo "Synced upstream changes from ${upstream_sha}."
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-release:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/build-ios.yml
+    permissions:
+      contents: write

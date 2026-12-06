@@ -5,6 +5,7 @@ on:
     branches:
       - main
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -20,8 +21,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           submodules: recursive
           persist-credentials: false
+
+      - name: Resolve version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          full_version=$(tr -d '\r' < pubspec.yaml | grep -E '^version:[[:space:]]*' | head -n 1 | sed -E 's/^version:[[:space:]]*//' | awk '{print $1}')
+          version="${full_version%%+*}"
+          build="${full_version#*+}"
+          if [ "$build" = "$full_version" ]; then
+            build="1"
+          fi
+          short_sha=$(git rev-parse --short HEAD)
+          tag="v${version}-b${build}-${short_sha}-ios"
+          echo "full_version=${full_version}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -73,14 +94,17 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0-ios
-          name: Osmium iOS v1.3.0 (Unsigned IPA)
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Osmium iOS v${{ steps.meta.outputs.version }} (Build ${{ steps.meta.outputs.build }} - ${{ steps.meta.outputs.short_sha }})
+          make_latest: true
           body: |
-            Unsigned iOS build (`Osmium-iOS-unsigned.ipa`) based on [OsmiumRemote/Osmium](https://github.com/OsmiumRemote/Osmium).
-            
+            Unsigned iOS build (`Osmium-iOS-unsigned.ipa`) synced from [OsmiumRemote/Osmium](https://github.com/OsmiumRemote/Osmium).
+
+            - Version: `${{ steps.meta.outputs.full_version }}`
+            - Commit: `${{ steps.meta.outputs.short_sha }}`
             - Minimum iOS: 15.0+
             - Architecture: `arm64` (Flutter + Swift/ObjC++ VideoToolbox + C++ Osmium Engine)
             - Install via TrollStore, AltStore, SideStore, Sideloadly, or self-sign with Xcode.
