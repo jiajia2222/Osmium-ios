@@ -222,7 +222,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         if (await _refreshTouchCloud() &&
             _touchCloudPaged &&
             !defaultTouchLayoutPresets().any((preset) => preset.id == _touchActiveId)) {
-          unawaited(_touchAccountService.markTouchLayoutUsed(_touchAccountScope!, _touchActiveId));
+          unawaited(_touchAccountService.markTouchLayoutUsed(
+            _touchAccountScope, _touchActiveId, recordUsage: _touchEnabled,
+          ));
         }
       }
     } finally {
@@ -267,7 +269,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   Future<void> _reloadTouchCloud({int direction = 0}) async {
     if (_touchBusy || _touchEditing ||
         (direction > 0 && _touchNextCursor == null) ||
-        (direction < 0 && _touchPageCursors.length < 2)) return;
+        (direction < 0 && _touchPageCursors.length < 2)) {
+      return;
+    }
     final String? cursor;
     if (direction > 0) {
       cursor = _touchNextCursor;
@@ -400,9 +404,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         if (enabled != null) _touchEnabled = enabled;
         if (gameMode != null) _touchGameMode = gameMode;
       });
-      if (scope != null && _touchCloudPaged && activeChanged &&
+      if (scope != null && _touchCloudPaged && (activeChanged || enabled == true) &&
           custom.any((preset) => preset.id == activeId)) {
-        unawaited(_touchAccountService.markTouchLayoutUsed(scope, activeId));
+        unawaited(_touchAccountService.markTouchLayoutUsed(scope, activeId, recordUsage: _touchEnabled));
       }
       await _cacheTouchLayouts();
       return true;

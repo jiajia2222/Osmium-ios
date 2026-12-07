@@ -23,26 +23,26 @@ class OsmiumApp extends ConsumerStatefulWidget {
 class _OsmiumAppState extends ConsumerState<OsmiumApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late final _account = ref.read(accountServiceProvider);
-  bool _storageCaptchaOpen = false;
+  bool _accountCaptchaOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _account.solveReadCaptcha = _solveReadCaptcha;
+    _account.solveAccountCaptcha = _solveAccountCaptcha;
   }
 
   @override
   void dispose() {
-    if (_account.solveReadCaptcha == _solveReadCaptcha) {
-      _account.solveReadCaptcha = null;
+    if (_account.solveAccountCaptcha == _solveAccountCaptcha) {
+      _account.solveAccountCaptcha = null;
     }
     super.dispose();
   }
 
-  Future<bool> _solveReadCaptcha(AccountChallengeInfo challenge) async {
+  Future<bool> _solveAccountCaptcha(AccountChallengeInfo challenge) async {
     final navigator = _navigator.currentState;
-    if (navigator == null || _storageCaptchaOpen) return false;
-    _storageCaptchaOpen = true;
+    if (navigator == null || _accountCaptchaOpen) return false;
+    _accountCaptchaOpen = true;
     try {
       final verified = await navigator.push<Map<String, dynamic>>(
         MaterialPageRoute(
@@ -51,7 +51,7 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
       );
       return mounted && verified != null;
     } finally {
-      _storageCaptchaOpen = false;
+      _accountCaptchaOpen = false;
     }
   }
 

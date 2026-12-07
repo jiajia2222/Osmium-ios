@@ -20,6 +20,7 @@ import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/ui/auth/login_page.dart';
 import 'package:osmium_mobile/ui/auth/qr_scanner_page.dart';
+import 'package:osmium_mobile/ui/layouts/layout_exchange_page.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/update_dialog.dart';
 import 'package:osmium_mobile/ui/widgets/osmium_dock_scope.dart';
@@ -1530,6 +1531,21 @@ class _MeTabState extends ConsumerState<MeTab> {
                             onManageLoginKeys: _openLoginKeysDialog,
                             onTapOAuthBinding: _handleOAuthBindingTap,
                           ),
+                          if (app.isLoggedIn)
+                            OsmiumSurfaceCard(
+                              child: MiuixArrowPreference(
+                                title: context.l10n.layoutExchangeTitle,
+                                startAction: const OsmiumPrefIcon(Icons.keyboard_outlined),
+                                onClick: () {
+                                  final account = ref.read(accountServiceProvider);
+                                  final scope = account.requestScope;
+                                  if (scope == null) return;
+                                  Navigator.of(context).push<void>(MaterialPageRoute(
+                                    builder: (_) => TouchLayoutExchangePage(account: account, scope: scope),
+                                  ));
+                                },
+                              ),
+                            ),
                           OsmiumSectionHeader(context.l10n.thisDevice),
                           OsmiumSurfaceCard(
                             child: Column(

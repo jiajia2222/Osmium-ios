@@ -2291,4 +2291,97 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get touchLayoutConfirmDelete => '删除此方案？';
+
+  @override
+  String get layoutExchangeTitle => '键位模板';
+
+  @override
+  String get layoutExchangeInbox => '收件箱';
+
+  @override
+  String get layoutExchangeMarket => '模板商城';
+
+  @override
+  String get layoutExchangeMine => '发布记录';
+
+  @override
+  String get layoutExchangeShare => '邮件分享';
+
+  @override
+  String get layoutExchangePublish => '发布到商城';
+
+  @override
+  String get layoutExchangeRecipient => '收件人的账户邮箱';
+
+  @override
+  String get layoutExchangeDescription => '简介';
+
+  @override
+  String get layoutExchangeDescriptionLimit => '简介最多300字。';
+
+  @override
+  String get layoutExchangeEmailInvalid => '请输入有效的邮箱地址。';
+
+  @override
+  String get layoutExchangeIcon => '选择图标';
+
+  @override
+  String get layoutExchangeIconInvalid => '请选择8 MB以内的JPG或PNG图片。';
+
+  @override
+  String get layoutExchangeRemoveIcon => '移除图标';
+
+  @override
+  String get layoutExchangeAccept => '确认接收';
+
+  @override
+  String get layoutExchangeAcceptPrompt => '接收此键位模板并加入我的模板？';
+
+  @override
+  String get layoutExchangeAdd => '加入我的模板';
+
+  @override
+  String get layoutExchangeImported => '已加入我的模板。';
+
+  @override
+  String get layoutExchangePublished => '已发布';
+
+  @override
+  String get layoutExchangeRejected => '未通过审核';
+
+  @override
+  String get layoutExchangeShareSubmitted => '分享请求已提交。';
+
+  @override
+  String get layoutExchangeShareLimit => '今日已达1000次分享上限。';
+
+  @override
+  String get layoutExchangeMarketLimit => '今日已达5个商城模板的提交上限。';
+
+  @override
+  String get layoutExchangeMore => '下一页';
+
+  @override
+  String get layoutExchangePrevious => '上一页';
+
+  @override
+  String get layoutExchangeGame => '游戏标准名称';
+
+  @override
+  String get layoutExchangeGameRequired => '请填写游戏标准名称。';
+
+  @override
+  String get layoutExchangeGameFilter => '按游戏筛选';
+
+  @override
+  String get layoutExchangeAllGames => '全部游戏';
+
+  @override
+  String get layoutExchangeSearch => '搜索名称或ID';
+
+  @override
+  String layoutExchangeIdentifier(String id) => '模板ID-$id';
+
+  @override
+  String layoutExchangeEngagement(int uses, int shares) => '${uses}人使用 - ${shares}人接收分享';
 }

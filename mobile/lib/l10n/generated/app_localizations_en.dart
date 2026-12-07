@@ -2396,4 +2396,97 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get touchLayoutConfirmDelete => 'Delete this layout?';
+
+  @override
+  String get layoutExchangeTitle => 'Key layouts';
+
+  @override
+  String get layoutExchangeInbox => 'Inbox';
+
+  @override
+  String get layoutExchangeMarket => 'Marketplace';
+
+  @override
+  String get layoutExchangeMine => 'Submissions';
+
+  @override
+  String get layoutExchangeShare => 'Share by email';
+
+  @override
+  String get layoutExchangePublish => 'Publish to marketplace';
+
+  @override
+  String get layoutExchangeRecipient => 'Recipient’s account email';
+
+  @override
+  String get layoutExchangeDescription => 'Description';
+
+  @override
+  String get layoutExchangeDescriptionLimit => 'Enter up to 300 characters.';
+
+  @override
+  String get layoutExchangeEmailInvalid => 'Enter a valid email address.';
+
+  @override
+  String get layoutExchangeIcon => 'Choose an icon';
+
+  @override
+  String get layoutExchangeIconInvalid => 'Select a JPG or PNG image under 8 MB.';
+
+  @override
+  String get layoutExchangeRemoveIcon => 'Remove icon';
+
+  @override
+  String get layoutExchangeAccept => 'Accept layout';
+
+  @override
+  String get layoutExchangeAcceptPrompt => 'Accept this layout and add it to your account?';
+
+  @override
+  String get layoutExchangeAdd => 'Add to my layouts';
+
+  @override
+  String get layoutExchangeImported => 'Added to your layouts.';
+
+  @override
+  String get layoutExchangePublished => 'Published';
+
+  @override
+  String get layoutExchangeRejected => 'Rejected in review';
+
+  @override
+  String get layoutExchangeShareSubmitted => 'Share request submitted.';
+
+  @override
+  String get layoutExchangeShareLimit => 'You have reached the daily limit of 1,000 shares.';
+
+  @override
+  String get layoutExchangeMarketLimit => 'You have reached the daily limit of five marketplace submissions.';
+
+  @override
+  String get layoutExchangeMore => 'Next page';
+
+  @override
+  String get layoutExchangePrevious => 'Previous page';
+
+  @override
+  String get layoutExchangeGame => 'Official game name';
+
+  @override
+  String get layoutExchangeGameRequired => 'Enter the official name of the game.';
+
+  @override
+  String get layoutExchangeGameFilter => 'Filter by game';
+
+  @override
+  String get layoutExchangeAllGames => 'All games';
+
+  @override
+  String get layoutExchangeSearch => 'Search by name or ID';
+
+  @override
+  String layoutExchangeIdentifier(String id) => 'ID: ${id}';
+
+  @override
+  String layoutExchangeEngagement(int uses, int shares) => '${uses} users - ${shares} accepted shares';
 }

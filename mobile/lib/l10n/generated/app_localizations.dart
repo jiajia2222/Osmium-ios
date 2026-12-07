@@ -4288,6 +4288,38 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete this layout?'**
   String get touchLayoutConfirmDelete;
+
+  String get layoutExchangeTitle;
+  String get layoutExchangeInbox;
+  String get layoutExchangeMarket;
+  String get layoutExchangeMine;
+  String get layoutExchangeShare;
+  String get layoutExchangePublish;
+  String get layoutExchangeRecipient;
+  String get layoutExchangeDescription;
+  String get layoutExchangeDescriptionLimit;
+  String get layoutExchangeEmailInvalid;
+  String get layoutExchangeIcon;
+  String get layoutExchangeIconInvalid;
+  String get layoutExchangeRemoveIcon;
+  String get layoutExchangeAccept;
+  String get layoutExchangeAcceptPrompt;
+  String get layoutExchangeAdd;
+  String get layoutExchangeImported;
+  String get layoutExchangePublished;
+  String get layoutExchangeRejected;
+  String get layoutExchangeShareSubmitted;
+  String get layoutExchangeShareLimit;
+  String get layoutExchangeMarketLimit;
+  String get layoutExchangeMore;
+  String get layoutExchangePrevious;
+  String get layoutExchangeGame;
+  String get layoutExchangeGameRequired;
+  String get layoutExchangeGameFilter;
+  String get layoutExchangeAllGames;
+  String get layoutExchangeSearch;
+  String layoutExchangeIdentifier(String id);
+  String layoutExchangeEngagement(int uses, int shares);
 }
 
 class _AppLocalizationsDelegate

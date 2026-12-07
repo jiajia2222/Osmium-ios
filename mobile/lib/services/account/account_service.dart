@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/layout_exchange.dart';
 import 'package:osmium_mobile/core/models/touch_key_layout.dart';
 import 'package:osmium_mobile/services/storage/secure_storage_service.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
@@ -883,6 +884,7 @@ class AccountService {
     Map<String, dynamic>? body,
     Map<String, String>? extraHeaders,
     AccountRequestScope? scope,
+    bool solveWriteCaptcha = false,
   }) async {
     if (scope != null && scope != requestScope) {
       throw StateError('Account changed');
@@ -915,8 +917,10 @@ class AccountService {
         resp = await sendOnce();
       }
     }
-    final solver = solveReadCaptcha;
-    if (method == 'GET' && resp.statusCode == 202 && solver != null) {
+    final solver = solveAccountCaptcha;
+    if ((method == 'GET' || solveWriteCaptcha) &&
+        resp.statusCode == 202 &&
+        solver != null) {
       final challenge = _parseEnvelope<Object?>(resp, null).challenge;
       if (challenge != null && await solver(challenge) && requestOwner == requestScope) {
         resp = await sendOnce();
@@ -925,7 +929,7 @@ class AccountService {
     return resp;
   }
 
-  Future<bool> Function(AccountChallengeInfo)? solveReadCaptcha;
+  Future<bool> Function(AccountChallengeInfo)? solveAccountCaptcha;
 
   Future<AccountApiResult<TouchLayoutSnapshot>> fetchTouchLayouts(
     AccountRequestScope scope, {
@@ -933,7 +937,7 @@ class AccountService {
   }) {
     final query = Uri(queryParameters: {
       'version': '2',
-      if (cursor != null) 'cursor': cursor,
+      'cursor': ?cursor,
     }).query;
     return _requestTouchLayouts(
       'GET',
@@ -958,13 +962,17 @@ class AccountService {
     suffix: '?id=${Uri.encodeQueryComponent(id)}',
   );
 
-  Future<void> markTouchLayoutUsed(AccountRequestScope scope, String id) async {
+  Future<void> markTouchLayoutUsed(
+    AccountRequestScope scope,
+    String id, {
+    bool recordUsage = false,
+  }) async {
     await _requestTouchLayouts(
       'POST',
       scope,
       (_) => true,
       suffix: '/use',
-      body: {'id': id},
+      body: {'id': id, if (recordUsage) 'record_usage': true},
     );
   }
 
@@ -998,19 +1006,105 @@ class AccountService {
     },
   );
 
+  static const _exchangePath = '/api/account/layout-exchange';
+
+  Future<AccountApiResult<LayoutExchangePage>> fetchLayoutExchange(
+    AccountRequestScope scope,
+    LayoutExchangeView view, {
+    String? cursor,
+    String? search,
+    String? game,
+  }) => _requestScoped(
+    'GET',
+    '$_exchangePath?${Uri(queryParameters: {
+      'view': view.name,
+      'cursor': ?cursor,
+      'q': ?search,
+      'game': ?game,
+    }).query}',
+    scope,
+    LayoutExchangePage.fromJson,
+  );
+
+  Future<AccountApiResult<LayoutGamePage>> fetchLayoutGames(
+    AccountRequestScope scope, {
+    String? cursor,
+    String? search,
+  }) => _requestScoped(
+    'GET',
+    '$_exchangePath?${Uri(queryParameters: {
+      'view': 'games',
+      'cursor': ?cursor,
+      'q': ?search,
+    }).query}',
+    scope,
+    LayoutGamePage.fromJson,
+  );
+
+  Future<AccountApiResult<LayoutExchangeItem>> fetchLayoutExchangeItem(
+    AccountRequestScope scope,
+    LayoutExchangeView view,
+    String id,
+  ) => _requestScoped(
+    'GET',
+    '$_exchangePath?${Uri(queryParameters: {'view': view.name, 'id': id}).query}',
+    scope,
+    LayoutExchangeItem.fromJson,
+  );
+
+  Future<AccountApiResult<Map<String, dynamic>>> submitExchangedLayout(
+    AccountRequestScope scope,
+    Map<String, dynamic> submission,
+  ) => _requestScoped(
+    'POST',
+    '$_exchangePath/submit',
+    scope,
+    (data) => data,
+    body: submission,
+    solveWriteCaptcha: true,
+  );
+
+  Future<AccountApiResult<String>> importExchangedLayout(
+    AccountRequestScope scope,
+    LayoutExchangeView view,
+    String id,
+  ) => _requestScoped(
+    'POST',
+    '$_exchangePath/import',
+    scope,
+    (data) => data['id'] as String,
+    body: {'view': view.name, 'id': id},
+  );
+
   Future<AccountApiResult<T>> _requestTouchLayouts<T>(
     String method,
     AccountRequestScope scope,
     T Function(Map<String, dynamic>) decode, {
     Map<String, dynamic>? body,
     String suffix = '',
+  }) => _requestScoped(
+    method,
+    '/api/account/touch-layouts$suffix',
+    scope,
+    decode,
+    body: body,
+  );
+
+  Future<AccountApiResult<T>> _requestScoped<T>(
+    String method,
+    String path,
+    AccountRequestScope scope,
+    T Function(Map<String, dynamic>) decode, {
+    Map<String, dynamic>? body,
+    bool solveWriteCaptcha = false,
   }) async {
     try {
       final response = await _sendAuthed(
         method,
-        '/api/account/touch-layouts$suffix',
+        path,
         body: body,
         scope: scope,
+        solveWriteCaptcha: solveWriteCaptcha,
       );
       if (scope != requestScope) {
         return AccountApiResult<T>(ok: false, httpStatusCode: 401);
