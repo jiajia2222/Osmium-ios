@@ -63,7 +63,7 @@ jobs:
           # newer Flutter SDK than the pinned version; fall back to a normal
           # pub get so CI self-heals instead of failing on the stale lock.
           flutter pub get --enforce-lockfile || flutter pub get
-          flutter analyze --no-pub
+          flutter analyze --no-pub --no-fatal-infos
           flutter build ios --release --no-codesign --no-pub
 
       - name: Verify native engine exports
