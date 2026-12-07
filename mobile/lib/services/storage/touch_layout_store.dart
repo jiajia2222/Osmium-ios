@@ -114,7 +114,6 @@ class TouchLayoutConfig {
   final bool gameMode;
 
   static const int formatVersion = 1;
-  static const int _maxNameLength = 48;
   static const int _maxLabelLength = 32;
 
   static const String _errNotObject = 'Config is not a JSON object';
@@ -172,7 +171,7 @@ class TouchLayoutConfig {
       if (!builtIn) saved++;
       presets.add(
         preset.copyWith(
-          name: _clip(preset.name, _maxNameLength),
+          name: _clip(preset.name, TouchLayoutPreset.maxNameLength),
           builtIn: builtIn,
           buttons: [
             for (final button in preset.buttons.take(

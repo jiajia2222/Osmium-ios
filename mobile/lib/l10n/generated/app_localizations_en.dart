@@ -544,6 +544,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pointerSize => 'Pointer size';
 
   @override
+  String get pointerSizeSource => 'Size source';
+
+  @override
+  String get pointerSizeHost => 'Host size';
+
+  @override
+  String get pointerSizeController => 'Controller size';
+
+  @override
   String get magnifier => 'Magnifier';
 
   @override
@@ -738,6 +747,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reconnect => 'Reconnect';
 
   @override
+  String get weakNetworkNotice =>
+      'Unstable network. Video and input may be delayed.';
+
+  @override
   String failureTitle(Object title) {
     return '$title failed';
   }
@@ -764,12 +777,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deviceIdOffline(Object id) {
-    return '$id · Offline';
+    return '$id | Offline';
   }
 
   @override
   String deviceIdControlled(Object id) {
-    return '$id · In session';
+    return '$id | In session';
   }
 
   @override
@@ -844,6 +857,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmRemoteRestart => 'Confirm remote restart';
+
+  @override
+  String get remoteUpdate => 'Update remotely';
+
+  @override
+  String confirmRemoteUpdateBody(Object device) {
+    return 'Check for and install the latest available version on $device? The device will go offline during the update.';
+  }
+
+  @override
+  String get remoteUpdateStarted => 'The device has started updating.';
+
+  @override
+  String get remoteUpdateCurrent =>
+      'The device is already running the latest available version.';
+
+  @override
+  String get remoteUpdateBusy =>
+      'The device is busy. Try again when it is idle.';
+
+  @override
+  String get remoteUpdateUnavailable =>
+      'The device is offline or does not support remote updates.';
+
+  @override
+  String get remoteUpdateUnconfirmed =>
+      'The device did not confirm the request. Check its status again in a moment.';
+
+  @override
+  String get remoteUpdateFailed =>
+      'The remote update could not be started. Try again later.';
 
   @override
   String get confirmRemoteShutdown => 'Confirm remote shutdown';
@@ -1552,7 +1596,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lastUsedSuffix(Object time) {
-    return ' · Last used $time';
+    return ' | Last used $time';
   }
 
   @override
@@ -1933,6 +1977,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get remoteControlIsDisabledOnTheTargetDevice =>
       'Remote control is disabled on the target device';
+
+  @override
+  String get incompatibleRemoteVersions =>
+      'The two devices use incompatible Osmium versions. Update Osmium on both devices and try again.';
 
   @override
   String get youCanTConnectToThisDeviceItself =>
@@ -2333,6 +2381,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get theHostRefusedTheTransfer => 'The host refused the transfer';
 
   @override
+  String get transferTimedOut => 'Transfer timed out';
+
+  @override
+  String fileTooLarge(int maxMb) {
+    return 'File is too large (max $maxMb MB)';
+  }
+
+  @override
+  String get couldnTReadSelectedFile => 'Couldn\'t read the selected file';
+
+  @override
+  String get hostDisabledFileTransfer =>
+      'File transfer is disabled on the host';
+
+  @override
+  String get receiverFailedToSaveFile => 'The host couldn\'t save the file';
+
+  @override
+  String get grantStorageAccess => 'Please grant file access permission';
+
+  @override
   String get sessionEnded => 'Session ended';
 
   @override
@@ -2345,7 +2414,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String touchLayoutLimit(int limit) => 'You can save up to $limit layouts.';
+  String touchLayoutLimit(int limit) {
+    return 'You can save up to $limit layouts.';
+  }
 
   @override
   String get touchLayoutTooLarge => 'Each layout must fit within 16 KB.';
@@ -2398,6 +2469,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get touchLayoutConfirmDelete => 'Delete this layout?';
 
   @override
+  String get touchEditorBlank => 'New blank layout';
+
+  @override
+  String get touchEditorCopyAndEdit => 'Make a copy and edit';
+
+  @override
+  String get touchEditorDiscard => 'Discard unsaved edits?';
+
+  @override
+  String get touchEditorDiscardAction => 'Discard';
+
+  @override
+  String touchEditorNameLength(int max) {
+    return 'Enter a name with 1 to $max characters.';
+  }
+
+  @override
+  String get touchToolbarMove => 'Drag toolbar';
+
+  @override
+  String get touchToolbarExpand => 'Expand toolbar';
+
+  @override
+  String get touchToolbarCollapse => 'Collapse toolbar';
+
+  @override
   String get layoutExchangeTitle => 'Key layouts';
 
   @override
@@ -2431,7 +2528,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeIcon => 'Choose an icon';
 
   @override
-  String get layoutExchangeIconInvalid => 'Select a JPG or PNG image under 8 MB.';
+  String get layoutExchangeIconInvalid =>
+      'Select a JPG or PNG image under 8 MB.';
 
   @override
   String get layoutExchangeRemoveIcon => 'Remove icon';
@@ -2440,7 +2538,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeAccept => 'Accept layout';
 
   @override
-  String get layoutExchangeAcceptPrompt => 'Accept this layout and add it to your account?';
+  String get layoutExchangeAcceptPrompt =>
+      'Accept this layout and add it to your account?';
 
   @override
   String get layoutExchangeAdd => 'Add to my layouts';
@@ -2458,10 +2557,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeShareSubmitted => 'Share request submitted.';
 
   @override
-  String get layoutExchangeShareLimit => 'You have reached the daily limit of 1,000 shares.';
+  String get layoutExchangeShareLimit =>
+      'You have reached the daily limit of 1,000 shares.';
 
   @override
-  String get layoutExchangeMarketLimit => 'You have reached the daily limit of five marketplace submissions.';
+  String get layoutExchangeMarketLimit =>
+      'You have reached the daily limit of five marketplace submissions.';
 
   @override
   String get layoutExchangeMore => 'Next page';
@@ -2473,7 +2574,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeGame => 'Official game name';
 
   @override
-  String get layoutExchangeGameRequired => 'Enter the official name of the game.';
+  String get layoutExchangeGameRequired =>
+      'Enter the official name of the game.';
 
   @override
   String get layoutExchangeGameFilter => 'Filter by game';
@@ -2485,8 +2587,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeSearch => 'Search by name or ID';
 
   @override
-  String layoutExchangeIdentifier(String id) => 'ID: ${id}';
+  String layoutExchangeIdentifier(String id) {
+    return 'ID: $id';
+  }
 
   @override
-  String layoutExchangeEngagement(int uses, int shares) => '${uses} users - ${shares} accepted shares';
+  String layoutExchangeEngagement(int uses, int shares) {
+    return '$uses users - $shares accepted shares';
+  }
 }

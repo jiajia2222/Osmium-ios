@@ -17,7 +17,14 @@ namespace osmium::audio
     inline int TargetBufferMs(double jitterUs, double lateBurstUs)
     {
         return static_cast<int>(std::clamp(std::ceil(std::max(jitterUs * 0.003 + 20.0,
-            lateBurstUs * 0.00075 + 22.0)), 24.0, 90.0));
+            lateBurstUs * 0.00075 + 22.0)), 24.0, 118.0));
+    }
+
+    inline uint64_t GapWaitUs(double jitterUs, double lateBurstUs)
+    {
+        return static_cast<uint64_t>(std::clamp(
+            std::max(jitterUs * 2.5 + 17'000.0, lateBurstUs * 0.7 + 20'000.0),
+            27'000.0, 86'000.0));
     }
 
     inline int BacklogWindowMs(int targetBufferMs)
@@ -30,7 +37,7 @@ namespace osmium::audio
     {
         if (!captureUs || !videoRenderUs || nowUs < videoRenderUs || nowUs - videoRenderUs > 500'000) return false;
         const auto latenessUs = static_cast<int64_t>(nowUs) - static_cast<int64_t>(captureUs) - videoOffsetUs;
-        return latenessUs > std::max<int64_t>(95'000, targetBufferUs + 38'000);
+        return latenessUs > std::max<int64_t>(105'000, targetBufferUs + 58'000);
     }
 
     template<typename Queue>

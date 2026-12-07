@@ -280,6 +280,7 @@ namespace
     {
         RaiseThreadPriority(-10);
         uint64_t lastPingMs = 0;
+        uint64_t lastMuxAudioPingMs = 0;
         uint64_t lastReportedRttSeq = 0;
         uint64_t lastStatsMs = MobileTransport::NowMillis();
         uint64_t lastStalePurgeMs = lastStatsMs;
@@ -341,6 +342,21 @@ namespace
                 ping.timestampUs = MobileTransport::NowMicros();
                 ctx->transport->SendEncrypted(osmium::proto::AppPacketType::Ping, &ping, sizeof(ping));
                 lastPingMs = nowMs;
+            }
+
+            if (!ctx->audioTransport.load(std::memory_order_acquire) &&
+                nowMs - lastMuxAudioPingMs >= 300ULL)
+            {
+                lastMuxAudioPingMs = nowMs;
+                uint16_t lossPermille = 0, jitterMs = 0, bufferMs = 0;
+                ctx->audio.GetAudioTelemetry(lossPermille, jitterMs, bufferMs);
+                osmium::proto::AudioPingPongPayload report{};
+                report.hdr.flags = osmium::proto::kAudioPingFlagHasTelemetry;
+                report.hdr.reserved = jitterMs;
+                report.clientTimeUs = MobileTransport::NowMicros();
+                report.audioLossPermille = lossPermille;
+                report.playoutBufferMs = bufferMs;
+                ctx->transport->SendEncrypted(osmium::proto::AppPacketType::AudioPing, &report, sizeof(report));
             }
 
             // Update 1-second stats window
@@ -501,6 +517,19 @@ namespace
                         }
                     }
                 }
+                else if (type == osmium::proto::AppPacketType::AudioPong &&
+                         plain.size() >= sizeof(osmium::proto::AudioPingPongPayload))
+                {
+                    const auto* pong = reinterpret_cast<const osmium::proto::AudioPingPongPayload*>(plain.data());
+                    const uint64_t nowUs = MobileTransport::NowMicros();
+                    if (nowUs >= pong->clientTimeUs && pong->hostTimeUs > 0)
+                    {
+                        const uint64_t rttUs = nowUs - pong->clientTimeUs;
+                        const auto offset = static_cast<int64_t>(pong->clientTimeUs + rttUs / 2) -
+                            static_cast<int64_t>(pong->hostTimeUs);
+                        ctx->audio.RecordClockOffset(offset, static_cast<uint32_t>(std::min<uint64_t>(rttUs, UINT32_MAX)));
+                    }
+                }
                 else if (type == osmium::proto::AppPacketType::AudioFrame &&
                          plain.size() >= sizeof(osmium::proto::AudioFrameHeader))
                 {
@@ -519,6 +548,8 @@ namespace
                                 redPtr = plain.data() + primaryEnd;
                                 redLen = hdr->redundantBytes;
                             }
+                            const auto earlierBytes = redLen > 0
+                                ? osmium::proto::EarlierAudioRepairBytes(*hdr, plain.size()) : uint16_t{0};
                             ctx->audio.PushOpusFrame(
                                 plain.data() + sizeof(osmium::proto::AudioFrameHeader),
                                 hdr->payloadBytes,
@@ -529,7 +560,9 @@ namespace
                                 hdr->captureTimeUs,
                                 hdr->hdr.flags,
                                 redPtr,
-                                redLen);
+                                redLen,
+                                earlierBytes ? plain.data() + primaryEnd + redLen : nullptr,
+                                earlierBytes);
                         }
                     }
                 }
@@ -627,6 +660,8 @@ namespace
                                 redPtr = plain.data() + primaryEnd;
                                 redLen = hdr->redundantBytes;
                             }
+                            const auto earlierBytes = redLen > 0
+                                ? osmium::proto::EarlierAudioRepairBytes(*hdr, plain.size()) : uint16_t{0};
                             ctx->audio.PushOpusFrame(
                                 plain.data() + sizeof(osmium::proto::AudioFrameHeader),
                                 hdr->payloadBytes,
@@ -637,7 +672,9 @@ namespace
                                 hdr->captureTimeUs,
                                 hdr->hdr.flags,
                                 redPtr,
-                                redLen);
+                                redLen,
+                                earlierBytes ? plain.data() + primaryEnd + redLen : nullptr,
+                                earlierBytes);
                         }
                     }
                 }

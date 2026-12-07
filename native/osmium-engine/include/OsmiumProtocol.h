@@ -120,6 +120,7 @@ namespace osmium::proto
     constexpr uint8_t kAudioFlagStreamStart = 0x01;
     constexpr uint8_t kAudioFlagSilenceEnd = 0x02;
     constexpr uint8_t kAudioFlagHasPrevRedundant = 0x04;
+    constexpr uint8_t kAudioFlagHasEarlierRedundant = 0x08;
 
     constexpr uint8_t kAudioCodecFlagOpusAudioMode = 0x01;
 
@@ -248,7 +249,7 @@ namespace osmium::proto
         uint16_t sampleCount;
         uint16_t payloadBytes;
         uint16_t redundantBytes;
-        uint16_t reserved2;
+        uint16_t earlierBytes;
     };
 
     struct AudioPingPongPayload
@@ -497,6 +498,17 @@ namespace osmium::proto
 
 #pragma pack(pop)
 
+    constexpr int kMaxAudioOpusBytes = 1080;
+    static_assert(kMaxAudioOpusBytes + sizeof(AudioFrameHeader) + sizeof(EncryptedFrameHeader) + 48 <= 1200);
+
+    inline uint16_t EarlierAudioRepairBytes(const AudioFrameHeader& frame, size_t packetBytes)
+    {
+        if ((frame.hdr.flags & kAudioFlagHasEarlierRedundant) == 0 || frame.redundantBytes == 0)
+            return 0;
+        const auto end = sizeof(AudioFrameHeader) + frame.payloadBytes + frame.redundantBytes;
+        return end <= packetBytes && frame.earlierBytes <= packetBytes - end ? frame.earlierBytes : 0;
+    }
+
     constexpr size_t kMaxVideoChunkPayload = 1240;
     constexpr size_t kMaxLanVideoChunkPayload = 1380;
     constexpr size_t kMaxWanVideoChunkPayload = 1072;
@@ -533,6 +545,7 @@ namespace osmium::proto
         case AppPacketType::ControlVideoParams:
         case AppPacketType::ControlMouseMode:
         case AppPacketType::ControlTextFocus:
+        case AppPacketType::AudioControl:
         case AppPacketType::ControlVirtualAudio:
         case AppPacketType::ControlSystemAction:
         case AppPacketType::HostTextFocus:

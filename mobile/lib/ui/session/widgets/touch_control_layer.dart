@@ -66,6 +66,7 @@ class TouchControlLayer extends StatefulWidget {
     this.cursorScale = 1.0,
     required this.magnifierEnabled,
     this.showPrecisionDock = true,
+    this.onClosePrecisionDock,
     this.precisionDockBoundsKey,
     this.pinchZoomEnabled = true,
     this.displayMode = DisplayMode.fit,
@@ -85,6 +86,7 @@ class TouchControlLayer extends StatefulWidget {
   final double cursorScale;
   final bool magnifierEnabled;
   final bool showPrecisionDock;
+  final VoidCallback? onClosePrecisionDock;
   final GlobalKey? precisionDockBoundsKey;
   final bool pinchZoomEnabled;
 
@@ -113,6 +115,9 @@ class TouchControlLayerState extends State<TouchControlLayer>
   bool _zoomBadgeVisible = false;
   Timer? _zoomBadgeTimer;
   static const Duration _zoomBadgeHold = Duration(seconds: 3);
+
+  // Persistent alignment for the draggable floating virtual mouse (Image 5).
+  static Alignment _virtualMouseAlign = const Alignment(0.86, 0.88);
 
   // How far the picture is raised to keep the host caret above a keyboard.
   double _lift = 0.0;
@@ -1382,6 +1387,10 @@ class TouchControlLayerState extends State<TouchControlLayer>
   @override
   Widget build(BuildContext context) {
     _buildCount++;
+    final androidPrecisionMouse =
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        widget.controlMode == ControlMode.precisionMouse;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1432,22 +1441,24 @@ class TouchControlLayerState extends State<TouchControlLayer>
             ValueListenableBuilder<int>(
               valueListenable: widget.signals.cursorShape,
               builder: (_, shape, child) => MouseRegion(
-                cursor: switch (shape) {
-                  0 => SystemMouseCursors.none,
-                  32513 => SystemMouseCursors.text,
-                  32514 => SystemMouseCursors.wait,
-                  32515 => SystemMouseCursors.precise,
-                  32642 => SystemMouseCursors.resizeUpLeftDownRight,
-                  32643 => SystemMouseCursors.resizeUpRightDownLeft,
-                  32644 => SystemMouseCursors.resizeLeftRight,
-                  32645 => SystemMouseCursors.resizeUpDown,
-                  32646 => SystemMouseCursors.move,
-                  32648 => SystemMouseCursors.forbidden,
-                  32649 => SystemMouseCursors.click,
-                  32650 => SystemMouseCursors.progress,
-                  32651 => SystemMouseCursors.help,
-                  _ => SystemMouseCursors.basic,
-                },
+                cursor: androidPrecisionMouse
+                    ? SystemMouseCursors.none
+                    : switch (shape) {
+                      0 => SystemMouseCursors.none,
+                      32513 => SystemMouseCursors.text,
+                      32514 => SystemMouseCursors.wait,
+                      32515 => SystemMouseCursors.precise,
+                      32642 => SystemMouseCursors.resizeUpLeftDownRight,
+                      32643 => SystemMouseCursors.resizeUpRightDownLeft,
+                      32644 => SystemMouseCursors.resizeLeftRight,
+                      32645 => SystemMouseCursors.resizeUpDown,
+                      32646 => SystemMouseCursors.move,
+                      32648 => SystemMouseCursors.forbidden,
+                      32649 => SystemMouseCursors.click,
+                      32650 => SystemMouseCursors.progress,
+                      32651 => SystemMouseCursors.help,
+                      _ => SystemMouseCursors.basic,
+                    },
                 child: child!,
               ),
               child: Listener(
@@ -1466,15 +1477,19 @@ class TouchControlLayerState extends State<TouchControlLayer>
             if (widget.controlMode == ControlMode.precisionMouse)
               IgnorePointer(
                 child: RepaintBoundary(
-                  child: CustomPaint(
-                    size: viewport,
-                    painter: _PrecisionCursorPainter(
-                      norm: _cursorNorm,
-                      rectOf: () => _computeVideoRect(viewport),
-                      scale: widget.cursorScale,
-                      dragging: _precisionDragging,
-                      loupe: _loupe,
-                      repaint: _cursorRepaint,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: widget.signals.showsControllerCursor,
+                    builder: (_, drawArrow, _) => CustomPaint(
+                      size: viewport,
+                      painter: _PrecisionCursorPainter(
+                        norm: _cursorNorm,
+                        rectOf: () => _computeVideoRect(viewport),
+                        scale: widget.cursorScale,
+                        drawArrow: drawArrow,
+                        dragging: _precisionDragging,
+                        loupe: _loupe,
+                        repaint: _cursorRepaint,
+                      ),
                     ),
                   ),
                 ),
@@ -1562,32 +1577,68 @@ class TouchControlLayerState extends State<TouchControlLayer>
               ),
             ),
 
-            // Precision mouse quick action dock (Left / Drag / Right / Scroll)
+            // Floating draggable virtual mouse overlay (Image 5)
             if (widget.controlMode == ControlMode.precisionMouse &&
                 widget.showPrecisionDock)
-              Positioned(
-                key: TouchControlLayer.precisionDockKey,
-                bottom: MediaQuery.paddingOf(context).bottom + 14,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: _PrecisionMouseDock(
-                    key: widget.precisionDockBoundsKey,
-                    dragging: _precisionDragging,
-                    onLeftClick: () =>
-                        _click(viewport, right: false, at: Offset.zero),
-                    onToggleDrag: _togglePrecisionDrag,
-                    onRightClick: () =>
-                        _click(viewport, right: true, at: Offset.zero),
-                    onWheelUp: () => widget.controller.sendMouseWheel(dy: 120),
-                    onWheelDown: () =>
-                        widget.controller.sendMouseWheel(dy: -120),
-                  ),
-                ),
-              ),
+              _buildFloatingVirtualMouse(context, viewport),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildFloatingVirtualMouse(BuildContext context, Size viewport) {
+    final pad = MediaQuery.paddingOf(context);
+    const margin = 12.0;
+    final minLeft = pad.left + margin;
+    final minTop = pad.top + margin;
+    final freeW = math.max(
+      0.0,
+      viewport.width -
+          pad.left -
+          pad.right -
+          margin * 2 -
+          _FloatingVirtualMouse.totalWidth,
+    );
+    final freeH = math.max(
+      0.0,
+      viewport.height -
+          pad.top -
+          pad.bottom -
+          margin * 2 -
+          _FloatingVirtualMouse.totalHeight,
+    );
+    final left = minLeft + (_virtualMouseAlign.x + 1) / 2 * freeW;
+    final top = minTop + (_virtualMouseAlign.y + 1) / 2 * freeH;
+
+    return Positioned(
+      key: TouchControlLayer.precisionDockKey,
+      left: left,
+      top: top,
+      child: _FloatingVirtualMouse(
+        key: widget.precisionDockBoundsKey,
+        dragging: _precisionDragging,
+        onLeftClick: () => _click(viewport, right: false, at: Offset.zero),
+        onToggleDrag: _togglePrecisionDrag,
+        onRightClick: () => _click(viewport, right: true, at: Offset.zero),
+        onWheelUp: () => widget.controller.sendMouseWheel(dy: 120),
+        onWheelDown: () => widget.controller.sendMouseWheel(dy: -120),
+        onClose: widget.onClosePrecisionDock,
+        onDragBody: (delta) {
+          setState(() {
+            _virtualMouseAlign = Alignment(
+              freeW > 0
+                  ? (_virtualMouseAlign.x + delta.dx * 2 / freeW)
+                      .clamp(-1.0, 1.0)
+                  : _virtualMouseAlign.x,
+              freeH > 0
+                  ? (_virtualMouseAlign.y + delta.dy * 2 / freeH)
+                      .clamp(-1.0, 1.0)
+                  : _virtualMouseAlign.y,
+            );
+          });
+        },
+      ),
     );
   }
 
@@ -1595,8 +1646,15 @@ class TouchControlLayerState extends State<TouchControlLayer>
       _normToViewport(_cursorNorm.value, _computeVideoRect(viewport));
 }
 
-class _PrecisionMouseDock extends StatelessWidget {
-  const _PrecisionMouseDock({
+/// Draggable floating pale-blue virtual mouse matching Image 5:
+/// - Upper-left zone: Left click
+/// - Upper-right zone: Right click
+/// - Center upper capsule (▲ / ▼): tap or drag vertically to scroll wheel
+/// - Center midline `=` square: toggle left-button drag lock (cobalt blue when active)
+/// - Lower palm area: drag to reposition the virtual mouse anywhere on screen
+/// - Floating dark circular `×` button to the upper-right to dismiss
+class _FloatingVirtualMouse extends StatefulWidget {
+  const _FloatingVirtualMouse({
     super.key,
     required this.dragging,
     required this.onLeftClick,
@@ -1604,7 +1662,16 @@ class _PrecisionMouseDock extends StatelessWidget {
     required this.onRightClick,
     required this.onWheelUp,
     required this.onWheelDown,
+    required this.onDragBody,
+    this.onClose,
   });
+
+  static const double bodyWidth = 104;
+  static const double bodyHeight = 140;
+  static const double closeSize = 26;
+  static const double closeGap = 8;
+  static const double totalWidth = bodyWidth + closeGap + closeSize;
+  static const double totalHeight = bodyHeight;
 
   final bool dragging;
   final VoidCallback onLeftClick;
@@ -1612,141 +1679,338 @@ class _PrecisionMouseDock extends StatelessWidget {
   final VoidCallback onRightClick;
   final VoidCallback onWheelUp;
   final VoidCallback onWheelDown;
+  final ValueChanged<Offset> onDragBody;
+  final VoidCallback? onClose;
+
+  @override
+  State<_FloatingVirtualMouse> createState() => _FloatingVirtualMouseState();
+}
+
+class _FloatingVirtualMouseState extends State<_FloatingVirtualMouse> {
+  double _wheelAccum = 0;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(9),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x4D000000),
-            blurRadius: 16,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
-        child: BackdropFilter(
-          filter: OsmiumGlass.filter(18),
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            decoration: BoxDecoration(
-              color: const Color(0x750E121B),
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                color: OsmiumColors.sessionGlassBorder,
-                width: 0.8,
+    const stroke = OsmiumColors.virtualMouseStroke;
+    const fill = OsmiumColors.virtualMouseFill;
+    const innerFill = Color(0xFFF6F9FE);
+    const radius = BorderRadius.vertical(
+      top: Radius.circular(36),
+      bottom: Radius.circular(30),
+    );
+
+    return SizedBox(
+      width: _FloatingVirtualMouse.totalWidth,
+      height: _FloatingVirtualMouse.totalHeight,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Mouse silhouette body
+          Positioned(
+            left: 0,
+            top: 0,
+            width: _FloatingVirtualMouse.bodyWidth,
+            height: _FloatingVirtualMouse.bodyHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: radius,
+                border: Border.all(color: stroke, width: 1.6),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x38000000),
+                    blurRadius: 14,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  children: [
+                    // Upper left & right mouse buttons + center vertical hairline
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 76,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label: context.l10n.shortMouseLeft,
+                              child: _MouseHalfButton(
+                                onTap: widget.onLeftClick,
+                              ),
+                            ),
+                          ),
+                          Container(width: 1.4, color: stroke),
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label: context.l10n.shortMouseRight,
+                              child: _MouseHalfButton(
+                                onTap: widget.onRightClick,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Midline horizontal divider
+                    Positioned(
+                      top: 76,
+                      left: 0,
+                      right: 0,
+                      child: Container(height: 1.4, color: stroke),
+                    ),
+
+                    // Lower palm area — drag to move the floating mouse
+                    Positioned(
+                      top: 77.4,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanUpdate: (details) =>
+                            widget.onDragBody(details.delta),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+
+                    // Center upper vertical scroll wheel capsule (▲ / ▼)
+                    Positioned(
+                      top: 12,
+                      left: (_FloatingVirtualMouse.bodyWidth - 26) / 2,
+                      width: 26,
+                      height: 46,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onVerticalDragStart: (_) => _wheelAccum = 0,
+                        onVerticalDragUpdate: (d) {
+                          _wheelAccum += d.delta.dy;
+                          const step = 16.0;
+                          while (_wheelAccum <= -step) {
+                            _wheelAccum += step;
+                            widget.onWheelUp();
+                          }
+                          while (_wheelAccum >= step) {
+                            _wheelAccum -= step;
+                            widget.onWheelDown();
+                          }
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: innerFill,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: stroke, width: 1.5),
+                          ),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: widget.onWheelUp,
+                                  child: const Center(
+                                    child: CustomPaint(
+                                      size: Size(9, 6),
+                                      painter: _ScrollTrianglePainter(
+                                        up: true,
+                                        color: stroke,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: widget.onWheelDown,
+                                  child: const Center(
+                                    child: CustomPaint(
+                                      size: Size(9, 6),
+                                      painter: _ScrollTrianglePainter(
+                                        up: false,
+                                        color: stroke,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Center midline `=` drag-lock toggle square
+                    Positioned(
+                      top: 76 - 14,
+                      left: (_FloatingVirtualMouse.bodyWidth - 28) / 2,
+                      width: 28,
+                      height: 28,
+                      child: Semantics(
+                        button: true,
+                        label: widget.dragging
+                            ? context.l10n.dragging
+                            : context.l10n.drag,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onToggleDrag,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 120),
+                            decoration: BoxDecoration(
+                              color: widget.dragging
+                                  ? OsmiumColors.brandLight
+                                  : innerFill,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: widget.dragging
+                                    ? OsmiumColors.brandLight
+                                    : stroke,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 2,
+                                    decoration: BoxDecoration(
+                                      color: widget.dragging
+                                          ? Colors.white
+                                          : stroke,
+                                      borderRadius: BorderRadius.circular(1),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3.5),
+                                  Container(
+                                    width: 10,
+                                    height: 2,
+                                    decoration: BoxDecoration(
+                                      color: widget.dragging
+                                          ? Colors.white
+                                          : stroke,
+                                      borderRadius: BorderRadius.circular(1),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _DockBtn(label: context.l10n.shortMouseLeft, onTap: onLeftClick),
-                _DockDivider(),
-                _DockBtn(
-                  label: dragging ? context.l10n.dragging : context.l10n.drag,
-                  active: dragging,
-                  onTap: onToggleDrag,
+          ),
+
+          // Floating circular dark translucent close `×` button beside top-right
+          if (widget.onClose != null)
+            Positioned(
+              right: 0,
+              top: 16,
+              width: _FloatingVirtualMouse.closeSize,
+              height: _FloatingVirtualMouse.closeSize,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onClose,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0x6E000000),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 0.8,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
-                _DockDivider(),
-                _DockBtn(label: context.l10n.shortMouseRight, onTap: onRightClick),
-                _DockDivider(),
-                _DockIconBtn(
-                  icon: Icons.keyboard_arrow_up_rounded,
-                  onTap: onWheelUp,
-                ),
-                _DockIconBtn(
-                  icon: Icons.keyboard_arrow_down_rounded,
-                  onTap: onWheelDown,
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _DockBtn extends StatelessWidget {
-  const _DockBtn({
-    required this.label,
-    required this.onTap,
-    this.active = false,
-  });
+class _MouseHalfButton extends StatefulWidget {
+  const _MouseHalfButton({required this.onTap});
 
-  final String label;
   final VoidCallback onTap;
-  final bool active;
+
+  @override
+  State<_MouseHalfButton> createState() => _MouseHalfButtonState();
+}
+
+class _MouseHalfButtonState extends State<_MouseHalfButton> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active
-              ? OsmiumColors.accentOnGlass.withValues(alpha: 0.22)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: OsmiumTheme.fontFamily,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: active
-                ? OsmiumColors.accentOnGlass
-                : Colors.white.withValues(alpha: 0.92),
-          ),
-        ),
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        color: _pressed
+            ? OsmiumColors.brandLight.withValues(alpha: 0.22)
+            : Colors.transparent,
       ),
     );
   }
 }
 
-class _DockIconBtn extends StatelessWidget {
-  const _DockIconBtn({required this.icon, required this.onTap});
+class _ScrollTrianglePainter extends CustomPainter {
+  const _ScrollTrianglePainter({required this.up, required this.color});
 
-  final IconData icon;
-  final VoidCallback onTap;
+  final bool up;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: Icon(
-          icon,
-          size: 19,
-          color: Colors.white.withValues(alpha: 0.88),
-        ),
-      ),
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    if (up) {
+      path
+        ..moveTo(size.width / 2, 0)
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+    } else {
+      path
+        ..moveTo(0, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width / 2, size.height)
+        ..close();
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
     );
   }
-}
 
-class _DockDivider extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 0.8,
-      height: 16,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      color: Colors.white.withValues(alpha: 0.14),
-    );
-  }
+  bool shouldRepaint(_ScrollTrianglePainter old) =>
+      old.up != up || old.color != color;
 }
 
 class _PrecisionCursorPainter extends CustomPainter {
@@ -1754,6 +2018,7 @@ class _PrecisionCursorPainter extends CustomPainter {
     required this.norm,
     required this.rectOf,
     required this.scale,
+    required this.drawArrow,
     required this.dragging,
     required this.loupe,
     super.repaint,
@@ -1762,6 +2027,7 @@ class _PrecisionCursorPainter extends CustomPainter {
   final ValueListenable<Offset> norm;
   final Rect Function() rectOf;
   final double scale;
+  final bool drawArrow;
   final bool dragging;
   final Animation<double> loupe;
 
@@ -1813,6 +2079,8 @@ class _PrecisionCursorPainter extends CustomPainter {
       );
     }
 
+    if (!drawArrow) return;
+
     // Crisp classic Windows-style high-contrast cursor arrow
     canvas.save();
     canvas.translate(position.dx, position.dy);
@@ -1849,6 +2117,7 @@ class _PrecisionCursorPainter extends CustomPainter {
       oldDelegate.norm != norm ||
       oldDelegate.rectOf != rectOf ||
       oldDelegate.scale != scale ||
+      oldDelegate.drawArrow != drawArrow ||
       oldDelegate.dragging != dragging ||
       oldDelegate.loupe != loupe;
 }

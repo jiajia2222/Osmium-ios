@@ -131,7 +131,7 @@ class RelayNodeInfo {
         parts.add(v);
       }
     }
-    final location = parts.isNotEmpty ? parts.join(' · ') : read('country');
+    final location = parts.isNotEmpty ? parts.join(' | ') : read('country');
     return RelayNodeInfo(
       label: read('label'),
       location: location,
@@ -1331,7 +1331,6 @@ class SignalingClient {
       payload['audioCandidates'] = parsedAudio;
       payload['transportCaps'] = const [
         'kcp-v1',
-        'audio-sep-v2',
         'community-relay-v2',
         'community-relay-queue',
         'community-relay-quality-v1',
@@ -1361,7 +1360,6 @@ class SignalingClient {
       'audioCandidates': parsedAudio,
       'transportCaps': const [
         'kcp-v1',
-        'audio-sep-v2',
         'community-relay-v2',
         'community-relay-queue',
         'community-relay-quality-v1',

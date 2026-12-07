@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,15 +5,17 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
-import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
-enum KeyboardOverlayMode { none, systemIme, pcFull }
+enum KeyboardOverlayMode { none, systemIme, shortcuts, pcFull }
 
-/// Sticky modifier key bar + direct system IME bridge (with opt-in staging box)
-/// + translucent PC keyboard.
+/// 3-tab dark keyboard bottom sheet matching Image 6:
+/// Top bar ("输入法" | "快捷键" | "电脑键盘" + circular close button),
+/// modifier bar ("组合键模式" checkbox + Ctrl / Shift / Alt / Win),
+/// and swipeable 2-page PC keyboard grid with pill page indicators.
 class VirtualKeyboardOverlay extends StatefulWidget {
   const VirtualKeyboardOverlay({
     super.key,
@@ -29,9 +30,6 @@ class VirtualKeyboardOverlay extends StatefulWidget {
   final double opacity;
   final RemoteSessionController controller;
   final ValueChanged<KeyboardOverlayMode> onModeChanged;
-
-  /// How much of the bar currently shows above the system IME (or the screen
-  /// bottom), for floating pieces that keep clear of it.
   final ValueNotifier<double>? visibleHeight;
 
   @override
@@ -42,19 +40,19 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     with SingleTickerProviderStateMixin {
   final TextEditingController _imeCtrl = TextEditingController();
   final FocusNode _imeFocus = FocusNode();
+  final PageController _pcPageCtrl = PageController();
   late final _DirectImeClient _directIme;
 
+  bool _comboMode = false;
   bool _ctrlSticky = false;
   bool _altSticky = false;
   bool _shiftSticky = false;
   bool _winSticky = false;
-  bool _fnRow = false;
+  int _pcPage = 0;
 
-  /// Only shown when the user explicitly toggles into staging ("待发") mode.
+  /// Only shown when the user toggles staging ("待发") mode inside IME tab.
   bool _draftMode = false;
 
-  /// The mode currently laid out. It lags [VirtualKeyboardOverlay.mode] during
-  /// the exit animation so the keyboard can slide away intact.
   late KeyboardOverlayMode _shownMode;
   late final AnimationController _reveal;
   final GlobalKey _barKey = GlobalKey();
@@ -100,15 +98,12 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     }
   }
 
-  /// Slide progress: 1 fully up, 0 tucked below the bottom edge.
   double get _shown =>
       Curves.easeOutCubic.transform(_reveal.value.clamp(0.0, 1.0));
 
   void _publishHeight() {
     final notifier = widget.visibleHeight;
     if (notifier == null) return;
-    // Reduced motion jumps the controller inside didUpdateWidget; listeners
-    // elsewhere in the tree can't be dirtied mid-build, so wait for the frame.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -143,9 +138,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
         }
       }
     } else if (oldWidget.mode != KeyboardOverlayMode.none) {
-      if (_draftMode) {
-        _draftMode = false;
-      }
+      _draftMode = false;
       if (OsmiumMotion.reduced(context)) {
         _reveal.value = 0;
       } else {
@@ -180,6 +173,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     _releaseAllModifiers();
     _imeCtrl.dispose();
     _imeFocus.dispose();
+    _pcPageCtrl.dispose();
     super.dispose();
   }
 
@@ -274,11 +268,11 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
       OsmiumHaptics.selection();
     }
     widget.controller.tapKey(key);
-    if (_ctrlSticky || _altSticky || _shiftSticky || _winSticky) {
+    // In combo mode, keep modifiers latched until user toggles them off.
+    if (!_comboMode &&
+        (_ctrlSticky || _altSticky || _shiftSticky || _winSticky)) {
       Future.delayed(const Duration(milliseconds: 50), () {
-        if (mounted) {
-          setState(_releaseAllModifiers);
-        }
+        if (mounted) setState(_releaseAllModifiers);
       });
     }
   }
@@ -300,8 +294,8 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
     final isIme = _shownMode == KeyboardOverlayMode.systemIme;
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
 
-    // Rises from the bottom edge and tucks back down below it.
     return AnimatedBuilder(
       animation: _reveal,
       builder: (context, child) {
@@ -320,479 +314,760 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
       child: Material(
         key: _barKey,
         color: Colors.transparent,
-        child: Container(
-          padding: EdgeInsets.only(
-            bottom: isIme ? 6 : bottomPad + 6,
-            top: 6,
-            left: 8,
-            right: 8,
-          ),
-          decoration: BoxDecoration(
-            color: Color.fromRGBO(
-              13,
-              17,
-              25,
-              (widget.opacity * 0.88).clamp(0.58, 0.90),
-            ),
-            border: Border(
-              top: BorderSide(
-                color: OsmiumColors.sessionGlassBorder,
-                width: 0.75,
-              ),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Sticky modifier & quick action strip
-              SizedBox(
-                height: 34,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          _KeyChip(
-                            label: 'Esc',
-                            onTap: () => _tapPcKey(WinKeys.esc),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Top tab header bar matching Image 6
+            Container(
+              height: 46,
+              color: OsmiumColors.keyboardHeaderBg,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _KeyboardHeaderTab(
+                          label: context.l10n.ime,
+                          selected: _shownMode == KeyboardOverlayMode.systemIme,
+                          onTap: () => widget.onModeChanged(
+                            KeyboardOverlayMode.systemIme,
                           ),
-                          _KeyChip(
-                            label: 'Tab',
-                            onTap: () => _tapPcKey(WinKeys.tab),
+                        ),
+                        _KeyboardHeaderTab(
+                          label: isZh ? '快捷键' : 'Shortcuts',
+                          selected: _shownMode == KeyboardOverlayMode.shortcuts,
+                          onTap: () => widget.onModeChanged(
+                            KeyboardOverlayMode.shortcuts,
                           ),
-                          _KeyChip(
-                            label: 'Ctrl',
-                            active: _ctrlSticky,
-                            onTap: () => _toggleModifier('ctrl'),
-                          ),
-                          _KeyChip(
-                            label: 'Alt',
-                            active: _altSticky,
-                            onTap: () => _toggleModifier('alt'),
-                          ),
-                          _KeyChip(
-                            label: 'Shift',
-                            active: _shiftSticky,
-                            onTap: () => _toggleModifier('shift'),
-                          ),
-                          _KeyChip(
-                            label: 'Win',
-                            active: _winSticky,
-                            onTap: () => _toggleModifier('win'),
-                          ),
-                          _KeyChip(
-                            label: 'Ctrl+C',
-                            onTap: () => widget.controller.sendCombo([
-                              WinKeys.lCtrl,
-                              WinKeys.byLabel['C']!,
-                            ]),
-                          ),
-                          _KeyChip(
-                            label: 'Ctrl+V',
-                            onTap: () => widget.controller.sendCombo([
-                              WinKeys.lCtrl,
-                              WinKeys.byLabel['V']!,
-                            ]),
-                          ),
-                          _KeyChip(
-                            label: 'Alt+Tab',
-                            onTap: () => widget.controller.sendCombo([
-                              WinKeys.lAlt,
-                              WinKeys.tab,
-                            ]),
-                          ),
-                          _KeyChip(
-                            label: 'Del',
-                            onTap: () => _tapPcKey(WinKeys.delete),
-                          ),
-                          _KeyChip(
-                            label: isIme ? context.l10n.pcKeyboard : context.l10n.ime,
-                            accent: true,
-                            margin: EdgeInsets.zero,
-                            onTap: () => widget.onModeChanged(
-                              isIme
-                                  ? KeyboardOverlayMode.pcFull
-                                  : KeyboardOverlayMode.systemIme,
-                            ),
-                          ),
-                        ],
+                        ),
+                        _KeyboardHeaderTab(
+                          label: context.l10n.pcKeyboard,
+                          selected: _shownMode == KeyboardOverlayMode.pcFull,
+                          onTap: () =>
+                              widget.onModeChanged(KeyboardOverlayMode.pcFull),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      OsmiumHaptics.selection();
+                      widget.onModeChanged(KeyboardOverlayMode.none);
+                    },
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      margin: const EdgeInsets.only(left: 8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFD5D9E2),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: OsmiumColors.keyboardHeaderBg,
                       ),
                     ),
-                    if (isIme)
-                      _KeyChip(
-                        label: context.l10n.pending,
-                        active: _draftMode,
-                        margin: const EdgeInsets.only(left: 6),
-                        onTap: _toggleDraftMode,
-                      ),
-                    // Pinned outside the scroll so it is always in reach.
-                    _KeyChip(
-                      label: context.l10n.hide,
-                      margin: const EdgeInsets.only(left: 6),
-                      onTap: () =>
-                          widget.onModeChanged(KeyboardOverlayMode.none),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
 
-              if (isIme && _draftMode) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 34,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: OsmiumColors.sessionGlassHairline,
-                            width: 0.75,
-                          ),
-                        ),
-                        child: TextField(
-                          controller: _imeCtrl,
-                          focusNode: _imeFocus,
-                          style: const TextStyle(
-                            fontFamily: OsmiumTheme.fontFamily,
-                            fontSize: 14,
-                            color: Colors.white,
-                          ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            hintText: context.l10n.pendingText,
-                            hintStyle: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _submitImeText(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _ActionPill(
-                      icon: Icons.backspace_outlined,
-                      onTap: () => _tapPcKey(WinKeys.backspace),
-                    ),
-                    const SizedBox(width: 6),
-                    _ActionPill(
-                      icon: Icons.keyboard_return_rounded,
-                      onTap: () => _tapPcKey(WinKeys.enter),
-                    ),
-                    const SizedBox(width: 6),
-                    _ActionPill(
-                      icon: Icons.send_rounded,
-                      primary: true,
-                      onTap: _submitImeText,
-                    ),
-                  ],
-                ),
-              ] else if (!isIme) ...[
-                const SizedBox(height: 6),
-                _buildPcKeyboard(),
-              ],
-            ],
-          ),
+            // Body surface
+            Container(
+              color: OsmiumColors.keyboardBodyBg,
+              padding: EdgeInsets.fromLTRB(
+                8,
+                8,
+                8,
+                isIme ? 8 : bottomPad + 8,
+              ),
+              child: switch (_shownMode) {
+                KeyboardOverlayMode.systemIme => _buildImeBody(isZh),
+                KeyboardOverlayMode.shortcuts => _buildShortcutsBody(isZh),
+                KeyboardOverlayMode.pcFull => _buildPcKeyboardBody(isZh),
+                KeyboardOverlayMode.none => const SizedBox.shrink(),
+              },
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildPcKeyboard() {
-    final row1 = _fnRow
-        ? [
-            'F1',
-            'F2',
-            'F3',
-            'F4',
-            'F5',
-            'F6',
-            'F7',
-            'F8',
-            'F9',
-            'F10',
-            'F11',
-            'F12',
-          ]
-        : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
-    const row2 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']'];
-    const row3 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', '\''];
-    const row4 = ['Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/'];
+  Widget _buildModifierRow(bool isZh) {
+    return SizedBox(
+      height: 40,
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              OsmiumHaptics.selection();
+              setState(() {
+                _comboMode = !_comboMode;
+                if (!_comboMode) _releaseAllModifiers();
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(left: 4, right: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: _comboMode
+                          ? OsmiumColors.brandLight
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: _comboMode
+                            ? OsmiumColors.brandLight
+                            : Colors.white.withValues(alpha: 0.72),
+                        width: 1.5,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: _comboMode
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    isZh ? '组合键模式' : 'Combo',
+                    style: TextStyle(
+                      fontFamily: OsmiumTheme.fontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.88),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: _DarkKeyButton(
+              label: 'Ctrl',
+              active: _ctrlSticky,
+              height: 40,
+              onTap: () => _toggleModifier('ctrl'),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _DarkKeyButton(
+              label: 'Shift',
+              active: _shiftSticky,
+              height: 40,
+              onTap: () => _toggleModifier('shift'),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _DarkKeyButton(
+              label: 'Alt',
+              active: _altSticky,
+              height: 40,
+              onTap: () => _toggleModifier('alt'),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _DarkKeyButton(
+              active: _winSticky,
+              height: 40,
+              onTap: () => _toggleModifier('win'),
+              child: _WinLogoGlyph(
+                color: _winSticky
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.88),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    WinKeySpec? resolve(String k) => switch (k) {
-      'F1' => WinKeys.f1,
-      'F2' => WinKeys.f2,
-      'F3' => WinKeys.f3,
-      'F4' => WinKeys.f4,
-      'F5' => WinKeys.f5,
-      'F6' => WinKeys.f6,
-      'F7' => WinKeys.f7,
-      'F8' => WinKeys.f8,
-      'F9' => WinKeys.f9,
-      'F10' => WinKeys.f10,
-      'F11' => WinKeys.f11,
-      'F12' => WinKeys.f12,
-      _ => WinKeys.byLabel[k],
-    };
+  Widget _buildImeBody(bool isZh) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildModifierRow(isZh),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            _MiniActionChip(
+              label: 'Esc',
+              onTap: () => _tapPcKey(WinKeys.esc),
+            ),
+            const SizedBox(width: 6),
+            _MiniActionChip(
+              label: 'Tab',
+              onTap: () => _tapPcKey(WinKeys.tab),
+            ),
+            const SizedBox(width: 6),
+            _MiniActionChip(
+              label: 'Del',
+              onTap: () => _tapPcKey(WinKeys.delete),
+            ),
+            const Spacer(),
+            _MiniActionChip(
+              label: context.l10n.pending,
+              active: _draftMode,
+              onTap: _toggleDraftMode,
+            ),
+          ],
+        ),
+        if (_draftMode) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: OsmiumColors.keyboardKeyBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: TextField(
+                    controller: _imeCtrl,
+                    focusNode: _imeFocus,
+                    style: const TextStyle(
+                      fontFamily: OsmiumTheme.fontFamily,
+                      fontSize: 14,
+                      color: Colors.white,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      isDense: true,
+                      hintText: context.l10n.pendingText,
+                      hintStyle: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _submitImeText(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              _ActionPill(
+                icon: Icons.backspace_outlined,
+                onTap: () => _tapPcKey(WinKeys.backspace),
+              ),
+              const SizedBox(width: 6),
+              _ActionPill(
+                icon: Icons.keyboard_return_rounded,
+                onTap: () => _tapPcKey(WinKeys.enter),
+              ),
+              const SizedBox(width: 6),
+              _ActionPill(
+                icon: Icons.send_rounded,
+                primary: true,
+                onTap: _submitImeText,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 
-    Widget keyRow(List<String> keys) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(
-          children: keys.map((label) {
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
+  Widget _buildShortcutsBody(bool isZh) {
+    final shortcuts = <(String, VoidCallback)>[
+      ('Esc', () => _tapPcKey(WinKeys.esc)),
+      ('Tab', () => _tapPcKey(WinKeys.tab)),
+      (
+        'Ctrl+C',
+        () => widget.controller.sendCombo([
+          WinKeys.lCtrl,
+          WinKeys.byLabel['C']!,
+        ]),
+      ),
+      (
+        'Ctrl+V',
+        () => widget.controller.sendCombo([
+          WinKeys.lCtrl,
+          WinKeys.byLabel['V']!,
+        ]),
+      ),
+      (
+        'Ctrl+X',
+        () => widget.controller.sendCombo([
+          WinKeys.lCtrl,
+          WinKeys.byLabel['X']!,
+        ]),
+      ),
+      (
+        'Ctrl+A',
+        () => widget.controller.sendCombo([
+          WinKeys.lCtrl,
+          WinKeys.byLabel['A']!,
+        ]),
+      ),
+      (
+        'Ctrl+Z',
+        () => widget.controller.sendCombo([
+          WinKeys.lCtrl,
+          WinKeys.byLabel['Z']!,
+        ]),
+      ),
+      (
+        'Alt+Tab',
+        () => widget.controller.sendCombo([WinKeys.lAlt, WinKeys.tab]),
+      ),
+      (
+        'Alt+F4',
+        () => widget.controller.sendCombo([WinKeys.lAlt, WinKeys.f4]),
+      ),
+      (
+        'Win+D',
+        () => widget.controller.sendCombo([
+          WinKeys.lWin,
+          WinKeys.byLabel['D']!,
+        ]),
+      ),
+      (
+        'Win+E',
+        () => widget.controller.sendCombo([
+          WinKeys.lWin,
+          WinKeys.byLabel['E']!,
+        ]),
+      ),
+      ('Delete', () => _tapPcKey(WinKeys.delete)),
+      ('PrtSc', () => _tapPcKey(WinKeys.printScreen)),
+      ('Ctrl+Alt+Del', () => widget.controller.sendSystemAction(1)),
+      (
+        context.l10n.taskManager,
+        () => widget.controller.sendSystemAction(2),
+      ),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildModifierRow(isZh),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final (label, action) in shortcuts)
+              SizedBox(
+                width: 96,
+                child: _DarkKeyButton(
                   label: label,
+                  height: 40,
+                  fontSize: 13,
                   onTap: () {
-                    final spec = resolve(label);
-                    if (spec != null) _tapPcKey(spec);
+                    OsmiumHaptics.selection();
+                    action();
                   },
                 ),
               ),
-            );
-          }).toList(),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Exact Image 6 PC Keyboard layout (2 swipeable pages with bottom pill dots).
+  Widget _buildPcKeyboardBody(bool isZh) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildModifierRow(isZh),
+        const SizedBox(height: 7),
+        SizedBox(
+          height: 178,
+          child: PageView(
+            controller: _pcPageCtrl,
+            onPageChanged: (p) => setState(() => _pcPage = p),
+            children: [
+              _buildPcPageMain(),
+              _buildPcPageSecondary(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 2; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () {
+                  _pcPageCtrl.animateToPage(
+                    i,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 18,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _pcPage == i
+                        ? Colors.white.withValues(alpha: 0.90)
+                        : Colors.white.withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPcPageMain() {
+    const row1 = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+    const row2 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'];
+    const row3 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
+    const row4 = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
+
+    Widget keyCell(String label, {int flex = 10, VoidCallback? onTap}) {
+      return Expanded(
+        flex: flex,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: _DarkKeyButton(
+            label: label,
+            height: 40,
+            onTap: onTap ??
+                () {
+                  final spec = WinKeys.byLabel[label];
+                  if (spec != null) _tapPcKey(spec);
+                },
+          ),
         ),
       );
     }
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        keyRow(row1),
-        keyRow(row2),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              ...row3.map(
-                (label) => Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: _PcKey(
-                      label: label,
-                      onTap: () {
-                        final spec = resolve(label);
-                        if (spec != null) _tapPcKey(spec);
-                      },
-                    ),
+        Row(children: [for (final k in row1) keyCell(k)]),
+        Row(children: [for (final k in row2) keyCell(k)]),
+        Row(
+          children: [
+            for (final k in row3) keyCell(k),
+            Expanded(
+              flex: 10,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: _DarkKeyButton(
+                  height: 40,
+                  onTap: () => _tapPcKey(WinKeys.backspace),
+                  child: const Icon(
+                    Icons.keyboard_backspace_rounded,
+                    size: 19,
+                    color: Colors.white,
                   ),
                 ),
               ),
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _PcKey(
-                    label: 'Enter',
-                    accent: true,
-                    onTap: () => _tapPcKey(WinKeys.enter),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _PcKey(
-                    label: 'Fn',
-                    active: _fnRow,
-                    onTap: () => setState(() => _fnRow = !_fnRow),
-                  ),
-                ),
-              ),
-              ...row4.map(
-                (label) => Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: _PcKey(
-                      label: label,
-                      onTap: () {
-                        final spec = resolve(label);
-                        if (spec != null) _tapPcKey(spec);
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _PcKey(
-                    label: '⌫',
-                    onTap: () => _tapPcKey(WinKeys.backspace),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         Row(
           children: [
-            Expanded(
-              flex: 5,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
-                  label: 'Space',
-                  onTap: () => _tapPcKey(WinKeys.space),
-                ),
-              ),
+            for (final k in row4) keyCell(k),
+            keyCell(
+              'Space',
+              flex: 15,
+              onTap: () => _tapPcKey(WinKeys.space),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
-                  label: '←',
-                  onTap: () => _tapPcKey(WinKeys.arrowLeft),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
-                  label: '↑',
-                  onTap: () => _tapPcKey(WinKeys.arrowUp),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
-                  label: '↓',
-                  onTap: () => _tapPcKey(WinKeys.arrowDown),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _PcKey(
-                  label: '→',
-                  onTap: () => _tapPcKey(WinKeys.arrowRight),
-                ),
-              ),
+            keyCell(
+              'Enter',
+              flex: 15,
+              onTap: () => _tapPcKey(WinKeys.enter),
             ),
           ],
         ),
       ],
     );
   }
+
+  Widget _buildPcPageSecondary() {
+    final fnRow1 = <(String, WinKeySpec)>[
+      ('F1', WinKeys.f1),
+      ('F2', WinKeys.f2),
+      ('F3', WinKeys.f3),
+      ('F4', WinKeys.f4),
+      ('F5', WinKeys.f5),
+      ('F6', WinKeys.f6),
+      ('F7', WinKeys.f7),
+      ('F8', WinKeys.f8),
+      ('F9', WinKeys.f9),
+      ('F10', WinKeys.f10),
+    ];
+    final row2 = <(String, WinKeySpec)>[
+      ('F11', WinKeys.f11),
+      ('F12', WinKeys.f12),
+      ('Esc', WinKeys.esc),
+      ('Tab', WinKeys.tab),
+      ('-', WinKeys.byLabel['-']!),
+      ('=', WinKeys.byLabel['=']!),
+      ('[', WinKeys.byLabel['[']!),
+      (']', WinKeys.byLabel[']']!),
+      (';', WinKeys.byLabel[';']!),
+      ('\'', WinKeys.byLabel['\'']!),
+    ];
+    final row3 = <(String, WinKeySpec)>[
+      ('`', WinKeys.byLabel['`']!),
+      (',', WinKeys.byLabel[',']!),
+      ('.', WinKeys.byLabel['.']!),
+      ('/', WinKeys.byLabel['/']!),
+      ('\\', WinKeys.byLabel['\\']!),
+      ('Ins', WinKeys.insert),
+      ('Del', WinKeys.delete),
+      ('Home', WinKeys.home),
+      ('End', WinKeys.end),
+    ];
+    final row4 = <(String, WinKeySpec)>[
+      ('Caps', WinKeys.capsLock),
+      ('PrtSc', WinKeys.printScreen),
+      ('PgUp', WinKeys.pageUp),
+      ('PgDn', WinKeys.pageDown),
+      ('←', WinKeys.arrowLeft),
+      ('↑', WinKeys.arrowUp),
+      ('↓', WinKeys.arrowDown),
+      ('→', WinKeys.arrowRight),
+    ];
+
+    Widget rowOf(List<(String, WinKeySpec)> keys) {
+      return Row(
+        children: [
+          for (final (label, spec) in keys)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: _DarkKeyButton(
+                  label: label,
+                  height: 40,
+                  fontSize: label.length > 2 ? 11.5 : 14,
+                  onTap: () => _tapPcKey(spec),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        rowOf(fnRow1),
+        rowOf(row2),
+        rowOf(row3),
+        rowOf(row4),
+      ],
+    );
+  }
 }
 
-class _KeyChip extends StatelessWidget {
-  const _KeyChip({
+class _KeyboardHeaderTab extends StatelessWidget {
+  const _KeyboardHeaderTab({
     required this.label,
+    required this.selected,
     required this.onTap,
-    this.active = false,
-    this.accent = false,
-    this.margin = const EdgeInsets.only(right: 6),
   });
 
   final String label;
+  final bool selected;
   final VoidCallback onTap;
-  final bool active;
-  final bool accent;
-  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
-    final bg = active
-        ? OsmiumColors.accentOnGlass
-        : accent
-        ? OsmiumColors.accentOnGlass.withValues(alpha: 0.22)
-        : Colors.white.withValues(alpha: 0.12);
-    final fg = active
-        ? const Color(0xFF002438)
-        : (accent ? OsmiumColors.accentOnGlass : Colors.white);
-
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: margin,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: active
-                ? OsmiumColors.accentOnGlass
-                : OsmiumColors.sessionGlassHairline,
-            width: 0.7,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: OsmiumTheme.fontFamily,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: fg,
-          ),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        OsmiumHaptics.selection();
+        onTap();
+      },
+      child: SizedBox(
+        height: 46,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: OsmiumTheme.fontFamily,
+                  fontSize: 15.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected
+                      ? OsmiumColors.accentOnGlass
+                      : Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+            if (selected)
+              Positioned(
+                left: 6,
+                right: 6,
+                bottom: 0,
+                child: Container(
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    color: OsmiumColors.accentOnGlass,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _PcKey extends StatelessWidget {
-  const _PcKey({
+class _DarkKeyButton extends StatefulWidget {
+  const _DarkKeyButton({
+    this.label,
+    this.child,
+    required this.onTap,
+    this.active = false,
+    this.height = 40,
+    this.fontSize = 15,
+  });
+
+  final String? label;
+  final Widget? child;
+  final VoidCallback onTap;
+  final bool active;
+  final double height;
+  final double fontSize;
+
+  @override
+  State<_DarkKeyButton> createState() => _DarkKeyButtonState();
+}
+
+class _DarkKeyButtonState extends State<_DarkKeyButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.active
+        ? OsmiumColors.brandLight
+        : (_down ? OsmiumColors.keyboardKeyPressed : OsmiumColors.keyboardKeyBg);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: Container(
+        height: widget.height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child:
+            widget.child ??
+            Text(
+              widget.label ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: OsmiumTheme.fontFamily,
+                fontSize: widget.fontSize,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.94),
+              ),
+            ),
+      ),
+    );
+  }
+}
+
+class _WinLogoGlyph extends StatelessWidget {
+  const _WinLogoGlyph({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(15, 15),
+      painter: _WinLogoGlyphPainter(color: color),
+    );
+  }
+}
+
+class _WinLogoGlyphPainter extends CustomPainter {
+  const _WinLogoGlyphPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const gap = 1.6;
+    final w = (size.width - gap) / 2;
+    final h = (size.height - gap) / 2;
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), paint);
+    canvas.drawRect(Rect.fromLTWH(w + gap, 0, w, h), paint);
+    canvas.drawRect(Rect.fromLTWH(0, h + gap, w, h), paint);
+    canvas.drawRect(Rect.fromLTWH(w + gap, h + gap, w, h), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WinLogoGlyphPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _MiniActionChip extends StatelessWidget {
+  const _MiniActionChip({
     required this.label,
     required this.onTap,
     this.active = false,
-    this.accent = false,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool active;
-  final bool accent;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 34,
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active
-              ? OsmiumColors.accentOnGlass
-              : accent
-              ? OsmiumColors.accentOnGlass.withValues(alpha: 0.22)
-              : Colors.white.withValues(alpha: 0.10),
+          color: active ? OsmiumColors.brandLight : OsmiumColors.keyboardKeyBg,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: OsmiumColors.sessionGlassHairline,
-            width: 0.6,
-          ),
         ),
         child: Text(
           label,
-          maxLines: 1,
           style: TextStyle(
             fontFamily: OsmiumTheme.fontFamily,
-            fontSize: label.length > 2 ? 11 : 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w500,
-            color: active ? const Color(0xFF002438) : Colors.white,
+            color: Colors.white.withValues(alpha: 0.90),
           ),
         ),
       ),
@@ -816,19 +1091,13 @@ class _ActionPill extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 34,
-        height: 34,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: primary
-              ? OsmiumColors.accentOnGlass
-              : Colors.white.withValues(alpha: 0.12),
+          color: primary ? OsmiumColors.brandLight : OsmiumColors.keyboardKeyBg,
           borderRadius: BorderRadius.circular(7),
         ),
-        child: Icon(
-          icon,
-          size: 17,
-          color: primary ? const Color(0xFF002438) : Colors.white,
-        ),
+        child: Icon(icon, size: 18, color: Colors.white),
       ),
     );
   }
@@ -836,11 +1105,6 @@ class _ActionPill extends StatelessWidget {
 
 /// Bridges the platform soft keyboard directly to the remote host without a
 /// visible local input box.
-///
-/// Keeps a small buffer of zero-width-space sentinels before the caret so soft
-/// Backspace always deletes a character (even on repeated holds) without
-/// triggering double-space-to-period, while leaving active CJK/word composing
-/// untouched until committed.
 class _DirectImeClient with TextInputClient {
   _DirectImeClient({
     required this.onCommitText,
@@ -853,7 +1117,7 @@ class _DirectImeClient with TextInputClient {
   final VoidCallback onEnter;
 
   static const int _sentinelCodeUnit = 0x200B;
-  static const String _sentinelChar = '​';
+  static const String _sentinelChar = '\u200B';
   static const int _sentinelCount = 8;
   static final String _sentinel = _sentinelChar * _sentinelCount;
   static final TextEditingValue _idleValue = TextEditingValue(
@@ -985,8 +1249,6 @@ class _DirectImeClient with TextInputClient {
 
   @override
   void performAction(TextInputAction action) {
-    // Flush any uncommitted composing word (e.g. underlined English text)
-    // before sending Enter.
     final text = _lastValue.text;
     var leading = 0;
     while (leading < text.length &&
@@ -1021,4 +1283,3 @@ class _DirectImeClient with TextInputClient {
     _sentPrefix = '';
   }
 }
-

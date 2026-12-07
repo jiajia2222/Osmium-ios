@@ -45,7 +45,9 @@ namespace osmium::mobile
             uint64_t captureTimeUs = 0,
             uint8_t flags = 0,
             const uint8_t* redundantData = nullptr,
-            uint16_t redundantBytes = 0);
+            uint16_t redundantBytes = 0,
+            const uint8_t* earlierData = nullptr,
+            uint16_t earlierLength = 0);
 
         // Video-Master A/V synchronization hooks
         void NotifyVideoFrameRendered(uint64_t hostCaptureTimeUs, uint64_t clientRenderTimeUs);
@@ -69,6 +71,7 @@ namespace osmium::mobile
             uint8_t channels = 2;
             uint16_t sampleCount = 960;
             uint8_t flags = 0;
+            bool redundant = false;
             std::vector<uint8_t> data;
         };
 
@@ -78,7 +81,7 @@ namespace osmium::mobile
         int ComputeMaxFeedRingMsLocked() const;
         void DecodeWorkerLoop();
         void DecodeSlot(const JitterSlot& slot);
-        void ConcealMissingFrame();
+        void ConcealMissingFrame(const JitterSlot& following);
         bool EnsurePlayback(uint16_t sampleRate, uint8_t channels);
         void StopPlayback();
         void WriteFloatFrames(const float* samples, uint32_t frameCount, uint8_t ch);

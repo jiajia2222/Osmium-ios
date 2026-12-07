@@ -47,9 +47,31 @@ class TouchKeyOverlay extends StatefulWidget {
     this.onCloseEditor,
     this.tapAsTouch = false,
     this.onTapModeChanged,
+    this.selectedButtonId,
   });
 
-  final RemoteSessionController controller;
+  const TouchKeyOverlay.preview({
+    super.key,
+    required this.buttons,
+    required this.onButtonsChanged,
+    required this.onEditButton,
+    this.selectedButtonId,
+  }) : controller = null,
+       editing = true,
+       enabled = false,
+       inputEnabled = false,
+       gameMode = false,
+       lookSpeed = 1,
+       lookSensitivity = 1,
+       displayMode = DisplayMode.fit,
+       devicePixelRatio = 1,
+       editorOpen = false,
+       onCloseEditor = null,
+       tapAsTouch = false,
+       onTapModeChanged = null;
+
+  final RemoteSessionController? controller;
+  final String? selectedButtonId;
   final List<TouchButtonSpec> buttons;
   final bool editing;
   final ValueChanged<List<TouchButtonSpec>> onButtonsChanged;
@@ -96,15 +118,19 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
   TouchButtonSpec? _resizingButton;
 
   bool get _canPlay =>
+      widget.controller != null &&
       widget.enabled &&
       widget.inputEnabled &&
       !widget.editing &&
       !widget.editorOpen;
 
-  TouchInputRouter _createInputRouter() => TouchInputRouter(
-    sendKey: widget.controller.sendKey,
-    sendMouseButton: widget.controller.sendMouseButton,
-  );
+  TouchInputRouter _createInputRouter() {
+    final controller = widget.controller;
+    return TouchInputRouter(
+      sendKey: (key, down) => controller?.sendKey(key, down),
+      sendMouseButton: (button, down) => controller?.sendMouseButton(button, down),
+    );
+  }
 
   @override
   void initState() {
@@ -206,7 +232,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
       widget.lookSpeed,
       widget.lookSensitivity,
     );
-    widget.controller.sendRelativeMouse(offset.dx, offset.dy);
+    widget.controller?.sendRelativeMouse(offset.dx, offset.dy);
   }
 
   void _tapAimPad() {
@@ -234,7 +260,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
         final dx = (wheel.dx * 120).round();
         final dy = (wheel.dy * 120).round();
         if (dx != 0 || dy != 0) {
-          widget.controller.sendMouseWheel(dx: dx, dy: dy);
+          widget.controller?.sendMouseWheel(dx: dx, dy: dy);
         }
       });
       return;
@@ -285,14 +311,14 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
   void _updateMove(Offset delta, Size area) {
     final current = _draggingButton;
     if (current == null) return;
+    final radius = current.size * area.shortestSide / 2;
+    double move(double position, double delta, double extent) =>
+        ((position * extent).clamp(radius, extent - radius) + delta)
+            .clamp(radius, extent - radius) / extent;
     setState(() {
       _draggingButton = current.copyWith(
-        x: (current.x + delta.dx / math.max(1.0, area.width))
-            .clamp(0.0, 1.0)
-            .toDouble(),
-        y: (current.y + delta.dy / math.max(1.0, area.height))
-            .clamp(0.0, 1.0)
-            .toDouble(),
+        x: move(current.x, delta.dx, area.width),
+        y: move(current.y, delta.dy, area.height),
       );
     });
   }
@@ -321,8 +347,8 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
     // diagonal projection so both horizontal and vertical drags work.
     final grow = (delta.dx + delta.dy) / 2;
     final nextSize = (current.size + grow / math.max(1.0, base)).clamp(
-      0.06,
-      0.34,
+      TouchButtonSpec.minSize,
+      TouchButtonSpec.maxSize,
     );
     setState(() => _resizingButton = current.copyWith(size: nextSize));
   }
@@ -376,7 +402,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
               Positioned.fill(
                 child: _AimPad(
                   key: ValueKey(_inputEpoch),
-                  controller: widget.controller,
+                  controller: widget.controller!,
                   onMouseTap: _tapAimPad,
                   lookSpeed: widget.lookSpeed,
                   lookSensitivity: widget.lookSensitivity,
@@ -455,7 +481,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
         onMove: (delta) => _updateMove(delta, area),
         onEndMove: _endMove,
         onLongPress: () => widget.onEditButton?.call(button),
-        onTap: widget.editorOpen
+        onTap: widget.editorOpen || widget.editing
             ? () => widget.onEditButton?.call(button)
             : null,
       );
@@ -480,7 +506,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
     } else {
       face = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.editorOpen
+        onTap: widget.editorOpen || widget.editing
             ? () => widget.onEditButton?.call(button)
             : null,
         onLongPress: widget.editing
@@ -511,6 +537,17 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
           // the stick's circle (which has no intrinsic size) collapses to a
           // dot. Positioned.fill makes it fill the fixed diameter box.
           Positioned.fill(child: face),
+          if (button.id == widget.selectedButtonId)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: OsmiumColors.accentOnGlass, width: 2),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             right: -6,
             bottom: -6,

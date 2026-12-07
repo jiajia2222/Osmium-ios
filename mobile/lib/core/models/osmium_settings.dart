@@ -10,6 +10,8 @@ enum ControlMode {
   precisionMouse,
 }
 
+enum CursorSizeMode { host, controller }
+
 enum OsdLevel { off, compact, standard, detailed }
 
 /// Picture placement inside the session surface (#9).
@@ -76,6 +78,7 @@ class OsmiumSettings {
     this.gameLookSensitivity = 1.0,
     this.touchTapMode = false,
     this.capturedMouseSensitivity = 1.0,
+    this.cursorSizeMode = CursorSizeMode.controller,
     this.cursorScale = 1.0,
     this.precisionMagnifierEnabled = true,
     this.precisionDockEnabled = true,
@@ -116,6 +119,7 @@ class OsmiumSettings {
   final bool touchTapMode;
 
   final double capturedMouseSensitivity;
+  final CursorSizeMode cursorSizeMode;
   final double cursorScale;
   final bool precisionMagnifierEnabled;
   final bool precisionDockEnabled;
@@ -223,6 +227,7 @@ class OsmiumSettings {
     double? gameLookSensitivity,
     bool? touchTapMode,
     double? capturedMouseSensitivity,
+    CursorSizeMode? cursorSizeMode,
     double? cursorScale,
     bool? precisionMagnifierEnabled,
     bool? precisionDockEnabled,
@@ -259,6 +264,7 @@ class OsmiumSettings {
       touchTapMode: touchTapMode ?? this.touchTapMode,
       capturedMouseSensitivity:
           capturedMouseSensitivity ?? this.capturedMouseSensitivity,
+      cursorSizeMode: cursorSizeMode ?? this.cursorSizeMode,
       cursorScale: cursorScale ?? this.cursorScale,
       precisionMagnifierEnabled:
           precisionMagnifierEnabled ?? this.precisionMagnifierEnabled,
@@ -299,6 +305,7 @@ class OsmiumSettings {
     'gameLookSensitivity': gameLookSensitivity,
     'touchTapMode': touchTapMode,
     'capturedMouseSensitivity': capturedMouseSensitivity,
+    'cursorSizeMode': cursorSizeMode.index,
     'cursorScale': cursorScale,
     'precisionMagnifierEnabled': precisionMagnifierEnabled,
     'precisionDockEnabled': precisionDockEnabled,
@@ -373,6 +380,11 @@ class OsmiumSettings {
       capturedMouseSensitivity:
           ((json['capturedMouseSensitivity'] as num?)?.toDouble() ?? 1.0)
               .clamp(0.4, 2.5),
+      cursorSizeMode: enumAt(
+        CursorSizeMode.values,
+        json['cursorSizeMode'],
+        CursorSizeMode.controller,
+      ),
       cursorScale: ((json['cursorScale'] as num?)?.toDouble() ?? 1.0)
           .clamp(minCursorScale, maxCursorScale),
       precisionMagnifierEnabled: json['precisionMagnifierEnabled'] != false,

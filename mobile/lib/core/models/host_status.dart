@@ -248,7 +248,7 @@ class SessionStatsSnapshot {
     1 => 'LAN',
     2 => 'IPv6',
     3 => 'P2P',
-    4 => relayLocation.isNotEmpty ? 'Relay · $relayLocation' : 'Relay',
+    4 => relayLocation.isNotEmpty ? 'Relay | $relayLocation' : 'Relay',
     _ => '--',
   };
 

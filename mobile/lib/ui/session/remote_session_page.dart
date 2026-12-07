@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -12,14 +13,17 @@ import 'package:osmium_mobile/core/models/remote_session_profile.dart';
 import 'package:osmium_mobile/core/models/touch_key_layout.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/services/account/account_service.dart';
+import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/services/storage/touch_layout_store.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/session/widgets/touch_layout_editor.dart';
+import 'package:osmium_mobile/ui/session/widgets/touch_scheme_picker_overlay.dart';
 import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_view.dart';
 import 'package:osmium_mobile/ui/session/widgets/virtual_keyboard_overlay.dart';
+import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 
 class RemoteSessionPage extends ConsumerStatefulWidget {
   const RemoteSessionPage({super.key, required this.request});
@@ -57,9 +61,14 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   List<TouchLayoutPreset> _touchPresets = defaultTouchLayoutPresets();
   String _touchActiveId = defaultTouchLayoutId;
   bool _touchEditing = false;
+  List<TouchButtonSpec>? _touchOriginalButtons;
+  bool _touchDiscardPrompt = false;
+  late final PlatformBridge _platformBridge;
+
   bool _touchEnabled = false;
   bool _touchGameMode = true;
   bool _touchEditorOpen = false;
+  bool _touchSchemePickerOpen = false;
   String? _focusButtonId;
 
   @override
@@ -70,11 +79,14 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     _touchAccountScope = _touchAccountService.requestScope;
     final deviceId = widget.request.targetDeviceId;
     final profile = app.sessionProfileFor(deviceId);
+    final initialSettings = profile.apply(app.settings);
     _session = RemoteSessionController(
       engine: ref.read(osmiumEngineProvider),
       platformBridge: ref.read(platformBridgeProvider),
       signaling: ref.read(signalingClientProvider),
-      initialSettings: profile.apply(app.settings),
+      initialSettings: Platform.isAndroid && widget.request.extendedDisplay
+          ? initialSettings.copyWith(displayMode: DisplayMode.stretch)
+          : initialSettings,
       profile: profile,
       onProfileChanged: (p) => app.saveSessionProfile(deviceId, p),
       solveCaptcha: _solveCaptcha,
@@ -84,6 +96,8 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       },
     );
     _signals = SessionSignals(_session);
+    _platformBridge = ref.read(platformBridgeProvider);
+    _applyRefreshRate(_session.settings.desiredFps);
     _session.addListener(_onSessionEnded);
 
     unawaited(_loadTouchLayouts());
@@ -118,6 +132,8 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     }
     if (!mounted) return;
     await _session.connect(widget.request, ltoken: ltoken);
+    // 会话建立后再投一次：扩展屏等场景的最终 fps 在 connect 过程中才确定。
+    if (mounted) _applyRefreshRate(_session.settings.desiredFps);
   }
 
   Future<bool> _solveCaptcha(AccountChallengeInfo challenge) async {
@@ -137,6 +153,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   void dispose() {
     _session.removeListener(_onSessionEnded);
     _appController.setRemoteSessionActive(false);
+    unawaited(_platformBridge.clearSessionFrameRate());
     _signals.dispose();
     _session.dispose();
     super.dispose();
@@ -176,12 +193,21 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   void _updateSettings(OsmiumSettings next) {
     final changed = RemoteSessionProfile.diff(_session.settings, next);
     _session.applySettings(next);
+    _applyRefreshRate(next.desiredFps);
     if (changed.isEmpty) return;
     final app = ref.read(appControllerProvider);
     _session.profile.settings.addAll(changed);
     app.saveSessionProfile(widget.request.targetDeviceId, _session.profile);
     app.updateSettingsFromSession(changed);
     setState(() {});
+  }
+
+  void _applyRefreshRate(int fps) {
+    if (fps <= 0) {
+      unawaited(_platformBridge.clearSessionFrameRate());
+      return;
+    }
+    unawaited(_platformBridge.setSessionFrameRate(fps));
   }
 
   String? get _touchStorageScope {
@@ -260,8 +286,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         _touchActiveId = defaultTouchLayoutId;
       }
       _touchEditing = false;
+      _touchOriginalButtons = null;
       _touchNotice = null;
     });
+    unawaited(_session.setLayoutEditorLandscape(false));
     await _cacheTouchLayouts();
     return true;
   }
@@ -310,8 +338,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     if (!mounted) return;
     setState(() => _touchNotice = message);
     if (!_touchEditorOpen) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(message)));
+      showMiuixToast(context, message);
     }
   }
 
@@ -320,6 +347,36 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       if (preset.id == _touchActiveId) return preset.buttons;
     }
     return const <TouchButtonSpec>[];
+  }
+
+  String get _activeTouchPresetName {
+    for (final preset in _touchPresets) {
+      if (preset.id == _touchActiveId) return preset.name;
+    }
+    return _touchPresets.isNotEmpty ? _touchPresets.first.name : '';
+  }
+
+  Future<void> _openTouchSchemePicker() async {
+    if (_touchEditing && !await _discardTouchEditing()) return;
+    if (!mounted) return;
+    setState(() {
+      _touchSchemePickerOpen = true;
+      _panelOpen = false;
+      _touchEditorOpen = false;
+      _portMappingOpen = false;
+      _keyboardMode = KeyboardOverlayMode.none;
+      _focusButtonId = null;
+    });
+  }
+
+  void _closeTouchSchemePicker() {
+    if (!mounted || !_touchSchemePickerOpen) return;
+    setState(() => _touchSchemePickerOpen = false);
+  }
+
+  void _hotSwitchTouchPreset(String presetId) {
+    if (!mounted) return;
+    unawaited(_saveTouchLayouts(_touchPresets, presetId, enabled: true));
   }
 
   Future<bool> _saveTouchLayouts(
@@ -433,20 +490,54 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
 
   Future<void> _applyTouchEditing() async {
     if (await _saveTouchLayouts(_touchPresets, _touchActiveId) && mounted) {
-      setState(() => _touchEditing = false);
+      _setTouchEditing(false);
     }
   }
 
-  void _setTouchEditing(bool editing) {
+  Future<bool> _discardTouchEditing() async {
+    if (_touchBusy || _touchDiscardPrompt) return false;
+    final original = _touchOriginalButtons;
+    if (original != null && !identical(original, _activeTouchButtons)) {
+      _touchDiscardPrompt = true;
+      try {
+        final discard = await showMiuixConfirmDialog(
+          context: context,
+          title: context.l10n.touchEditorDiscard,
+          confirmLabel: context.l10n.touchEditorDiscardAction,
+          destructive: true,
+        );
+        if (!mounted || !discard) return false;
+      } finally {
+        _touchDiscardPrompt = false;
+      }
+      _updateTouchButtons(original);
+    }
+    _setTouchEditing(false);
+    return true;
+  }
+
+  void _editNewTouchLayout() {
+    _closeTouchEditor();
+    _closeTouchSchemePicker();
+    _setTouchEditing(true, landscape: true);
+  }
+
+  void _setTouchEditing(bool editing, {bool landscape = false}) {
     if (!mounted ||
         _touchBusy ||
+        (_touchEditing == editing && !landscape) ||
         (editing &&
             !_touchPresets.any(
               (preset) => preset.id == _touchActiveId && !preset.builtIn,
             ))) {
       return;
     }
-    setState(() => _touchEditing = editing);
+    setState(() {
+      _touchEditing = editing;
+      _touchOriginalButtons = editing ? _activeTouchButtons : null;
+      _focusButtonId = null;
+    });
+    unawaited(_session.setLayoutEditorLandscape(editing && landscape));
   }
 
   void _updateTouchButtons(List<TouchButtonSpec> buttons) {
@@ -474,6 +565,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       _focusButtonId = null;
       if (_touchEditorOpen) {
         _panelOpen = false;
+        _touchSchemePickerOpen = false;
         _keyboardMode = KeyboardOverlayMode.none;
         _portMappingOpen = false;
       }
@@ -488,15 +580,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     });
   }
 
-  /// Long press on a button (with the layout editor open, or while the layout
-  /// is being dragged) opens the editor's level-2 view for that button.
-  void _openButtonEditor(TouchButtonSpec button) {
-    if (!mounted) return;
-    if (!_touchEditorOpen && !_touchEditing) return;
-    setState(() {
-      _touchEditorOpen = true;
-      _focusButtonId = button.id;
-    });
+  void _selectTouchButton(String? id) {
+    if (!mounted || (!_touchEditorOpen && !_touchEditing)) return;
+    setState(() => _focusButtonId = id);
   }
 
   void _toggleControlMode() {
@@ -512,6 +598,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       _keyboardMode = KeyboardOverlayMode.none;
       _panelOpen = true;
       _touchEditorOpen = false;
+      _touchSchemePickerOpen = false;
       _portMappingOpen = false;
       _focusButtonId = null;
     });
@@ -527,6 +614,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     setState(() {
       _panelOpen = false;
       _touchEditorOpen = false;
+      _touchSchemePickerOpen = false;
       _focusButtonId = null;
       _keyboardMode = KeyboardOverlayMode.none;
       _portMappingOpen = true;
@@ -542,6 +630,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       if (mode != KeyboardOverlayMode.none) {
         _panelOpen = false;
         _touchEditorOpen = false;
+        _touchSchemePickerOpen = false;
         _portMappingOpen = false;
         _focusButtonId = null;
       }
@@ -557,6 +646,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        if (_touchSchemePickerOpen) {
+          _closeTouchSchemePicker();
+          return;
+        }
         if (_touchEditorOpen) {
           _closeTouchEditor();
           return;
@@ -573,6 +666,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
           setState(() => _keyboardMode = KeyboardOverlayMode.none);
           return;
         }
+        if (_touchEditing) {
+          await _discardTouchEditing();
+          return;
+        }
         await _exitSession();
       },
       child: Scaffold(
@@ -584,6 +681,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               controller: _session,
               signals: _signals,
               settings: settings,
+              initialRailFolded: Platform.isAndroid
+                  ? widget.request.extendedDisplay
+                  : null,
               panelOpen: _panelOpen,
               portMappingOpen: _portMappingOpen,
               onOpenPortMapping: _openPortMapping,
@@ -596,12 +696,24 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               onSettingsChanged: _updateSettings,
               touchButtons: _activeTouchButtons,
               touchEnabled: _touchEnabled,
+              onTouchEnabledChanged: (enabled) {
+                if (!mounted) return;
+                unawaited(
+                  _saveTouchLayouts(
+                    _touchPresets,
+                    _touchActiveId,
+                    enabled: enabled,
+                  ),
+                );
+              },
               touchGameMode: _touchGameMode,
               touchEditing: _touchEditing,
               onTouchButtonsChanged: _updateTouchButtons,
               onTouchEditingChanged: _setTouchEditing,
               onOpenTouchEditor: _toggleTouchEditor,
-              onEditTouchButton: _openButtonEditor,
+              onSelectTouchButton: _selectTouchButton,
+              selectedTouchButtonId: _focusButtonId,
+              touchEditBusy: _touchBusy,
               onApplyTouchEditing: _applyTouchEditing,
               touchTapMode: _session.settings.touchTapMode,
               onTapModeChanged: (value) {
@@ -612,8 +724,28 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               },
               touchEditorOpen: _touchEditorOpen,
               onCloseTouchEditor: _closeTouchEditor,
+              touchSchemePickerOpen: _touchSchemePickerOpen,
+              onOpenTouchSchemePicker: _openTouchSchemePicker,
+              activeTouchPresetName: _activeTouchPresetName,
               onDisconnect: _exitSession,
               onRetry: _startConnect,
+            ),
+            TouchSchemePickerOverlay(
+              visible: _touchSchemePickerOpen,
+              presets: _touchPresets,
+              activeId: _touchActiveId,
+              enabled: _touchEnabled,
+              syncBusy: _touchBusy,
+              cloudTotal: _touchCloudPaged ? _touchCloudTotal : null,
+              onSelectPreset: _hotSwitchTouchPreset,
+              onChanged: _saveTouchLayouts,
+              onOpenEditor: _toggleTouchEditor,
+              onStartEditing: () => _setTouchEditing(true),
+              onEditNewPreset: _editNewTouchLayout,
+              onImportLocal: _unimportedLocalTouchPresets.isEmpty
+                  ? null
+                  : _importLocalTouchPresets,
+              onClose: _closeTouchSchemePicker,
             ),
             // Kept mounted so the panel can slide back into the rail when the
             // 键位 rail button is tapped again.
@@ -626,6 +758,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               gameMode: _touchGameMode,
               onChanged: _saveTouchLayouts,
               onEditingChanged: _setTouchEditing,
+              onEditNewPreset: _editNewTouchLayout,
               onEnabledChanged: (enabled) {
                 if (!mounted) return;
                 unawaited(
