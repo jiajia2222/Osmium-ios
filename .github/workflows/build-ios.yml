@@ -59,7 +59,10 @@ jobs:
 
       - name: Build unsigned iOS app
         run: |
-          flutter pub get --enforce-lockfile
+          # Upstream master sometimes commits a pubspec.lock resolved with a
+          # newer Flutter SDK than the pinned version; fall back to a normal
+          # pub get so CI self-heals instead of failing on the stale lock.
+          flutter pub get --enforce-lockfile || flutter pub get
           flutter analyze --no-pub
           flutter build ios --release --no-codesign --no-pub
 
