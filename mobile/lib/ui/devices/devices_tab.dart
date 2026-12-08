@@ -519,6 +519,11 @@ class _HorizontalDeviceCard extends StatelessWidget {
     final online = device.isOnline;
     final controlled = device.isBeingControlled;
     final hasWallpaper = wallpaperPath != null && wallpaperPath!.isNotEmpty;
+    final defaultWallpaper = MobileWallpaperBackdrop(
+      online: online,
+      controlled: controlled,
+      isDesktop: device.supportsRemoteHost,
+    );
 
     Widget thumb = hasWallpaper
         ? Image.file(
@@ -526,12 +531,9 @@ class _HorizontalDeviceCard extends StatelessWidget {
             fit: BoxFit.cover,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
-            errorBuilder: (_, _, _) => MobileWallpaperBackdrop(
-              online: online,
-              controlled: controlled,
-            ),
+            errorBuilder: (_, _, _) => defaultWallpaper,
           )
-        : MobileWallpaperBackdrop(online: online, controlled: controlled);
+        : defaultWallpaper;
 
     if (!online && hasWallpaper) {
       thumb = Stack(

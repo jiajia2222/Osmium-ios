@@ -190,7 +190,6 @@ class _QuickLaunchTabState extends ConsumerState<QuickLaunchTab> {
                           ),
                           if (!app.isLoggedIn)
                             _EmptyQuickLaunchCard(
-                              icon: Icons.cloud_outlined,
                               title: context.l10n.signInToUseQuickLaunch,
                               subtitle: context
                                   .l10n
@@ -515,14 +514,12 @@ class QuickLaunchAppTile extends StatelessWidget {
 
 class _EmptyQuickLaunchCard extends StatelessWidget {
   const _EmptyQuickLaunchCard({
-    required this.icon,
     required this.title,
     required this.subtitle,
     required this.actionLabel,
     required this.onAction,
   });
 
-  final IconData icon;
   final String title;
   final String subtitle;
   final String actionLabel;
@@ -530,23 +527,39 @@ class _EmptyQuickLaunchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return MobileCard(
       radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: OsmiumColors.directBg(isDark),
-              shape: BoxShape.circle,
+          if (theme.platform == TargetPlatform.android)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                'assets/images/osmium_logo.png',
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+              ),
+            )
+          else
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: OsmiumColors.directBg(isDark),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.cloud_outlined,
+                size: 28,
+                color: OsmiumColors.brand(isDark),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 28, color: OsmiumColors.brand(isDark)),
-          ),
           const SizedBox(height: 16),
           Text(
             title,

@@ -699,6 +699,10 @@ class _HistoryRowState extends State<_HistoryRow> {
     final offline = widget.offline;
     final hasWallpaper =
         widget.wallpaperPath != null && widget.wallpaperPath!.isNotEmpty;
+    final defaultWallpaper = MobileWallpaperBackdrop(
+      online: !offline,
+      isDesktop: true,
+    );
 
     Widget thumb = hasWallpaper
         ? Image.file(
@@ -707,9 +711,9 @@ class _HistoryRowState extends State<_HistoryRow> {
             height: 36,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            errorBuilder: (_, _, _) => MobileWallpaperBackdrop(online: !offline),
+            errorBuilder: (_, _, _) => defaultWallpaper,
           )
-        : MobileWallpaperBackdrop(online: !offline);
+        : defaultWallpaper;
 
     if (offline && hasWallpaper) {
       thumb = ColorFiltered(

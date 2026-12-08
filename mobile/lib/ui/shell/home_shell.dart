@@ -161,21 +161,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
     _showingExtDisplayInvite = true;
     try {
-      final spec =
-          await RemoteSessionController.resolveNativeExtendedDisplaySpec(
-            ref.read(platformBridgeProvider),
-          );
-      if (!mounted) return;
-      final accepted = await showExtendedDisplayInviteDialog(
+      final request = await chooseExtendedDisplaySession(
         context,
-        invite,
-        width: spec.width,
-        height: spec.height,
-        refreshRate: spec.refreshRate,
+        app: app,
+        platformBridge: ref.read(platformBridgeProvider),
+        deviceId: invite.hostDeviceId,
+        deviceName: invite.hostDeviceName,
+        invite: invite,
       );
       if (!mounted) return;
 
-      if (!accepted) {
+      if (request == null) {
         app.signaling.sendExtendedDisplayInviteReply(
           inviteId: invite.inviteId,
           hostDeviceId: invite.hostDeviceId,
@@ -190,25 +186,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
         hostDeviceId: invite.hostDeviceId,
         accepted: true,
         displaySpec: {
-          'width': spec.width,
-          'height': spec.height,
-          'refreshRate': spec.refreshRate,
+          'width': request.extendedDisplayWidth,
+          'height': request.extendedDisplayHeight,
+          'refreshRate': request.extendedDisplayRefreshRate,
           'inviteId': invite.inviteId,
         },
       );
 
-      await _openSession(
-        SessionConnectRequest(
-          targetDeviceId: invite.hostDeviceId,
-          targetDeviceName: invite.hostDeviceName,
-          sameAccount: true,
-          extendedDisplay: true,
-          extendedDisplayWidth: spec.width,
-          extendedDisplayHeight: spec.height,
-          extendedDisplayRefreshRate: spec.refreshRate,
-          extendedDisplayInviteId: invite.inviteId,
-        ),
-      );
+      await _openSession(request);
     } finally {
       _showingExtDisplayInvite = false;
     }

@@ -251,6 +251,7 @@ class TouchLayoutSnapshot {
     required this.total,
     required this.paged,
     this.nextCursor,
+    this.degraded = false,
   });
 
   final int revision;
@@ -258,6 +259,7 @@ class TouchLayoutSnapshot {
   final int total;
   final bool paged;
   final String? nextCursor;
+  final bool degraded;
 
   factory TouchLayoutSnapshot.fromJson(Map<String, dynamic> json) {
     final revision = json['revision'];
@@ -282,6 +284,7 @@ class TouchLayoutSnapshot {
       total: total is int ? total : presets.length,
       paged: paged,
       nextCursor: cursor as String?,
+      degraded: json['degraded'] == true,
     );
   }
 }

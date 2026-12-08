@@ -39,6 +39,14 @@
   "deletePresetShort": "Delete",
   "exportConfig": "Export layout",
   "importConfig": "Import layout",
+  "sessionDebugMode": "Debug mode",
+  "sessionDebugModeHint": "Automatically record remote session diagnostics and save them on this device.",
+  "sessionDebugLogs": "Remote session logs",
+  "sessionDebugLogsHint": "View and share saved session logs",
+  "sessionDebugLogsEmpty": "No remote session logs yet",
+  "sessionDebugLogsLoadFailed": "Couldn't read the remote session logs",
+  "sessionDebugLogShare": "Share log",
+  "sessionDebugLogShareFailed": "Couldn't open the system share sheet",
   "exportDialogTitle": "Save key layout",
   "importDialogTitle": "Choose a key layout file",
   "configFileName": "osmium-touch-layout.json",
@@ -176,9 +184,17 @@
   "captureExternalMouse": "Capture external mouse",
   "externalMouseSensitivity": "External mouse sensitivity",
   "ime": "IME",
+  "phoneIme": "Phone keyboard",
+  "keyboardShortcuts": "Shortcuts",
+  "expandFloatingKeyboard": "Expand floating keyboard",
+  "collapseFloatingKeyboard": "Collapse floating keyboard",
+  "closeKeyboard": "Close keyboard",
+  "sendDraftText": "Send text",
   "pcKeyboard": "PC keyboard",
   "display2": "Display",
   "streamResolution": "Stream resolution",
+  "followHostDisplay": "Follow host",
+  "followControllerDisplay": "Follow controller",
   "frameRate": "Frame rate",
   "autoBitrate": "Auto bitrate",
   "unlock500MbpsCap": "Unlock 500 Mbps cap",
@@ -408,6 +424,11 @@
   "punchOnly": "Punch only",
   "directOnly": "Direct only",
   "relayOnly": "Relay only",
+  "sessionUseRelay": "Use relay",
+  "sessionUseRelayHint": "Switch the current session to a relay.",
+  "sessionRelaySwitching": "Connecting to a relay",
+  "sessionRelaySwitched": "Using relay",
+  "sessionRelaySwitchFailed": "Could not switch to a relay. Continuing on the current connection.",
   "conservativePunching": "Conservative punching",
   "turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe": "Turn on when the router drops or stutters; lowers P2P probe concurrency",
   "clipboardSync": "Clipboard sync",
@@ -416,6 +437,16 @@
   "securityAppearance": "Security & appearance",
   "endToEndEncryption": "End-to-end encryption",
   "performanceOverlay": "Performance overlay",
+  "networkOsd": "Network status OSD",
+  "networkOsdTitle": "Network status",
+  "networkOsdSize": "Network OSD size",
+  "networkOsdSmall": "Small",
+  "networkOsdMedium": "Medium",
+  "networkOsdLarge": "Large",
+  "networkOsdBitrate": "Bitrate {value} Mbps",
+  "@networkOsdBitrate": {"placeholders": {"value": {"type": "String"}}},
+  "networkOsdLoss": "Loss {value}%",
+  "@networkOsdLoss": {"placeholders": {"value": {"type": "String"}}},
   "compact2": "Compact",
   "standard2": "Standard",
   "detailed2": "Detailed",
@@ -723,6 +754,8 @@
   "touchLayoutToggle": "Tap to toggle",
   "touchLayoutAimDrag": "Aim while holding",
   "touchLayoutConfirmDelete": "Delete this layout?",
+  "touchLayoutSaved": "Layout saved.",
+  "touchLayoutDeleted": "Layout deleted.",
   "@touchLayoutLimit": {"placeholders":{"limit":{"type":"int"}}},
   "touchEditorBlank": "New blank layout",
   "touchEditorCopyAndEdit": "Make a copy and edit",
@@ -752,6 +785,9 @@
   "layoutExchangeImported": "Added to your layouts.",
   "layoutExchangePublished": "Published",
   "layoutExchangeRejected": "Rejected in review",
+  "layoutExchangeDelete": "Delete listing",
+  "layoutExchangeDeleteConfirm": "Delete this public submission?",
+  "layoutExchangeDeleted": "Listing deleted.",
   "layoutExchangeShareSubmitted": "Share request submitted.",
   "layoutExchangeShareLimit": "You have reached the daily limit of 1,000 shares.",
   "layoutExchangeMarketLimit": "You have reached the daily limit of five marketplace submissions.",
@@ -779,5 +815,53 @@
         "type": "int"
       }
     }
-  }
+  },
+  "extendedDisplayResolution": "Extended display resolution",
+  "extendedDisplayCustomResolution": "Custom resolution",
+  "extendedDisplayConfigureInvite": "{device} wants to use this phone as a Windows extended display.",
+  "@extendedDisplayConfigureInvite": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "extendedDisplayNativeResolution": "Phone resolution {width}×{height}",
+  "@extendedDisplayNativeResolution": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "extendedDisplayInvalidResolution": "Enter even pixel values. Width 320–8192, height 320–4320.",
+  "extendedDisplayWidth": "Width (px)",
+  "extendedDisplayHeight": "Height (px)",
+  "extendedDisplayApplyAndReconnect": "Apply and reconnect",
+  "extendedDisplayChange": "Change",
+  "layoutWorkshopCloudQuota": "Cloud quota",
+  "layoutWorkshopCloudUsage": "{used}/{limit} used - {remaining} remaining",
+  "@layoutWorkshopCloudUsage": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "layoutWorkshopQuotaSignIn": "Sign in to see your cloud quota",
+  "layoutWorkshopQuotaLoading": "Checking cloud quota…",
+  "layoutWorkshopQuotaUnavailable": "Cloud quota unavailable",
+  "layoutWorkshopBuiltIn": "Built-in layout",
+  "layoutWorkshopOnCloud": "Saved to cloud",
+  "layoutWorkshopLocalOnly": "Local only",
+  "layoutWorkshopCloudStatusUnknown": "Cloud status unconfirmed"
 }

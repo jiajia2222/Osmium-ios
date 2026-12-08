@@ -155,6 +155,20 @@ class PlatformBridge {
     }
   }
 
+  Future<bool> shareSessionDebugLog(String name) async {
+    if (!_hasMobileBridge) return false;
+    try {
+      return await _methodChannel.invokeMethod<bool>('shareSessionDebugLog', {
+            'name': name,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   Future<int?> getAppVersionCode() async {
     if (!_hasMobileBridge) return null;
     return _methodChannel.invokeMethod<int>('getAppVersionCode');

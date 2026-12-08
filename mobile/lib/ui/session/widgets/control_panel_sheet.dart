@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -37,6 +38,7 @@ class ControlPanelSheet extends StatefulWidget {
     required this.signals,
     required this.settings,
     required this.onSettingsChanged,
+    this.onChangeExtendedDisplayResolution,
     required this.onOpenKeyboard,
     required this.onClose,
     required this.onDisconnect,
@@ -56,6 +58,7 @@ class ControlPanelSheet extends StatefulWidget {
   final bool visible;
   final OsmiumSettings settings;
   final ValueChanged<OsmiumSettings> onSettingsChanged;
+  final VoidCallback? onChangeExtendedDisplayResolution;
   final ValueChanged<KeyboardOverlayMode> onOpenKeyboard;
   final VoidCallback onClose;
   final VoidCallback onDisconnect;
@@ -822,6 +825,28 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     );
   }
 
+  Widget _streamSourceRow({
+    required String label,
+    required StreamDisplaySource source,
+    required String fixedLabel,
+    required ValueChanged<StreamDisplaySource> onSelect,
+  }) => _LabeledRow(
+    label: label,
+    child: SessionGroupButton(
+      icon: Icons.expand_more_rounded,
+      label: streamDisplaySourceLabel(context, source, fixedLabel),
+      onTap: () async {
+        final selected = await showStreamDisplaySourcePicker(
+          context: context,
+          title: label,
+          source: source,
+          fixedLabel: fixedLabel,
+        );
+        if (mounted && selected != null) onSelect(selected);
+      },
+    ),
+  );
+
   Widget _buildDisplayGroup() {
     final s = widget.settings;
     final ctrl = widget.controller;
@@ -836,10 +861,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     ];
     const fps = OsmiumConstants.fpsPresets;
 
-    void applyVideo(OsmiumSettings next) {
-      widget.onSettingsChanged(next);
-      ctrl.applySettings(next, updateVideo: true);
-    }
+    final applyVideo = widget.onSettingsChanged;
 
     return SessionGroup(
       children: [
@@ -864,31 +886,63 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             ),
           ),
         ),
-        _LabeledRow(
-          label: context.l10n.streamResolution,
-          child: SessionSegmented(
-            mono: true,
-            labels: [for (final r in resolutions) r.$3],
-            selected: resolutions.indexWhere(
-              (r) => s.desiredWidth == r.$1 && s.desiredHeight == r.$2,
+        if (Platform.isAndroid) ...[
+          if (widget.onChangeExtendedDisplayResolution case final change?)
+            _LabeledRow(
+              label: context.l10n.extendedDisplayResolution,
+              child: TextButton(
+                onPressed: ctrl.phase == SessionPhase.streaming ? change : null,
+                child: Text(
+                  ctrl.phase == SessionPhase.streaming
+                      ? '${ctrl.hostStatus.nativeWidth}×${ctrl.hostStatus.nativeHeight}'
+                      : context.l10n.extendedDisplayChange,
+                ),
+              ),
+            )
+          else ...[
+            _streamSourceRow(
+              label: context.l10n.streamResolution,
+              source: s.resolutionSource,
+              fixedLabel: '${s.desiredWidth}×${s.desiredHeight}',
+              onSelect: (source) => applyVideo(
+                widget.settings.copyWith(resolutionSource: source),
+              ),
             ),
-            onSelect: (i) => applyVideo(
-              s.copyWith(
-                desiredWidth: resolutions[i].$1,
-                desiredHeight: resolutions[i].$2,
+            _streamSourceRow(
+              label: context.l10n.frameRate,
+              source: s.frameRateSource,
+              fixedLabel: '${s.desiredFps} FPS',
+              onSelect: (source) =>
+                  applyVideo(widget.settings.copyWith(frameRateSource: source)),
+            ),
+          ],
+        ] else ...[
+          _LabeledRow(
+            label: context.l10n.streamResolution,
+            child: SessionSegmented(
+              mono: true,
+              labels: [for (final r in resolutions) r.$3],
+              selected: resolutions.indexWhere(
+                (r) => s.desiredWidth == r.$1 && s.desiredHeight == r.$2,
+              ),
+              onSelect: (i) => applyVideo(
+                s.copyWith(
+                  desiredWidth: resolutions[i].$1,
+                  desiredHeight: resolutions[i].$2,
+                ),
               ),
             ),
           ),
-        ),
-        _LabeledRow(
-          label: context.l10n.frameRate,
-          child: SessionSegmented(
-            mono: true,
-            labels: [for (final f in fps) '$f'],
-            selected: fps.indexOf(s.desiredFps),
-            onSelect: (i) => applyVideo(s.copyWith(desiredFps: fps[i])),
+          _LabeledRow(
+            label: context.l10n.frameRate,
+            child: SessionSegmented(
+              mono: true,
+              labels: [for (final f in fps) '$f'],
+              selected: fps.indexOf(s.desiredFps),
+              onSelect: (i) => applyVideo(s.copyWith(desiredFps: fps[i])),
+            ),
           ),
-        ),
+        ],
         _panelDivider(),
         SessionToggleRow(
           label: context.l10n.autoBitrate,
@@ -898,7 +952,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               autoBitrate: v,
               desiredBitrateKbps: v
                   ? null
-                  : s.streamBitrateKbps.clamp(2000, s.maxBitrateKbps),
+                  : ctrl.videoBitrateKbps.clamp(2000, s.maxBitrateKbps),
             ),
           ),
         ),
@@ -953,6 +1007,28 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             ),
           ),
         ),
+        SessionToggleRow(
+          label: context.l10n.networkOsd,
+          value: s.showNetworkOsd,
+          onChanged: (value) => widget.onSettingsChanged(
+            s.copyWith(showNetworkOsd: value),
+          ),
+        ),
+        if (s.showNetworkOsd)
+          _LabeledRow(
+            label: context.l10n.networkOsdSize,
+            child: SessionSegmented(
+              labels: [
+                context.l10n.networkOsdSmall,
+                context.l10n.networkOsdMedium,
+                context.l10n.networkOsdLarge,
+              ],
+              selected: s.networkOsdSize.index,
+              onSelect: (i) => widget.onSettingsChanged(
+                s.copyWith(networkOsdSize: NetworkOsdSize.values[i]),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -960,7 +1036,6 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
   /// "更多" sub-panel matching Image 7: `<` back + centered "更多" header +
   /// stacked charcoal rounded action cards.
   Widget _buildMorePage(bool isLandscape, EdgeInsets pad) {
-    final s = widget.settings;
     final ctrl = widget.controller;
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
 
@@ -1031,19 +1106,18 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           const SizedBox(height: 10),
 
           // Card 3: Relay mode switch with description (Image 7)
-          _MoreSwitchCard(
-            icon: Icons.swap_horizontal_circle_outlined,
-            title: isZh ? '使用安全中转连接' : context.l10n.relayOnly,
-            subtitle: isZh
-                ? '远控卡顿时，可尝试开启以优化远控体验。'
-                : 'Try enabling when direct P2P connections stutter.',
-            value: s.connectionMode == RemoteConnectionMode.relayOnly,
-            onChanged: (v) => widget.onSettingsChanged(
-              s.copyWith(
-                connectionMode: v
-                    ? RemoteConnectionMode.relayOnly
-                    : RemoteConnectionMode.auto,
-              ),
+          ListenableBuilder(
+            listenable: ctrl,
+            builder: (context, _) => _MoreSwitchCard(
+              icon: Icons.swap_horizontal_circle_outlined,
+              title: context.l10n.sessionUseRelay,
+              subtitle: ctrl.relaySwitchPending
+                  ? context.l10n.sessionRelaySwitching
+                  : context.l10n.sessionUseRelayHint,
+              value: ctrl.relayToggleIsOn,
+              onChanged: ctrl.relaySwitchPending
+                  ? null
+                  : (value) => unawaited(ctrl.setRelayPreferred(value)),
             ),
           ),
           const SizedBox(height: 10),
@@ -1358,7 +1432,7 @@ class _MoreSwitchCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

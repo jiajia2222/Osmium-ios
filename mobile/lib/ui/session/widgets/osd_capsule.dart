@@ -6,9 +6,6 @@ import 'package:osmium_mobile/core/models/host_status.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 
-/// Clean monospace vertical telemetry HUD parked at top-left (matching Image 5):
-/// elapsed time, transport route, fps, bitrate, RTT, frame decode time, packet
-/// loss, and resolution without a heavy opaque box.
 class OsdCapsule extends StatefulWidget {
   const OsdCapsule({super.key, required this.level, required this.stats});
 
@@ -81,10 +78,10 @@ class _OsdCapsuleState extends State<OsdCapsule> {
 
     const style = TextStyle(
       fontFamily: OsmiumTheme.fontFamily,
-      fontSize: 11.5,
-      fontWeight: FontWeight.w400,
-      height: 1.48,
-      color: Color(0xCCFFFFFF),
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      height: 1.38,
+      color: Color(0xFFF1F5F9),
       fontFeatures: OsmiumTheme.tabularFeatures,
       shadows: [
         Shadow(color: Color(0xD0000000), blurRadius: 4, offset: Offset(0, 1)),
@@ -121,12 +118,26 @@ class _OsdCapsuleState extends State<OsdCapsule> {
       OsdLevel.off => const [],
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 234),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xF0131A24),
+        border: Border.all(color: const Color(0x407AB4FF)),
+        borderRadius: BorderRadius.circular(9),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: [for (final line in lines) Text(line, style: style)],
+        children: [
+          for (final line in lines)
+            Text(
+              line,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
       ),
     );
   }

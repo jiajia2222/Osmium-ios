@@ -222,6 +222,8 @@ class SessionSignals {
           a.screenLocked == b.screenLocked &&
           a.secureDesktopActive == b.secureDesktopActive &&
           a.touchInput == b.touchInput &&
+          a.touchTap == b.touchTap &&
+          a.mouseClick == b.mouseClick &&
           a.displays.length == b.displays.length &&
           a.mouseMode == b.mouseMode);
 }

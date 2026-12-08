@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
@@ -805,21 +808,21 @@ class _WindowsBadgePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// Crisp desktop bloom wallpaper fallback used on device cards and detail
-/// previews before a remote desktop screenshot is cached.
 class MobileWallpaperBackdrop extends StatelessWidget {
   const MobileWallpaperBackdrop({
     super.key,
     required this.online,
+    required this.isDesktop,
     this.controlled = false,
   });
 
   final bool online;
+  final bool isDesktop;
   final bool controlled;
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
+    final fallback = RepaintBoundary(
       child: CustomPaint(
         painter: _BloomWallpaperPainter(
           online: online,
@@ -827,6 +830,20 @@ class MobileWallpaperBackdrop extends StatelessWidget {
         ),
         child: const SizedBox.expand(),
       ),
+    );
+    if (!Platform.isAndroid || !isDesktop) return fallback;
+
+    final wallpaper = Image.asset(
+      'assets/images/windows_default_wallpaper.jpg',
+      fit: BoxFit.cover,
+      cacheWidth: 1280,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => fallback,
+    );
+    if (online) return wallpaper;
+    return ColorFiltered(
+      colorFilter: OsmiumColors.grayscaleFilter,
+      child: wallpaper,
     );
   }
 }
@@ -1089,6 +1106,39 @@ class _AssistIconPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AssistIconPainter oldDelegate) =>
       oldDelegate.selected != selected || oldDelegate.color != color;
+}
+
+String streamDisplaySourceLabel(
+  BuildContext context,
+  StreamDisplaySource source,
+  String fixedLabel,
+) => switch (source) {
+  StreamDisplaySource.host => context.l10n.followHostDisplay,
+  StreamDisplaySource.controller => context.l10n.followControllerDisplay,
+  StreamDisplaySource.fixed => fixedLabel,
+};
+
+Future<StreamDisplaySource?> showStreamDisplaySourcePicker({
+  required BuildContext context,
+  required String title,
+  required StreamDisplaySource source,
+  required String fixedLabel,
+}) async {
+  final sources = [
+    StreamDisplaySource.host,
+    StreamDisplaySource.controller,
+    if (source == StreamDisplaySource.fixed) StreamDisplaySource.fixed,
+  ];
+  final selected = await showMobileOptionPicker(
+    context: context,
+    title: title,
+    options: [
+      for (final option in sources)
+        streamDisplaySourceLabel(context, option, fixedLabel),
+    ],
+    selectedIndex: sources.indexOf(source),
+  );
+  return selected == null ? null : sources[selected];
 }
 
 /// Clean Miuix bottom sheet option picker for settings sub-pages.

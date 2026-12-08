@@ -235,12 +235,14 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
     widget.controller?.sendRelativeMouse(offset.dx, offset.dy);
   }
 
-  void _tapAimPad() {
+  void _tapAimPad(Offset? position) {
     if (!_canPlay) return;
-    final input = _input;
-    final owner = Object();
-    input.setMouseButton(owner, 1);
-    Timer(const Duration(milliseconds: 25), () => input.release(owner));
+    final controller = widget.controller!;
+    if (_input.isMouseButtonHeld(1)) {
+      if (position != null) controller.sendAbsoluteMouse(position.dx, position.dy);
+      return;
+    }
+    controller.sendMouseClick(1, x: position?.dx, y: position?.dy);
   }
 
   void _onStickDirection(TouchButtonSpec button, Offset delta, double radius) {
@@ -403,7 +405,7 @@ class _TouchKeyOverlayState extends State<TouchKeyOverlay>
                 child: _AimPad(
                   key: ValueKey(_inputEpoch),
                   controller: widget.controller!,
-                  onMouseTap: _tapAimPad,
+                  onTap: _tapAimPad,
                   lookSpeed: widget.lookSpeed,
                   lookSensitivity: widget.lookSensitivity,
                   tapAsTouch: widget.tapAsTouch,
@@ -819,7 +821,7 @@ class _AimPad extends StatefulWidget {
   const _AimPad({
     super.key,
     required this.controller,
-    required this.onMouseTap,
+    required this.onTap,
     required this.lookSpeed,
     required this.lookSensitivity,
     required this.tapAsTouch,
@@ -828,7 +830,7 @@ class _AimPad extends StatefulWidget {
   });
 
   final RemoteSessionController controller;
-  final VoidCallback onMouseTap;
+  final ValueChanged<Offset?> onTap;
   final double lookSpeed;
   final double lookSensitivity;
   final bool tapAsTouch;
@@ -896,6 +898,10 @@ class _AimPadState extends State<_AimPad> {
   }
 
   void _tapAt(Offset local, Size area) {
+    if (!widget.tapAsTouch) {
+      widget.onTap(null);
+      return;
+    }
     final rect = _videoRect(area);
     final nx = ((local.dx - rect.left) / math.max(1.0, rect.width))
         .clamp(0.0, 1.0)
@@ -904,18 +910,7 @@ class _AimPadState extends State<_AimPad> {
         .clamp(0.0, 1.0)
         .toDouble();
 
-    if (!widget.tapAsTouch) {
-      // Mouse mode: click at the current cursor, no absolute move, no drift.
-      widget.onMouseTap();
-      return;
-    }
-
-    // Touch mode means "click exactly where I tapped". Native touch injection
-    // is unreliable in games: the host disables it for locked sessions and
-    // raw-input games ignore synthetic touch entirely. An absolute mouse move
-    // + click is what reliably lands on the tapped spot in a game.
-    widget.controller.sendAbsoluteMouse(nx, ny);
-    widget.onMouseTap();
+    widget.onTap(Offset(nx, ny));
   }
 
   void _onDown(PointerDownEvent e) {

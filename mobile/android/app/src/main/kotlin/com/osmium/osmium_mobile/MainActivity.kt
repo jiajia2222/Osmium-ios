@@ -1,5 +1,6 @@
 package com.osmium.osmium_mobile
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -19,6 +20,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -31,8 +33,11 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.min
+
+class SessionDebugLogProvider : FileProvider()
 
 class MainActivity : FlutterActivity() {
     private var surfaceBridge: VideoSurfaceBridge? = null
@@ -248,6 +253,9 @@ class MainActivity : FlutterActivity() {
             "com.osmium.mobile/native"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "shareSessionDebugLog" -> {
+                    result.success(shareSessionDebugLog(call.argument<String>("name")))
+                }
                 "getAppVersionCode" -> {
                     @Suppress("DEPRECATION")
                     val info = packageManager.getPackageInfo(packageName, 0)
@@ -372,6 +380,27 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun shareSessionDebugLog(name: String?): Boolean {
+        if (name == null || !Regex("""osmium-session-[0-9]{1,18}\.log""").matches(name)) return false
+        return try {
+            val directory = File(filesDir, "session-logs").canonicalFile
+            val file = File(directory, name).canonicalFile
+            if (file.parentFile != directory || !file.isFile) return false
+
+            val uri = FileProvider.getUriForFile(this, "$packageName.session-logs", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, null))
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

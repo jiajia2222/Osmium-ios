@@ -12,6 +12,7 @@ import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/login_page.dart';
+import 'package:osmium_mobile/ui/me/session_debug_logs_page.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 import 'package:osmium_mobile/ui/shared/osmium_ui_kit.dart';
@@ -244,6 +245,39 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 14),
+                          MobileCard(
+                            radius: 14,
+                            child: Column(
+                              children: [
+                                MobileListTile(
+                                  title: context.l10n.sessionDebugMode,
+                                  subtitle: context.l10n.sessionDebugModeHint,
+                                  showChevron: false,
+                                  trailing: MobileSwitch(
+                                    value: s.sessionDebugLogging,
+                                    onChanged: (value) => _update(
+                                      s.copyWith(sessionDebugLogging: value),
+                                    ),
+                                  ),
+                                ),
+                                const MobileDivider(),
+                                MobileListTile(
+                                  title: context.l10n.sessionDebugLogs,
+                                  subtitle: context.l10n.sessionDebugLogsHint,
+                                  onTap: () => Navigator.of(context).push<void>(
+                                    MaterialPageRoute(
+                                      builder: (_) => SessionDebugLogsPage(
+                                        platformBridge: ref.read(
+                                          platformBridgeProvider,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -452,6 +486,9 @@ class VideoSettingsPage extends ConsumerWidget {
       (r) => r.$2 == s.desiredWidth && r.$3 == s.desiredHeight,
     );
     final resIndex = resIdx >= 0 ? resIdx : 1;
+    final android = Platform.isAndroid;
+    final fixedResolutionLabel = '${s.desiredWidth}×${s.desiredHeight}';
+    final fixedFpsLabel = '${s.desiredFps} FPS';
 
     final bitrateOptions = s.unlockBitrate
         ? _bitratesUnlocked
@@ -477,9 +514,30 @@ class VideoSettingsPage extends ConsumerWidget {
                       child: Column(
                         children: [
                           MobileListTile(
-                            title: context.l10n.maxStreamResolution,
-                            trailingText: _resolutions[resIndex].$1,
+                            title: android
+                                ? context.l10n.streamResolution
+                                : context.l10n.maxStreamResolution,
+                            trailingText: android
+                                ? streamDisplaySourceLabel(
+                                    context,
+                                    s.resolutionSource,
+                                    fixedResolutionLabel,
+                                  )
+                                : _resolutions[resIndex].$1,
                             onTap: () async {
+                              if (android) {
+                                final source =
+                                    await showStreamDisplaySourcePicker(
+                                      context: context,
+                                      title: context.l10n.streamResolution,
+                                      source: s.resolutionSource,
+                                      fixedLabel: fixedResolutionLabel,
+                                    );
+                                if (context.mounted && source != null) {
+                                  update(s.copyWith(resolutionSource: source));
+                                }
+                                return;
+                              }
                               final picked = await showMobileOptionPicker(
                                 context: context,
                                 title: context.l10n.maxStreamResolution,
@@ -500,8 +558,27 @@ class VideoSettingsPage extends ConsumerWidget {
                           const MobileDivider(),
                           MobileListTile(
                             title: context.l10n.frameRate,
-                            trailingText: '${s.desiredFps} FPS',
+                            trailingText: android
+                                ? streamDisplaySourceLabel(
+                                    context,
+                                    s.frameRateSource,
+                                    fixedFpsLabel,
+                                  )
+                                : fixedFpsLabel,
                             onTap: () async {
+                              if (android) {
+                                final source =
+                                    await showStreamDisplaySourcePicker(
+                                      context: context,
+                                      title: context.l10n.frameRate,
+                                      source: s.frameRateSource,
+                                      fixedLabel: fixedFpsLabel,
+                                    );
+                                if (context.mounted && source != null) {
+                                  update(s.copyWith(frameRateSource: source));
+                                }
+                                return;
+                              }
                               final picked = await showMobileOptionPicker(
                                 context: context,
                                 title: context.l10n.frameRate,

@@ -15,6 +15,9 @@ class TouchLayoutStore {
   static const maxConfigBytes =
       TouchLayoutPreset.maxSaved * TouchLayoutPreset.maxBytes + 64 * 1024;
 
+  static String accountStorageScope(String baseUrl, String userId) =>
+      jsonEncode([baseUrl, userId]);
+
   String _storageKey(String? accountScope) => accountScope == null
       ? _kLayouts
       : '$_kLayouts.${base64Url.encode(utf8.encode(accountScope))}';
@@ -92,6 +95,34 @@ class TouchLayoutStore {
       gameMode: gameMode,
     );
     await prefs.setString(_storageKey(accountScope), config.encode());
+  }
+
+  Future<void> changeExistingPreset(
+    String id,
+    TouchLayoutPreset? replacement, {
+    String? accountScope,
+  }) async {
+    final config = await load(accountScope: accountScope);
+    final index = config.presets.indexWhere(
+      (preset) => preset.id == id && !preset.builtIn,
+    );
+    if (index < 0) return;
+    final presets = [...config.presets];
+    if (replacement == null) {
+      presets.removeAt(index);
+    } else {
+      presets[index] = replacement;
+    }
+    final activeId = replacement == null && config.activeId == id
+        ? defaultTouchLayoutId
+        : config.activeId;
+    await save(
+      presets,
+      activeId,
+      enabled: config.enabled,
+      gameMode: config.gameMode,
+      accountScope: accountScope,
+    );
   }
 }
 

@@ -953,14 +953,25 @@ class AccountService {
   ) => _requestTouchLayouts(
     'GET',
     scope,
-    (data) {
-      final preset = data['preset'];
-      return preset is Map<String, dynamic>
-          ? TouchLayoutPreset.fromJson(preset)
-          : null;
-    },
+    _decodeTouchLayout,
     suffix: '?id=${Uri.encodeQueryComponent(id)}',
   );
+
+  Future<AccountApiResult<({int revision, TouchLayoutPreset? preset})>>
+  fetchTouchLayoutVersion(AccountRequestScope scope, String id) =>
+      _requestTouchLayouts(
+        'GET',
+        scope,
+        (data) => (revision: data['revision'] as int, preset: _decodeTouchLayout(data)),
+        suffix: '?id=${Uri.encodeQueryComponent(id)}',
+      );
+
+  static TouchLayoutPreset? _decodeTouchLayout(Map<String, dynamic> data) {
+    final preset = data['preset'];
+    return preset is Map<String, dynamic>
+        ? TouchLayoutPreset.fromJson(preset)
+        : null;
+  }
 
   Future<void> markTouchLayoutUsed(
     AccountRequestScope scope,
@@ -1074,6 +1085,17 @@ class AccountService {
     scope,
     (data) => data['id'] as String,
     body: {'view': view.name, 'id': id},
+  );
+
+  Future<AccountApiResult<String>> deletePublishedLayout(
+    AccountRequestScope scope,
+    String id,
+  ) => _requestScoped(
+    'POST',
+    '$_exchangePath/delete',
+    scope,
+    (data) => data['id'] as String,
+    body: {'id': id},
   );
 
   Future<AccountApiResult<T>> _requestTouchLayouts<T>(

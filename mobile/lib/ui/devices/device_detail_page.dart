@@ -15,6 +15,7 @@ import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/devices/device_more_tools_page.dart';
 import 'package:osmium_mobile/ui/quick_launch/quick_launch_tab.dart';
+import 'package:osmium_mobile/ui/shared/extended_display_invite_dialog.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 import 'package:osmium_mobile/ui/shared/osmium_ui_kit.dart';
@@ -79,22 +80,15 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
     if (!device.isOnline || !device.isComputerDevice || !device.allowRemote) {
       return;
     }
-    final spec = await RemoteSessionController.resolveNativeExtendedDisplaySpec(
-      ref.read(platformBridgeProvider),
+    final request = await chooseExtendedDisplaySession(
+      context,
+      app: ref.read(appControllerProvider),
+      platformBridge: ref.read(platformBridgeProvider),
+      deviceId: device.deviceId,
+      deviceName: device.displayName,
     );
-    if (!mounted) return;
-    widget.onConnect(
-      SessionConnectRequest(
-        targetDeviceId: device.deviceId,
-        targetDeviceName: device.displayName,
-        sameAccount: true,
-        extendedDisplay: true,
-        extendedDisplayWidth: spec.width,
-        extendedDisplayHeight: spec.height,
-        extendedDisplayRefreshRate: spec.refreshRate,
-      ),
-      sourceKey: _previewKey,
-    );
+    if (!mounted || request == null) return;
+    widget.onConnect(request, sourceKey: _previewKey);
   }
 
   Future<void> _openMoreTools() async {
@@ -350,21 +344,20 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
       alertBody = null;
     }
 
+    final defaultWallpaper = MobileWallpaperBackdrop(
+      online: device.isOnline,
+      controlled: device.isBeingControlled,
+      isDesktop: device.supportsRemoteHost,
+    );
     Widget previewImage = hasWallpaper
         ? Image.file(
             File(wallpaperPath),
             fit: BoxFit.cover,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
-            errorBuilder: (_, _, _) => MobileWallpaperBackdrop(
-              online: device.isOnline,
-              controlled: device.isBeingControlled,
-            ),
+            errorBuilder: (_, _, _) => defaultWallpaper,
           )
-        : MobileWallpaperBackdrop(
-            online: device.isOnline,
-            controlled: device.isBeingControlled,
-          );
+        : defaultWallpaper;
 
     if (!controllable) {
       previewImage = Stack(

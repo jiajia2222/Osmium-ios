@@ -60,6 +60,16 @@
                 android:value="Maintain user-visible remote desktop sessions and realtime signaling while the app is backgrounded." />
         </service>
 
+        <provider
+            android:name=".SessionDebugLogProvider"
+            android:authorities="${applicationId}.session-logs"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/session_debug_log_paths" />
+        </provider>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -130,6 +130,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportDialogTitle => '保存键位配置';
 
   @override
+  String get sessionDebugMode => '调试模式';
+
+  @override
+  String get sessionDebugModeHint => '开启后自动记录远程会话诊断信息并保存到本机。';
+
+  @override
+  String get sessionDebugLogs => '远程调试日志';
+
+  @override
+  String get sessionDebugLogsHint => '查看和分享已保存的会话日志';
+
+  @override
+  String get sessionDebugLogsEmpty => '暂无远程调试日志';
+
+  @override
+  String get sessionDebugLogsLoadFailed => '无法读取远程调试日志';
+
+  @override
+  String get sessionDebugLogShare => '分享日志';
+
+  @override
+  String get sessionDebugLogShareFailed => '无法打开系统分享';
+
+  @override
   String get importDialogTitle => '选择键位配置文件';
 
   @override
@@ -565,6 +589,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ime => '输入法';
 
   @override
+  String get phoneIme => '手机输入法';
+
+  @override
+  String get keyboardShortcuts => '快捷键';
+
+  @override
+  String get expandFloatingKeyboard => '展开悬浮键盘';
+
+  @override
+  String get collapseFloatingKeyboard => '折叠悬浮键盘';
+
+  @override
+  String get closeKeyboard => '关闭键盘';
+
+  @override
+  String get sendDraftText => '发送文字';
+
+  @override
   String get pcKeyboard => '电脑键盘';
 
   @override
@@ -572,6 +614,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get streamResolution => '串流分辨率';
+
+  @override
+  String get followHostDisplay => '跟随被控端';
+
+  @override
+  String get followControllerDisplay => '跟随控制端';
 
   @override
   String get frameRate => '帧率';
@@ -1295,6 +1343,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get relayOnly => '仅中转';
 
   @override
+  String get sessionUseRelay => '使用中转';
+
+  @override
+  String get sessionUseRelayHint => '将当前会话切换到中转连接。';
+
+  @override
+  String get sessionRelaySwitching => '正在连接中转';
+
+  @override
+  String get sessionRelaySwitched => '已使用中转';
+
+  @override
+  String get sessionRelaySwitchFailed => '暂时无法切换中转，继续使用当前连接';
+
+  @override
   String get conservativePunching => '保守打洞模式';
 
   @override
@@ -1318,6 +1381,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get performanceOverlay => '性能浮窗';
+
+  @override
+  String get networkOsd => '网络状态OSD';
+
+  @override
+  String get networkOsdTitle => '网络状态';
+
+  @override
+  String get networkOsdSize => '网络状态OSD大小';
+
+  @override
+  String get networkOsdSmall => '小';
+
+  @override
+  String get networkOsdMedium => '中';
+
+  @override
+  String get networkOsdLarge => '大';
+
+  @override
+  String networkOsdBitrate(String value) => '码率${value} Mbps';
+
+  @override
+  String networkOsdLoss(String value) => '丢包${value}%';
 
   @override
   String get compact2 => '精简';
@@ -2356,6 +2443,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get touchLayoutConfirmDelete => '删除此方案？';
 
   @override
+  String get touchLayoutSaved => '方案已保存。';
+
+  @override
+  String get touchLayoutDeleted => '方案已删除。';
+
+  @override
   String get touchEditorBlank => '新建空白方案';
 
   @override
@@ -2439,6 +2532,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutExchangeRejected => '未通过审核';
 
   @override
+  String get layoutExchangeDelete => '删除发布';
+
+  @override
+  String get layoutExchangeDeleteConfirm => '删除已提交的公共方案？';
+
+  @override
+  String get layoutExchangeDeleted => '公共方案已删除。';
+
+  @override
   String get layoutExchangeShareSubmitted => '分享请求已提交。';
 
   @override
@@ -2477,4 +2579,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String layoutExchangeEngagement(int uses, int shares) {
     return '$uses人使用 - $shares人接收分享';
   }
+
+  @override
+  String get extendedDisplayResolution => '副屏分辨率';
+
+  @override
+  String get extendedDisplayCustomResolution => '自定义分辨率';
+
+  @override
+  String extendedDisplayConfigureInvite(String device) =>
+      '$device请求将本设备用作Windows无线扩展显示器。';
+
+  @override
+  String extendedDisplayNativeResolution(int width, int height) => '手机原生分辨率$width×$height';
+
+  @override
+  String get extendedDisplayInvalidResolution => '请输入偶数像素值，宽度320至8192，高度320至4320。';
+
+  @override
+  String get extendedDisplayWidth => '宽度（像素）';
+
+  @override
+  String get extendedDisplayHeight => '高度（像素）';
+
+  @override
+  String get extendedDisplayApplyAndReconnect => '应用并重连';
+
+  @override
+  String get extendedDisplayChange => '更改';
+
+  @override
+  String get layoutWorkshopCloudQuota => '云端配额';
+
+  @override
+  String layoutWorkshopCloudUsage(int used, int limit, int remaining) => '已用$used/$limit套 - 剩余$remaining套';
+
+  @override
+  String get layoutWorkshopQuotaSignIn => '登录后查看云端配额';
+
+  @override
+  String get layoutWorkshopQuotaLoading => '正在读取云端配额…';
+
+  @override
+  String get layoutWorkshopQuotaUnavailable => '暂无法获取云端配额';
+
+  @override
+  String get layoutWorkshopBuiltIn => '系统内置';
+
+  @override
+  String get layoutWorkshopOnCloud => '已上云';
+
+  @override
+  String get layoutWorkshopLocalOnly => '未上云';
+
+  @override
+  String get layoutWorkshopCloudStatusUnknown => '上云状态待确认';
 }

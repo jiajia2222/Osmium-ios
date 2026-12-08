@@ -9,6 +9,7 @@ import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/shared/extended_display_invite_dialog.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 import 'package:osmium_mobile/ui/shared/osmium_ui_kit.dart';
@@ -217,21 +218,15 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
     if (!device.isOnline || !device.isComputerDevice || !device.allowRemote) {
       return;
     }
-    final spec = await RemoteSessionController.resolveNativeExtendedDisplaySpec(
-      ref.read(platformBridgeProvider),
+    final request = await chooseExtendedDisplaySession(
+      context,
+      app: ref.read(appControllerProvider),
+      platformBridge: ref.read(platformBridgeProvider),
+      deviceId: device.deviceId,
+      deviceName: device.displayName,
     );
-    if (!mounted) return;
-    widget.onConnect(
-      SessionConnectRequest(
-        targetDeviceId: device.deviceId,
-        targetDeviceName: device.displayName,
-        sameAccount: true,
-        extendedDisplay: true,
-        extendedDisplayWidth: spec.width,
-        extendedDisplayHeight: spec.height,
-        extendedDisplayRefreshRate: spec.refreshRate,
-      ),
-    );
+    if (!mounted || request == null) return;
+    widget.onConnect(request);
   }
 
   @override

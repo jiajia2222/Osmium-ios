@@ -40,6 +40,9 @@ flutter:
   assets:
     - assets/licenses/
     - assets/images/osmium_logo.png
+    - path: assets/images/windows_default_wallpaper.jpg
+      platforms:
+        - android
     - assets/icons/google.svg
     - assets/icons/qq.svg
     - assets/icons/wechat.svg

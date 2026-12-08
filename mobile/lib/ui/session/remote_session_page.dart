@@ -13,7 +13,6 @@ import 'package:osmium_mobile/core/models/remote_session_profile.dart';
 import 'package:osmium_mobile/core/models/touch_key_layout.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/services/account/account_service.dart';
-import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/services/storage/touch_layout_store.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
@@ -23,6 +22,7 @@ import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_view.dart';
 import 'package:osmium_mobile/ui/session/widgets/virtual_keyboard_overlay.dart';
+import 'package:osmium_mobile/ui/shared/extended_display_invite_dialog.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 
 class RemoteSessionPage extends ConsumerStatefulWidget {
@@ -38,8 +38,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   late final RemoteSessionController _session;
   late final SessionSignals _signals;
   late final AppController _appController;
+  late SessionConnectRequest _connectRequest = widget.request;
   bool _panelOpen = false;
   bool _closing = false;
+  bool _changingExtendedDisplayResolution = false;
 
   /// Port mapping, a second-level page of the "操作" panel.
   bool _portMappingOpen = false;
@@ -63,7 +65,6 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   bool _touchEditing = false;
   List<TouchButtonSpec>? _touchOriginalButtons;
   bool _touchDiscardPrompt = false;
-  late final PlatformBridge _platformBridge;
 
   bool _touchEnabled = false;
   bool _touchGameMode = true;
@@ -84,8 +85,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       engine: ref.read(osmiumEngineProvider),
       platformBridge: ref.read(platformBridgeProvider),
       signaling: ref.read(signalingClientProvider),
-      initialSettings: Platform.isAndroid && widget.request.extendedDisplay
-          ? initialSettings.copyWith(displayMode: DisplayMode.stretch)
+      initialSettings: Platform.isAndroid && widget.request.extendedDisplay &&
+              !profile.settings.containsKey('displayMode')
+          ? initialSettings.copyWith(displayMode: _defaultExtendedDisplayMode(profile))
           : initialSettings,
       profile: profile,
       onProfileChanged: (p) => app.saveSessionProfile(deviceId, p),
@@ -96,8 +98,6 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       },
     );
     _signals = SessionSignals(_session);
-    _platformBridge = ref.read(platformBridgeProvider);
-    _applyRefreshRate(_session.settings.desiredFps);
     _session.addListener(_onSessionEnded);
 
     unawaited(_loadTouchLayouts());
@@ -130,10 +130,62 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       await app.accountService.ensureAuthenticated();
       ltoken = app.accountService.currentLtoken;
     }
-    if (!mounted) return;
-    await _session.connect(widget.request, ltoken: ltoken);
-    // 会话建立后再投一次：扩展屏等场景的最终 fps 在 connect 过程中才确定。
-    if (mounted) _applyRefreshRate(_session.settings.desiredFps);
+    if (!mounted || _closing) return;
+    final request = _connectRequest;
+    if (request.extendedDisplayInviteId.isNotEmpty) {
+      _connectRequest = SessionConnectRequest(
+        targetDeviceId: request.targetDeviceId,
+        targetDeviceName: request.targetDeviceName,
+        sameAccount: true,
+        extendedDisplay: true,
+        extendedDisplayWidth: request.extendedDisplayWidth,
+        extendedDisplayHeight: request.extendedDisplayHeight,
+        extendedDisplayRefreshRate: request.extendedDisplayRefreshRate,
+      );
+    }
+    await _session.connect(request, ltoken: ltoken);
+  }
+
+  DisplayMode _defaultExtendedDisplayMode(RemoteSessionProfile profile) =>
+      profile.extendedDisplaySize == null ? DisplayMode.stretch : DisplayMode.fit;
+
+  Future<void> _changeExtendedDisplayResolution() async {
+    if (_changingExtendedDisplayResolution || _closing ||
+        _session.phase != SessionPhase.streaming) {
+      return;
+    }
+    _changingExtendedDisplayResolution = true;
+    try {
+      final request = await chooseExtendedDisplaySession(
+        context,
+        app: _appController,
+        platformBridge: ref.read(platformBridgeProvider),
+        deviceId: widget.request.targetDeviceId,
+        deviceName: widget.request.targetDeviceName,
+        reconnect: true,
+      );
+      if (!mounted || _closing || request == null ||
+          _session.phase != SessionPhase.streaming) {
+        return;
+      }
+      if (!_session.profile.settings.containsKey('displayMode')) {
+        _session.applySettings(
+          _session.settings.copyWith(
+            displayMode: _defaultExtendedDisplayMode(_session.profile),
+          ),
+        );
+      }
+      if (_connectRequest.extendedDisplayWidth == request.extendedDisplayWidth &&
+          _connectRequest.extendedDisplayHeight == request.extendedDisplayHeight) {
+        return;
+      }
+      _connectRequest = request;
+      _closePanel();
+      await _session.disconnect();
+      await _startConnect();
+    } finally {
+      _changingExtendedDisplayResolution = false;
+    }
   }
 
   Future<bool> _solveCaptcha(AccountChallengeInfo challenge) async {
@@ -153,7 +205,6 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   void dispose() {
     _session.removeListener(_onSessionEnded);
     _appController.setRemoteSessionActive(false);
-    unawaited(_platformBridge.clearSessionFrameRate());
     _signals.dispose();
     _session.dispose();
     super.dispose();
@@ -192,27 +243,20 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
 
   void _updateSettings(OsmiumSettings next) {
     final changed = RemoteSessionProfile.diff(_session.settings, next);
-    _session.applySettings(next);
-    _applyRefreshRate(next.desiredFps);
     if (changed.isEmpty) return;
+    _session.applySettings(next);
     final app = ref.read(appControllerProvider);
     _session.profile.settings.addAll(changed);
-    app.saveSessionProfile(widget.request.targetDeviceId, _session.profile);
-    app.updateSettingsFromSession(changed);
+    unawaited(
+      app.saveSessionProfile(widget.request.targetDeviceId, _session.profile),
+    );
+    if (!Platform.isAndroid) unawaited(app.updateSettingsFromSession(changed));
     setState(() {});
-  }
-
-  void _applyRefreshRate(int fps) {
-    if (fps <= 0) {
-      unawaited(_platformBridge.clearSessionFrameRate());
-      return;
-    }
-    unawaited(_platformBridge.setSessionFrameRate(fps));
   }
 
   String? get _touchStorageScope {
     final scope = _touchAccountScope;
-    return scope == null ? null : jsonEncode([scope.baseUrl, scope.userId]);
+    return scope == null ? null : TouchLayoutStore.accountStorageScope(scope.baseUrl, scope.userId);
   }
 
   List<TouchLayoutPreset> _customTouchPresets(
@@ -663,7 +707,11 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
           return;
         }
         if (_keyboardMode != KeyboardOverlayMode.none) {
-          setState(() => _keyboardMode = KeyboardOverlayMode.none);
+          _setKeyboardMode(
+            Platform.isAndroid && _keyboardMode == KeyboardOverlayMode.systemIme
+                ? KeyboardOverlayMode.floatingIme
+                : KeyboardOverlayMode.none,
+          );
           return;
         }
         if (_touchEditing) {
@@ -694,6 +742,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               onToggleControlMode: _toggleControlMode,
               onKeyboardModeChanged: _setKeyboardMode,
               onSettingsChanged: _updateSettings,
+              onChangeExtendedDisplayResolution: Platform.isAndroid &&
+                      widget.request.extendedDisplay
+                  ? _changeExtendedDisplayResolution
+                  : null,
               touchButtons: _activeTouchButtons,
               touchEnabled: _touchEnabled,
               onTouchEnabledChanged: (enabled) {

@@ -39,6 +39,14 @@
   "deletePresetShort": "删除方案",
   "exportConfig": "导出配置",
   "importConfig": "导入配置",
+  "sessionDebugMode": "调试模式",
+  "sessionDebugModeHint": "开启后自动记录远程会话诊断信息并保存到本机。",
+  "sessionDebugLogs": "远程调试日志",
+  "sessionDebugLogsHint": "查看和分享已保存的会话日志",
+  "sessionDebugLogsEmpty": "暂无远程调试日志",
+  "sessionDebugLogsLoadFailed": "无法读取远程调试日志",
+  "sessionDebugLogShare": "分享日志",
+  "sessionDebugLogShareFailed": "无法打开系统分享",
   "exportDialogTitle": "保存键位配置",
   "importDialogTitle": "选择键位配置文件",
   "configFileName": "osmium-touch-layout.json",
@@ -176,9 +184,17 @@
   "captureExternalMouse": "外接鼠标捕获",
   "externalMouseSensitivity": "外接鼠标灵敏度",
   "ime": "输入法",
+  "phoneIme": "手机输入法",
+  "keyboardShortcuts": "快捷键",
+  "expandFloatingKeyboard": "展开悬浮键盘",
+  "collapseFloatingKeyboard": "折叠悬浮键盘",
+  "closeKeyboard": "关闭键盘",
+  "sendDraftText": "发送文字",
   "pcKeyboard": "电脑键盘",
   "display2": "显示器",
   "streamResolution": "串流分辨率",
+  "followHostDisplay": "跟随被控端",
+  "followControllerDisplay": "跟随控制端",
   "frameRate": "帧率",
   "autoBitrate": "自动码率",
   "unlock500MbpsCap": "解锁 500M 上限",
@@ -408,6 +424,11 @@
   "punchOnly": "仅打洞",
   "directOnly": "仅直连",
   "relayOnly": "仅中转",
+  "sessionUseRelay": "使用中转",
+  "sessionUseRelayHint": "将当前会话切换到中转连接。",
+  "sessionRelaySwitching": "正在连接中转",
+  "sessionRelaySwitched": "已使用中转",
+  "sessionRelaySwitchFailed": "暂时无法切换中转，继续使用当前连接",
   "conservativePunching": "保守打洞模式",
   "turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe": "路由器易断流或卡顿时开启，降低 P2P 探测并发",
   "clipboardSync": "剪贴板同步",
@@ -416,6 +437,16 @@
   "securityAppearance": "安全与外观",
   "endToEndEncryption": "端到端加密",
   "performanceOverlay": "性能浮窗",
+  "networkOsd": "网络状态OSD",
+  "networkOsdTitle": "网络状态",
+  "networkOsdSize": "网络状态OSD大小",
+  "networkOsdSmall": "小",
+  "networkOsdMedium": "中",
+  "networkOsdLarge": "大",
+  "networkOsdBitrate": "码率{value} Mbps",
+  "@networkOsdBitrate": {"placeholders": {"value": {"type": "String"}}},
+  "networkOsdLoss": "丢包{value}%",
+  "@networkOsdLoss": {"placeholders": {"value": {"type": "String"}}},
   "compact2": "精简",
   "standard2": "标准",
   "detailed2": "详细",
@@ -723,6 +754,8 @@
   "touchLayoutToggle": "点按锁定或松开",
   "touchLayoutAimDrag": "按住时可拖动视角",
   "touchLayoutConfirmDelete": "删除此方案？",
+  "touchLayoutSaved": "方案已保存。",
+  "touchLayoutDeleted": "方案已删除。",
   "touchEditorBlank": "新建空白方案",
   "touchEditorCopyAndEdit": "创建副本并编辑",
   "touchEditorDiscard": "放弃未保存的修改？",
@@ -751,6 +784,9 @@
   "layoutExchangeImported": "已加入我的模板。",
   "layoutExchangePublished": "已发布",
   "layoutExchangeRejected": "未通过审核",
+  "layoutExchangeDelete": "删除发布",
+  "layoutExchangeDeleteConfirm": "删除已提交的公共方案？",
+  "layoutExchangeDeleted": "公共方案已删除。",
   "layoutExchangeShareSubmitted": "分享请求已提交。",
   "layoutExchangeShareLimit": "今日已达1000次分享上限。",
   "layoutExchangeMarketLimit": "今日已达5个商城模板的提交上限。",
@@ -778,5 +814,53 @@
         "type": "int"
       }
     }
-  }
+  },
+  "extendedDisplayResolution": "副屏分辨率",
+  "extendedDisplayCustomResolution": "自定义分辨率",
+  "extendedDisplayConfigureInvite": "{device}请求将本设备用作Windows无线扩展显示器。",
+  "@extendedDisplayConfigureInvite": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "extendedDisplayNativeResolution": "手机原生分辨率{width}×{height}",
+  "@extendedDisplayNativeResolution": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "extendedDisplayInvalidResolution": "请输入偶数像素值，宽度320至8192，高度320至4320。",
+  "extendedDisplayWidth": "宽度（像素）",
+  "extendedDisplayHeight": "高度（像素）",
+  "extendedDisplayApplyAndReconnect": "应用并重连",
+  "extendedDisplayChange": "更改",
+  "layoutWorkshopCloudQuota": "云端配额",
+  "layoutWorkshopCloudUsage": "已用{used}/{limit}套 - 剩余{remaining}套",
+  "@layoutWorkshopCloudUsage": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "layoutWorkshopQuotaSignIn": "登录后查看云端配额",
+  "layoutWorkshopQuotaLoading": "正在读取云端配额…",
+  "layoutWorkshopQuotaUnavailable": "暂无法获取云端配额",
+  "layoutWorkshopBuiltIn": "系统内置",
+  "layoutWorkshopOnCloud": "已上云",
+  "layoutWorkshopLocalOnly": "未上云",
+  "layoutWorkshopCloudStatusUnknown": "上云状态待确认"
 }

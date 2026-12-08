@@ -338,6 +338,22 @@ abstract class AppLocalizations {
   /// **'Save key layout'**
   String get exportDialogTitle;
 
+  String get sessionDebugMode;
+
+  String get sessionDebugModeHint;
+
+  String get sessionDebugLogs;
+
+  String get sessionDebugLogsHint;
+
+  String get sessionDebugLogsEmpty;
+
+  String get sessionDebugLogsLoadFailed;
+
+  String get sessionDebugLogShare;
+
+  String get sessionDebugLogShareFailed;
+
   /// No description provided for @importDialogTitle.
   ///
   /// In en, this message translates to:
@@ -1159,6 +1175,13 @@ abstract class AppLocalizations {
   /// **'IME'**
   String get ime;
 
+  String get phoneIme;
+  String get keyboardShortcuts;
+  String get expandFloatingKeyboard;
+  String get collapseFloatingKeyboard;
+  String get closeKeyboard;
+  String get sendDraftText;
+
   /// No description provided for @pcKeyboard.
   ///
   /// In en, this message translates to:
@@ -1176,6 +1199,9 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stream resolution'**
   String get streamResolution;
+
+  String get followHostDisplay;
+  String get followControllerDisplay;
 
   /// No description provided for @frameRate.
   ///
@@ -2551,6 +2577,16 @@ abstract class AppLocalizations {
   /// **'Relay only'**
   String get relayOnly;
 
+  String get sessionUseRelay;
+
+  String get sessionUseRelayHint;
+
+  String get sessionRelaySwitching;
+
+  String get sessionRelaySwitched;
+
+  String get sessionRelaySwitchFailed;
+
   /// No description provided for @conservativePunching.
   ///
   /// In en, this message translates to:
@@ -2598,6 +2634,22 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Performance overlay'**
   String get performanceOverlay;
+
+  String get networkOsd;
+
+  String get networkOsdTitle;
+
+  String get networkOsdSize;
+
+  String get networkOsdSmall;
+
+  String get networkOsdMedium;
+
+  String get networkOsdLarge;
+
+  String networkOsdBitrate(String value);
+
+  String networkOsdLoss(String value);
 
   /// No description provided for @compact2.
   ///
@@ -4403,6 +4455,10 @@ abstract class AppLocalizations {
   /// **'Delete this layout?'**
   String get touchLayoutConfirmDelete;
 
+  String get touchLayoutSaved;
+
+  String get touchLayoutDeleted;
+
   /// No description provided for @touchEditorBlank.
   ///
   /// In en, this message translates to:
@@ -4565,6 +4621,12 @@ abstract class AppLocalizations {
   /// **'Rejected in review'**
   String get layoutExchangeRejected;
 
+  String get layoutExchangeDelete;
+
+  String get layoutExchangeDeleteConfirm;
+
+  String get layoutExchangeDeleted;
+
   /// No description provided for @layoutExchangeShareSubmitted.
   ///
   /// In en, this message translates to:
@@ -4636,6 +4698,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{uses} users - {shares} accepted shares'**
   String layoutExchangeEngagement(int uses, int shares);
+
+  String get extendedDisplayResolution;
+
+  String get extendedDisplayCustomResolution;
+
+  String extendedDisplayConfigureInvite(String device);
+
+  String extendedDisplayNativeResolution(int width, int height);
+
+  String get extendedDisplayInvalidResolution;
+
+  String get extendedDisplayWidth;
+
+  String get extendedDisplayHeight;
+
+  String get extendedDisplayApplyAndReconnect;
+
+  String get extendedDisplayChange;
+
+  String get layoutWorkshopCloudQuota;
+
+  String layoutWorkshopCloudUsage(int used, int limit, int remaining);
+
+  String get layoutWorkshopQuotaSignIn;
+
+  String get layoutWorkshopQuotaLoading;
+
+  String get layoutWorkshopQuotaUnavailable;
+
+  String get layoutWorkshopBuiltIn;
+
+  String get layoutWorkshopOnCloud;
+
+  String get layoutWorkshopLocalOnly;
+
+  String get layoutWorkshopCloudStatusUnknown;
 }
 
 class _AppLocalizationsDelegate
