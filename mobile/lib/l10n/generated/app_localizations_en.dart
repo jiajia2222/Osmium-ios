@@ -141,7 +141,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDebugLogs => 'Remote session logs';
 
   @override
-  String get sessionDebugLogsHint => 'View and share saved session logs';
+  String get sessionDebugLogsHint => 'View, share or delete saved session logs';
 
   @override
   String get sessionDebugLogsEmpty => 'No remote session logs yet';
@@ -154,6 +154,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDebugLogShareFailed => 'Couldn\'t open the system share sheet';
+
+  @override
+  String get sessionDebugLogDelete => 'Delete log';
+
+  @override
+  String get sessionDebugLogDeleteFailed => 'Couldn\'t delete this log';
 
   @override
   String get importDialogTitle => 'Choose a key layout file';
@@ -601,6 +607,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneIme => 'Phone keyboard';
 
   @override
+  String get floatingKeyboard => 'Floating keyboard';
+
+  @override
   String get keyboardShortcuts => 'Shortcuts';
 
   @override
@@ -635,6 +644,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBitrate => 'Auto bitrate';
+
+  @override
+  String get androidHdrToneMapping => 'The host tone-maps HDR to SDR for Android.';
+
+  @override
+  String get yuv420DecodeFallback =>
+      'YUV 4:4:4 decoding failed. Switching this session to 4:2:0.';
 
   @override
   String get unlock500MbpsCap => 'Unlock 500 Mbps cap';
@@ -1385,6 +1401,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionUseRelayHint => 'Switch the current session to a relay.';
 
   @override
+  String get sessionAutomaticRelayFallback => 'Switch to relay during a session';
+
+  @override
+  String get sessionAutomaticRelayFallbackHint => 'Switch automatically if the internet connection remains unusable. Relay can still be used if a new connection fails.';
+
+  @override
+  String get sessionLanDirectOnlyHint => 'Unavailable on LAN';
+
+  @override
   String get sessionRelaySwitching => 'Connecting to a relay';
 
   @override
@@ -1417,6 +1442,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get performanceOverlay => 'Performance overlay';
+
+  @override
+  String get lockOsdPosition => 'Lock OSD position';
 
   @override
   String get networkOsd => 'Network status OSD';
@@ -2752,4 +2780,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get layoutWorkshopCloudStatusUnknown => 'Cloud status unconfirmed';
+
+  @override
+  String get layoutWorkshopUploadToCloud => 'Upload to cloud';
+
+  @override
+  String get layoutWorkshopRemoveFromCloud => 'Remove from cloud';
+
+  @override
+  String get layoutWorkshopRemoveFromCloudHint =>
+      'This device will keep a copy you can use locally.';
+
+  @override
+  String get layoutWorkshopRemovedFromCloud =>
+      'Removed from cloud. A local copy is saved.';
 }

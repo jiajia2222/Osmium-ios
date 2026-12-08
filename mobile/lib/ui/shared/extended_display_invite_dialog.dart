@@ -21,6 +21,7 @@ Future<SessionConnectRequest?> chooseExtendedDisplaySession(
   ExtendedDisplayInviteEvent? invite,
   bool reconnect = false,
 }) async {
+  final metrics = await platformBridge.getDisplayMetrics();
   final native = await RemoteSessionController.resolveNativeExtendedDisplaySpec(
     platformBridge,
   );
@@ -67,6 +68,17 @@ Future<SessionConnectRequest?> chooseExtendedDisplaySession(
     return null;
   }
 
+  var physW = metrics?.physicalWidthMm.round() ?? 0;
+  var physH = metrics?.physicalHeightMm.round() ?? 0;
+  if (metrics != null &&
+      metrics.isPortrait != (selection.height > selection.width) &&
+      physW > 0 &&
+      physH > 0) {
+    final swap = physW;
+    physW = physH;
+    physH = swap;
+  }
+
   return SessionConnectRequest(
     targetDeviceId: deviceId,
     targetDeviceName: deviceName,
@@ -75,6 +87,8 @@ Future<SessionConnectRequest?> chooseExtendedDisplaySession(
     extendedDisplayWidth: selection.width,
     extendedDisplayHeight: selection.height,
     extendedDisplayRefreshRate: native.refreshRate,
+    extendedDisplayPhysicalWidthMm: physW.clamp(0, 1500),
+    extendedDisplayPhysicalHeightMm: physH.clamp(0, 1000),
     extendedDisplayInviteId: invite?.inviteId ?? '',
   );
 }

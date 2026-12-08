@@ -77,8 +77,24 @@ namespace osmium::mobile
         m_ConfiguredMaxInput = 0;
         m_ConsecutiveNoOutput = 0;
         m_FlushAttempts = 0;
-        m_IsHdr = false;
+        m_IsYuv444 = false;
         m_InFlightFrames.store(0, std::memory_order_relaxed);
+    }
+
+    void AndroidVideoDecoder::ReportYuv444DecodeFailureLocked()
+    {
+        m_Yuv444Rebuilds = 0;
+        m_Yuv444DecodeFailed.store(true, std::memory_order_relaxed);
+    }
+
+    void AndroidVideoDecoder::RebuildAfterDecodeFailureLocked()
+    {
+        if (m_IsYuv444 && ++m_Yuv444Rebuilds >= 2)
+        {
+            ReportYuv444DecodeFailureLocked();
+        }
+        DestroyCodecLocked();
+        m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
     }
 
     void AndroidVideoDecoder::RecoverCodec(bool hardRebuild)
@@ -103,7 +119,7 @@ namespace osmium::mobile
 
         LOGW("Destroying AMediaCodec for clean rebuild (hard=%d, flushes=%u)",
              hardRebuild ? 1 : 0, m_FlushAttempts);
-        if (!hardRebuild && m_FlushAttempts >= 2)
+        if (!hardRebuild && m_FlushAttempts >= 2 && !m_IsYuv444)
         {
             // If low-latency mode wedged repeatedly on this SoC, fall back to standard mode.
             m_ForceStandardMode = true;
@@ -126,23 +142,21 @@ namespace osmium::mobile
     {
         if (!m_Window || width == 0 || height == 0) return false;
 
-        const bool isHdr = (colorFlags & proto::kVideoFlagHdr) != 0;
+        const bool isYuv444 = (colorFlags & proto::kVideoFlagYuv444) != 0;
         if (m_Codec &&
             m_CodecId.load(std::memory_order_relaxed) == codecId &&
             m_Width.load(std::memory_order_relaxed) == width &&
             m_Height.load(std::memory_order_relaxed) == height &&
-            m_IsHdr == isHdr &&
+            m_IsYuv444 == isYuv444 &&
             (m_ConfiguredMaxInput == 0 || minInputBytes <= m_ConfiguredMaxInput))
         {
             return true;
         }
 
-        if (!isKeyFrame)
-        {
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
-            return false;
-        }
+        m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+        if (!isKeyFrame) return false;
         DestroyCodecLocked();
+        if (!isYuv444) m_Yuv444Rebuilds = 0;
 
         const char* mime = CodecMimeFromId(codecId);
         const int32_t maxInputSize = static_cast<int32_t>(std::clamp<size_t>(
@@ -167,18 +181,13 @@ namespace osmium::mobile
             AMediaFormat_setString(fmt, AMEDIAFORMAT_KEY_MIME, mime);
             AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_WIDTH, width);
             AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_HEIGHT, height);
-            AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_WIDTH, std::max<int32_t>(3840, width));
-            AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_HEIGHT, std::max<int32_t>(2160, height));
             if (profile <= 1)
             {
+                AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_WIDTH, std::max<int32_t>(3840, width));
+                AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_HEIGHT, std::max<int32_t>(2160, height));
                 AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, maxInputSize);
-            }
-            if (profile <= 1 || isHdr)
-            {
-                // Explicitly tag surface dataspace so SDR<->HDR transitions configure
-                // BT.2020 PQ (6/6) or BT.709 SDR (1/3) cleanly without washed-out grey output.
-                AMediaFormat_setInt32(fmt, "color-standard", isHdr ? 6 : 1);
-                AMediaFormat_setInt32(fmt, "color-transfer", isHdr ? 6 : 3);
+                AMediaFormat_setInt32(fmt, "color-standard", 1);
+                AMediaFormat_setInt32(fmt, "color-transfer", 3);
                 AMediaFormat_setInt32(fmt, "color-range", 2);
             }
             if (profile == 0)
@@ -214,7 +223,7 @@ namespace osmium::mobile
 
         bool configured = false;
         int usedProfile = -1;
-        const int startProfile = (m_ForceStandardMode || isHdr) ? 1 : 0;
+        const int startProfile = (m_ForceStandardMode || isYuv444) ? 1 : 0;
         for (int profile = startProfile; profile <= 2; ++profile)
         {
             if (tryConfigure(profile))
@@ -228,22 +237,24 @@ namespace osmium::mobile
 
         if (!configured)
         {
-            LOGE("AMediaCodec failed all configure profiles for %s (%ux%u)", mime, width, height);
-            m_SurfaceStale.store(true, std::memory_order_release);
+            LOGE("AMediaCodec failed all configure profiles for %s (%ux%u, yuv444=%d)",
+                 mime, width, height, isYuv444 ? 1 : 0);
+            if (isYuv444) ReportYuv444DecodeFailureLocked();
+            else m_SurfaceStale.store(true, std::memory_order_release);
             return false;
         }
 
         m_CodecId.store(codecId, std::memory_order_relaxed);
         m_Width.store(width, std::memory_order_relaxed);
         m_Height.store(height, std::memory_order_relaxed);
-        m_IsHdr = isHdr;
+        m_IsYuv444 = isYuv444;
         m_ConfiguredMaxInput = (usedProfile <= 1) ? static_cast<size_t>(maxInputSize) : 0;
         m_ConsecutiveNoOutput = 0;
         m_FlushAttempts = 0;
         m_InFlightFrames.store(0, std::memory_order_relaxed);
         m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
-        LOGI("AMediaCodec started: %s %ux%u hdr=%d (profile=%d, maxIn=%d)",
-             mime, width, height, isHdr ? 1 : 0, usedProfile, maxInputSize);
+        LOGI("AMediaCodec started: %s %ux%u yuv444=%d (profile=%d, maxIn=%d)",
+             mime, width, height, isYuv444 ? 1 : 0, usedProfile, maxInputSize);
         return true;
     }
 
@@ -265,6 +276,7 @@ namespace osmium::mobile
                 if (relSt == AMEDIA_OK)
                 {
                     ++rendered;
+                    m_Yuv444Rebuilds = 0;
                     if (info.presentationTimeUs > 0)
                     {
                         outLastPtsUs = static_cast<uint64_t>(info.presentationTimeUs);
@@ -329,8 +341,7 @@ namespace osmium::mobile
         if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
         if (fatalError)
         {
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            RebuildAfterDecodeFailureLocked();
             return rendered;
         }
         if (rendered > 0)
@@ -346,19 +357,24 @@ namespace osmium::mobile
         const AssembledVideoFrame& frame,
         uint32_t& outDecodeTimeUs,
         bool hasBacklog,
-        uint64_t* outRenderedCaptureUs)
+        uint64_t* outRenderedCaptureUs,
+        bool* outH264DecodeFailure)
     {
         outDecodeTimeUs = 0;
         if (outRenderedCaptureUs) *outRenderedCaptureUs = 0;
+        if (outH264DecodeFailure) *outH264DecodeFailure = false;
         if (frame.payload.empty()) return 0;
 
         std::lock_guard<std::mutex> lock(m_Mutex);
+        const bool isH264420 = frame.codecId == static_cast<uint8_t>(proto::VideoCodecId::H264) &&
+            (frame.colorFlags & proto::kVideoFlagYuv444) == 0;
         if (!EnsureConfiguredLocked(frame.codecId, frame.width, frame.height, frame.colorFlags,
                                      frame.payload.size(), frame.isKeyFrame))
         {
+            if (outH264DecodeFailure)
+                *outH264DecodeFailure = isH264420 && m_Window && frame.isKeyFrame;
             return 0;
         }
-
         if (m_WaitForKeyFrame.load(std::memory_order_relaxed))
         {
             if (!frame.isKeyFrame) return 0;
@@ -368,6 +384,11 @@ namespace osmium::mobile
         uint64_t t0 = MobileTransport::NowMicros();
         bool fatalError = false;
         uint64_t lastPtsUs = 0;
+        const auto rebuildAfterCodecError = [&]()
+        {
+            if (outH264DecodeFailure) *outH264DecodeFailure = isH264420;
+            RebuildAfterDecodeFailureLocked();
+        };
 
         // Drain any ready output surfaces BEFORE dequeuing an input buffer so the
         // hardware codec never stalls on a full output ring and silently drops a P-frame.
@@ -375,8 +396,7 @@ namespace osmium::mobile
         if (fatalError)
         {
             if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            rebuildAfterCodecError();
             return rendered;
         }
 
@@ -385,8 +405,7 @@ namespace osmium::mobile
         {
             if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
             LOGW("AMediaCodec_dequeueInputBuffer fatal error (%zd); rebuilding codec", inIdx);
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            rebuildAfterCodecError();
             return rendered;
         }
         if (inIdx < 0)
@@ -395,8 +414,7 @@ namespace osmium::mobile
             if (fatalError)
             {
                 if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
-                DestroyCodecLocked();
-                m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+                rebuildAfterCodecError();
                 return rendered;
             }
             inIdx = AMediaCodec_dequeueInputBuffer(m_Codec, 4000);
@@ -406,14 +424,17 @@ namespace osmium::mobile
                 if (inIdx != AMEDIACODEC_INFO_TRY_AGAIN_LATER)
                 {
                     LOGW("AMediaCodec_dequeueInputBuffer retry error (%zd); rebuilding codec", inIdx);
-                    DestroyCodecLocked();
+                    rebuildAfterCodecError();
                 }
                 else if (++m_ConsecutiveNoOutput >= 6)
                 {
                     LOGW("AMediaCodec input ring wedged (%u consecutive); rebuilding codec", m_ConsecutiveNoOutput);
-                    DestroyCodecLocked();
+                    rebuildAfterCodecError();
                 }
-                m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+                else
+                {
+                    m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+                }
                 return rendered;
             }
         }
@@ -426,8 +447,7 @@ namespace osmium::mobile
             LOGW("AMediaCodec input buffer too small (%zu > %zu); rebuilding codec with larger max-input-size",
                  frame.payload.size(), inCap);
             AMediaCodec_queueInputBuffer(m_Codec, static_cast<size_t>(inIdx), 0, 0, 0, 0);
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            rebuildAfterCodecError();
             return rendered;
         }
 
@@ -445,8 +465,7 @@ namespace osmium::mobile
         {
             if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
             LOGW("AMediaCodec_queueInputBuffer failed (%d); rebuilding codec", static_cast<int>(qSt));
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            rebuildAfterCodecError();
             return rendered;
         }
         m_InFlightFrames.fetch_add(1, std::memory_order_relaxed);
@@ -455,8 +474,7 @@ namespace osmium::mobile
         if (outRenderedCaptureUs && lastPtsUs > 0) *outRenderedCaptureUs = lastPtsUs;
         if (fatalError)
         {
-            DestroyCodecLocked();
-            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            rebuildAfterCodecError();
             return rendered;
         }
 
@@ -482,9 +500,8 @@ namespace osmium::mobile
                 else
                 {
                     LOGW("AMediaCodec still produced no output after flush; rebuilding codec");
-                    m_ForceStandardMode = true;
-                    DestroyCodecLocked();
-                    m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+                    if (!m_IsYuv444) m_ForceStandardMode = true;
+                    rebuildAfterCodecError();
                 }
             }
         }

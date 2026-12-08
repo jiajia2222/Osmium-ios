@@ -40,6 +40,18 @@ typedef struct OsmiumDisplayInfo
     char deviceName[128];
 } OsmiumDisplayInfo;
 
+typedef struct OsmiumDesktopPairView
+{
+    float sourceX;
+    float sourceY;
+    float sourceWidth;
+    float sourceHeight;
+    float destinationX;
+    float destinationY;
+    float destinationWidth;
+    float destinationHeight;
+} OsmiumDesktopPairView;
+
 typedef struct OsmiumVirtualDisplayInfo
 {
     uint32_t slotId;
@@ -222,6 +234,8 @@ typedef void (*OsmiumClientStatsCallback)(const OsmiumClientStats* stats);
 typedef void (*OsmiumClientEndedCallback)(int32_t reasonCode, const char* reasonMessage);
 typedef void (*OsmiumClientStatusJsonCallback)(const char* statusJson);
 typedef void (*OsmiumClientCursorShapeCallback)(int32_t shapeId);
+typedef void (*OsmiumClientCursorImageCallback)(int32_t shapeId, int32_t width, int32_t height, int32_t hotX,
+                                               int32_t hotY, int32_t hasColor, const uint8_t* pixels, int32_t length);
 typedef void (*OsmiumHostStatsCallback)(const OsmiumHostStats* stats);
 typedef void (*OsmiumHostEndedCallback)(int32_t reasonCode, const char* reasonMessage);
 typedef int32_t (*OsmiumHostDriverConfirmCallback)(int32_t actionType);
@@ -312,6 +326,13 @@ OSMIUM_API int32_t Osmium_CreateTransport(
 OSMIUM_API int32_t Osmium_CreateLocalTransport(
     void** outTransport, char* outLocalCandidatesJson, int32_t jsonBufLen);
 
+OSMIUM_API int32_t Osmium_CreateLanTransport(uint32_t localAddress, void** outTransport, uint16_t* outPort);
+
+OSMIUM_API int32_t Osmium_ConnectLanTransport(
+    void* transport, uint32_t peerAddress, uint16_t peerPort, int32_t localRole, const uint8_t* key32);
+
+OSMIUM_API int32_t Osmium_ResolveRelayProbeIpv4Route(
+    uint32_t destination, uint32_t* outInterfaceIndex, uint32_t* outSource);
 
 OSMIUM_API void Osmium_SetNatPunchConservative(int32_t enabled);
 OSMIUM_API void Osmium_SetAdvancedTuning(const OsmiumAdvancedTuning* tuning);
@@ -323,7 +344,9 @@ OSMIUM_API void Osmium_ConfigureTransportP2pUpgrade(
 
 
 OSMIUM_API int32_t Osmium_GetTransportRoute(void* transport);
+OSMIUM_API int32_t Osmium_GetTransportLossSample(void* transport);
 OSMIUM_API void Osmium_EnableVideoRecovery(void* transport);
+OSMIUM_API void Osmium_SetAutomaticRelayFallback(void* transport, int32_t enabled);
 OSMIUM_API int32_t Osmium_SetTransportRelayPreference(void* transport, int32_t enabled);
 OSMIUM_API int32_t Osmium_GetDirectRecoveryState(void* transport);
 
@@ -429,6 +452,10 @@ OSMIUM_API void Osmium_ClientSetDisplayMode(void* clientHandle, int32_t mode);
 OSMIUM_API void Osmium_ClientSetViewPan(void* clientHandle, float panX, float panY);
 OSMIUM_API void Osmium_ClientSetViewRotation(void* clientHandle, int32_t quarterTurns);
 OSMIUM_API void Osmium_ClientSwitchDisplay(void* clientHandle, int32_t displayIndex);
+OSMIUM_API void Osmium_ClientRequestDesktopPair(void* clientHandle, uint32_t requestId, int32_t enabled);
+OSMIUM_API void Osmium_ClientSetDesktopPairViews(void* clientHandle, int32_t enabled,
+                                               const OsmiumDesktopPairView* first, const OsmiumDesktopPairView* second);
+OSMIUM_API int32_t Osmium_ClientIsDesktopPairDisplayed(void* clientHandle);
 OSMIUM_API void Osmium_ClientSetSessionVirtualDisplay(
     void* clientHandle, uint32_t requestId, int32_t width, int32_t height, int32_t refreshRate);
 OSMIUM_API void Osmium_HostSetSessionVirtualDisplayPermission(void* hostHandle, int32_t allowed);
@@ -444,6 +471,7 @@ OSMIUM_API void Osmium_ClientUpdateVideoParams(
     int32_t enableYuv444);
 OSMIUM_API void Osmium_ClientSetMouseMode(void* clientHandle, int32_t mouseMode, int32_t hideHostCursor);
 OSMIUM_API void Osmium_ClientSetCursorShapeCallback(void* clientHandle, OsmiumClientCursorShapeCallback cb);
+OSMIUM_API void Osmium_ClientSetCursorImageCallback(void* clientHandle, OsmiumClientCursorImageCallback cb);
 OSMIUM_API void Osmium_ClientSetVirtualAudio(
     void* clientHandle,
     int32_t virtualSpeaker,
