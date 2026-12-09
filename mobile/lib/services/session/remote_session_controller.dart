@@ -30,6 +30,9 @@ import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 /// How long "punch only" / "direct only" keep their promise before behaving like Auto.
 const Duration strictModeGrace = Duration(seconds: 2);
+const _videoRecoveryLossMs = 2000;
+const _verifiedIpv4StandbyGraceMs = 750;
+const _videoRelayRetryMs = 4000;
 
 enum SessionPhase {
   idle,
@@ -292,6 +295,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   String _statusText = '';
   String get statusText => _statusText;
+  Timer? _relayCountdown;
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -353,6 +357,28 @@ class RemoteSessionController extends ChangeNotifier {
 
   HostSessionStatusDto _hostStatus = const HostSessionStatusDto();
   HostSessionStatusDto get hostStatus => _hostStatus;
+
+  HostDisplayScaleDto? _hostDisplayScale;
+  int? _requestedHostDisplayScale;
+  Timer? _hostDisplayScaleTimeout;
+
+  HostDisplayScaleDto? get hostDisplayScale {
+    final display = _hostDisplayScale;
+    if (isExtendedDisplay || display?.index != _hostStatus.activeDisplayIndex) {
+      return null;
+    }
+    return display;
+  }
+
+  bool get canChangeHostDisplayScale =>
+      _phase == SessionPhase.streaming &&
+      _sessionHandle != null &&
+      !_disposed &&
+      !_cancelling &&
+      !_viewOnly &&
+      !_hostStatus.requiresSecureDesktopInput &&
+      _requestedHostDisplayScale == null &&
+      hostDisplayScale != null;
 
   HostTextFocus _textFocus = HostTextFocus.none;
   HostTextFocus get textFocus => _textFocus;
@@ -443,6 +469,8 @@ class RemoteSessionController extends ChangeNotifier {
   AuxTransferChannel? _auxChannel;
   PortMappingClient? _portMapping;
   StreamSubscription<NativeInputEvent>? _nativeInputSub;
+  final Map<Object, WinKeySpec> _pressedPhysicalKeys = {};
+  bool _physicalKeyboardActive = false;
   StreamSubscription<(String, String)>? _sessionEndSub;
   StreamSubscription<String>? _relayBitrateSub;
   StreamSubscription<String>? _sessionEstablishedSub;
@@ -513,6 +541,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   void _setPhase(SessionPhase next, String label) {
     if (_disposed) return;
+    if (next != SessionPhase.connectingRelay) _stopRelayCountdown();
     _phase = next;
     _sessionDebugLog?.record('phase', {'phase': next.name});
     _statusText = label;
@@ -573,6 +602,8 @@ class RemoteSessionController extends ChangeNotifier {
     _stats = const SessionStatsSnapshot();
     _profileRestored = false;
     _hostStatus = const HostSessionStatusDto();
+    _hostDisplayScale = null;
+    _clearPendingHostDisplayScale();
     _extendedDisplaySpec = null;
     _lastVideoParams = null;
     _requestSubmitted = false;
@@ -1073,12 +1104,72 @@ class RemoteSessionController extends ChangeNotifier {
         enabled: challenge.enableEncryption,
       );
 
+
+      bool relayTimedOut = false;
+      String text(String zh, String en) =>
+          OsmiumI18n.languageCode.startsWith('zh') ? zh : en;
+      String failedDirectPath() => isLanVideo || connectionMode == RemoteConnectionMode.directOnly
+            ? text('直连失败', 'Direct connection failed')
+            : connectionMode == RemoteConnectionMode.punchOnly
+            ? text('P2P 打洞失败', 'P2P hole punching failed')
+            : text('直连/P2P 尝试失败', 'Direct/P2P connection failed');
+      String connectionFailure() {
+        if (isLanVideo) return failedDirectPath();
+        final relayFailure = relayTimedOut ? text('云端中继连接超时', 'Cloud relay connection timed out') : text('云端中继连接失败', 'Cloud relay connection failed');
+        final directFailure = failedDirectPath();
+        return skipDirectVideo ? relayFailure : text('连接失败（$directFailure，$relayFailure）', 'Connection failed ($directFailure, $relayFailure)');
+      }
+
       Future<bool> switchToRelay() async {
         if (isLanVideo) return false;
-        _setPhase(
-          SessionPhase.connectingRelay,
-          OsmiumI18n.current.connectingToTheCloudRelay,
-        );
+        relayTimedOut = false;
+        _stopRelayCountdown();
+        var label = '';
+        int? showAfterMs;
+        int? deadlineMs;
+        void updateStatus() {
+          if (aborted()) return;
+          final now = relayNowMs;
+          final remaining = (deadlineMs ?? now) - now;
+          var status = label;
+          if (remaining > 0 && now >= (showAfterMs ?? now)) {
+            final seconds = (remaining + 999) ~/ 1000;
+            final countdown = text('距超时还有 $seconds 秒',
+                'Times out in $seconds ${seconds == 1 ? 'second' : 'seconds'}');
+            status = '$label\n$countdown';
+          }
+          if (_phase != SessionPhase.connectingRelay) {
+            _setPhase(SessionPhase.connectingRelay, status);
+          } else if (_statusText != status) {
+            _statusText = status;
+            notifyListeners();
+          }
+        }
+
+        void reportWait(RelayWait wait) {
+          if (aborted()) return;
+          if (wait.phase == RelayWaitPhase.timedOut) {
+            relayTimedOut = true;
+            return;
+          }
+          final queue = wait.queue;
+          label = switch (wait.phase) {
+            RelayWaitPhase.allocating => text('正在申请云端中继', 'Requesting Cloud Relay…'),
+            RelayWaitPhase.queued => OsmiumI18n.current.relayQueue(queue!.position, queue.total),
+            RelayWaitPhase.peer => text('正在等待中继对端', 'Waiting for the relay peer…'),
+            _ => OsmiumI18n.current.connectingToTheCloudRelay,
+          };
+          deadlineMs = wait.deadlineMs;
+          if (deadlineMs != null) {
+            showAfterMs ??= relayNowMs + 5000;
+            _relayCountdown ??= Timer.periodic(const Duration(seconds: 1), (_) => updateStatus());
+          } else {
+            _relayCountdown?.cancel();
+            _relayCountdown = null;
+          }
+          updateStatus();
+        }
+
         RelayFallbackEvent? allocation;
         var relayToken = bridge.relayToken;
         if (relayToken.trim().isEmpty && !relayFallbackComp.isCompleted) {
@@ -1092,12 +1183,7 @@ class RemoteSessionController extends ChangeNotifier {
               sessionId: sid,
               channel: 'video',
               cancelled: aborted,
-              showQueue: (queue) {
-                if (!aborted()) {
-                  _setPhase(SessionPhase.connectingRelay,
-                    OsmiumI18n.current.relayQueue(queue.position, queue.total));
-                }
-              },
+              progress: reportWait,
             );
             allocation = rf;
             if (rf.relayToken.trim().isNotEmpty) relayToken = rf.relayToken;
@@ -1114,11 +1200,15 @@ class RemoteSessionController extends ChangeNotifier {
           return false;
         }
 
-        _setPhase(SessionPhase.connectingRelay, OsmiumI18n.current.connectingToTheCloudRelay);
         final route = allocation;
         final bool relayOk;
         if (route != null && route.routeId.isNotEmpty) {
-          relayOk = await _openCommunityVideoRelay(route, sessionToken, aborted);
+          relayOk = await _openCommunityVideoRelay(
+            route,
+            sessionToken,
+            aborted,
+            progress: reportWait,
+          );
         } else {
           relayOk = await _connectCloudRelay(
             sessionId: sid,
@@ -1126,6 +1216,7 @@ class RemoteSessionController extends ChangeNotifier {
             relayToken: relayToken,
             sessionToken: sessionToken,
             aborted: aborted,
+            progress: reportWait,
           );
         }
         if (aborted() || !relayOk) {
@@ -1178,9 +1269,7 @@ class RemoteSessionController extends ChangeNotifier {
         usedRelay = await switchToRelay();
         if (aborted()) return;
         if (!usedRelay) {
-          final base = skipDirectVideo
-              ? OsmiumI18n.current.cloudRelayConnectionFailed
-              : OsmiumI18n.current.bothDirectAndRelayConnectionsFailed;
+          final base = connectionFailure();
           _fail(
             _relayStage.isEmpty || !kDebugMode ? base : '$base [$_relayStage]',
           );
@@ -1227,19 +1316,23 @@ class RemoteSessionController extends ChangeNotifier {
       var authOutcome = await authenticate(relay: usedRelay);
       if (aborted()) return;
 
-      if (authOutcome.$1 == 0 && !usedRelay && relayFallbackAllowed && _relayAttempts == 0) {
+      if (authOutcome.$1 == 0 && !usedRelay && !isLanVideo && relayFallbackAllowed && _relayAttempts == 0) {
         if (await switchToRelay()) {
           usedRelay = true;
           engine.setTransportKcpEnabled(
             transport: _transportHandle!,
             enabled: false,
           );
-          if (!aborted()) authOutcome = await authenticate(relay: true);
+          if (!aborted()) {
+            _setPhase(SessionPhase.authenticating, OsmiumI18n.current.verifyingTheSecurityKey);
+            authOutcome = await authenticate(relay: true);
+          }
+        } else {
+          authOutcome = (0, connectionFailure());
         }
       }
       if (aborted()) return;
       _reliableAuxTransport = usedRelay || bridge.kcpEnabled;
-
       if (authOutcome.$1 <= 0) {
         _fail(authOutcome.$2.isNotEmpty ? authOutcome.$2 : OsmiumI18n.current.streamAuthenticationFailed);
         return;
@@ -1422,6 +1515,7 @@ class RemoteSessionController extends ChangeNotifier {
     bool Function() aborted, {
     bool liveSwitch = false,
     bool Function()? canOpen,
+    RelayWaitSink? progress,
   }) async {
     _videoCommunityRelay?.close();
     var opened = false;
@@ -1461,7 +1555,7 @@ class RemoteSessionController extends ChangeNotifier {
           });
     final bool connected;
     try {
-      connected = await connection.start(route);
+      connected = await connection.start(route, progress: progress);
     } finally {
       admissionCheck?.cancel();
     }
@@ -1506,6 +1600,7 @@ class RemoteSessionController extends ChangeNotifier {
     notifyListeners();
     var switched = false;
     StreamSubscription<RelayFallbackEvent>? subscription;
+    Timer? standbyRetry;
     try {
       final state = engine.setTransportRelayPreference(
         transport,
@@ -1516,7 +1611,7 @@ class RemoteSessionController extends ChangeNotifier {
       if (enabled && !switched && (state == 1 || _relayWs != null)) {
         if (!automatic) _emitToast(OsmiumI18n.current.sessionRelaySwitching);
         final hasRelayStandby = _videoCommunityRelay != null || _relayWs != null;
-        if (hasRelayStandby) {
+        if (hasRelayStandby && !automatic) {
           for (var attempt = 0; attempt < 12 && !recoveryObsolete() && !switched; ++attempt) {
             await Future<void>.delayed(const Duration(milliseconds: 250));
             if (!recoveryObsolete()) {
@@ -1529,8 +1624,24 @@ class RemoteSessionController extends ChangeNotifier {
           }
         }
         if ((!hasRelayStandby || automatic) && !switched && !recoveryObsolete()) {
-          final ready = await signaling.ensureConnectedAndResponsive(timeout: const Duration(seconds: 5));
-          if (!ready || recoveryObsolete()) return;
+          final stopRelayRequest = Completer<void>();
+          if (hasRelayStandby) {
+            standbyRetry = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+              final obsolete = recoveryObsolete();
+              if (!obsolete) {
+                switched = engine.setTransportRelayPreference(transport, true, automaticFallback: true) == 4;
+              }
+              if (obsolete || switched) {
+                timer.cancel();
+                stopRelayRequest.complete();
+              }
+            });
+          }
+          final ready = await Future.any<bool>([
+            signaling.ensureConnectedAndResponsive(timeout: const Duration(seconds: 5)),
+            if (standbyRetry != null) stopRelayRequest.future.then((_) => false),
+          ]);
+          if (!ready || switched || recoveryObsolete()) return;
           final offer = Completer<RelayFallbackEvent>();
           subscription = signaling.relayFallbackStream.listen((route) {
             if (route.sessionId.toUpperCase() == sid && route.channel == 'video' && !offer.isCompleted) {
@@ -1538,11 +1649,16 @@ class RemoteSessionController extends ChangeNotifier {
             }
           });
           final pendingRoute = signaling.waitForRelayAllocation(
-            offer.future, sessionId: sid, channel: 'video', cancelled: recoveryObsolete,
+            offer.future, sessionId: sid, channel: 'video', cancelled: () => switched || recoveryObsolete(),
           );
           signaling.sendRelayFallback(sessionId: sid);
-          final route = await pendingRoute;
-          if (!recoveryObsolete() && !route.unavailable && route.routeId.isNotEmpty && route.relayToken.isNotEmpty) {
+          final route = await Future.any<RelayFallbackEvent?>([
+            pendingRoute,
+            if (standbyRetry != null) stopRelayRequest.future.then((_) => null),
+          ]);
+          standbyRetry?.cancel();
+          if (route != null && !switched && !recoveryObsolete() &&
+              !route.unavailable && route.routeId.isNotEmpty && route.relayToken.isNotEmpty) {
             switched = await _openCommunityVideoRelay(
               route,
               token,
@@ -1554,8 +1670,11 @@ class RemoteSessionController extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('[OsmiumRelay] Live switch failed: ${e.runtimeType}');
+      if (!switched && !recoveryObsolete()) {
+        debugPrint('[OsmiumRelay] Live switch failed: ${e.runtimeType}');
+      }
     } finally {
+      standbyRetry?.cancel();
       if (subscription != null) unawaited(subscription.cancel());
       if (!aborted()) {
         if (enabled && !switched) {
@@ -1596,6 +1715,7 @@ class RemoteSessionController extends ChangeNotifier {
     void Function(String reason)? connectionLost,
     RelayFallbackEvent? allocation,
     CommitRelay? commit,
+    RelayWaitSink? progress,
     bool requirePeerReady = false,
     bool Function()? canOpen,
   }) async {
@@ -1603,7 +1723,7 @@ class RemoteSessionController extends ChangeNotifier {
     WebSocket? opened;
     try {
       if (aborted() || canOpen?.call() == false) return false;
-      relayUri = _buildRelayUri(
+      final targetUri = relayUri = _buildRelayUri(
         relayPath: relayPath,
         sessionId: sessionId,
         relayToken: relayToken,
@@ -1611,9 +1731,10 @@ class RemoteSessionController extends ChangeNotifier {
       );
 
       final headers = relayAdmissionHeaders(allocation, relayToken);
-      final ws = await openVerifiedRelaySocket(
-        relayUri, allocation?.node?.address, () => WebSocket.connect(relayUri.toString(), headers: headers), headers,
-      );
+      Future<WebSocket> openSocket() => WebSocket.connect(targetUri.toString(), headers: headers);
+      final ws = allocation != null || progress == null
+          ? await openVerifiedRelaySocket(targetUri, allocation?.node?.address, openSocket, headers)
+          : await openRelaySocket(openSocket(), progress: progress);
       if (aborted() || canOpen?.call() == false || _transportHandle == null) {
         await ws.close();
         return false;
@@ -1730,6 +1851,7 @@ class RemoteSessionController extends ChangeNotifier {
         _flushRelayOutgoing(ws, transport);
       });
 
+      if (!peerReady.isCompleted) reportRelayWait(progress, RelayWaitPhase.peer);
       final ready = await peerReady.future.timeout(
         const Duration(seconds: 12),
         onTimeout: () {
@@ -1795,6 +1917,7 @@ class RemoteSessionController extends ChangeNotifier {
       }
       return true;
     } catch (e) {
+      if (e is TimeoutException && !aborted()) reportRelayWait(progress, RelayWaitPhase.timedOut);
       if (opened != null && identical(_relayWs, opened)) {
         _relayPumpTimer?.cancel();
         _relaySilenceTimer?.cancel();
@@ -2018,6 +2141,9 @@ class RemoteSessionController extends ChangeNotifier {
                   next.bitrateCeilingKbps != prev.bitrateCeilingKbps ||
                   next.encoderBitrateKbps != prev.encoderBitrateKbps;
               _hostStatus = next;
+              if (next.activeDisplayIndex != prev.activeDisplayIndex) {
+                _clearPendingHostDisplayScale();
+              }
               if (Platform.isAndroid &&
                   !isExtendedDisplay &&
                   (_settings.resolutionSource != StreamDisplaySource.fixed ||
@@ -2054,6 +2180,10 @@ class RemoteSessionController extends ChangeNotifier {
                   _emitToast(OsmiumI18n.current.theHostCouldnTAttachTheVirtualAudioDevicePleaseT);
                 } else if (next.lastAction == 'AUDIO_DRIVER_UNAVAILABLE') {
                   _emitToast(OsmiumI18n.current.theHostSVirtualAudioDriverIsnTReadySoItCanTBeEna);
+                } else if (next.lastAction == 'DISPLAY_SETTING_FAILED' &&
+                    _requestedHostDisplayScale != null) {
+                  _clearPendingHostDisplayScale();
+                  _emitToast(OsmiumI18n.current.hostDisplayScaleFailed);
                 }
               }
               _restoreProfile();
@@ -2112,6 +2242,9 @@ class RemoteSessionController extends ChangeNotifier {
               unawaited(platformBridge.setGamepadRumble(ev.payload[0], ev.payload[1]));
             }
             break;
+          case NativeEngineEvent.hostDisplaySettings:
+            _updateHostDisplayScale(ev.payload);
+            break;
         }
       }
     });
@@ -2122,17 +2255,16 @@ class RemoteSessionController extends ChangeNotifier {
     final networkClock = Stopwatch()..start();
     int? networkChangeSince;
     int? severeLossSince;
-    int? ipv4SwitchRequestedAt;
-    int? ipv4RecoveryProbeRound;
+    int? relayRecoverySince;
+    var ipv4SwitchRequested = false;
     var nextRelayRecoveryAt = 0;
     var lastNetworkSampleAt = 0;
     var lastNetworkRoute = 0;
 
     void cancelIpv4SwitchRequest() {
-      if (ipv4SwitchRequestedAt == null) return;
+      if (!ipv4SwitchRequested) return;
       engine.requestIpv4StandbySwitch(_transportHandle, false);
-      ipv4SwitchRequestedAt = null;
-      ipv4RecoveryProbeRound = null;
+      ipv4SwitchRequested = false;
     }
 
     _statsTimer = Timer.periodic(const Duration(milliseconds: 300), (_) {
@@ -2191,35 +2323,29 @@ class RemoteSessionController extends ChangeNotifier {
         }
         if (standby.severeLoss) severeLossSince ??= now;
         final started = severeLossSince;
-        final holdMs = next.transportRoute == 2 ? 8000 : 10000;
-        final sustainedLoss = started != null && now - started >= holdMs;
+        final sustainedLoss = started != null && now - started >= _videoRecoveryLossMs;
         final recoveryReason = switch ((standby.trafficSilent, sustainedLoss)) {
           (true, _) => 'direct_transport_silent',
           (false, true) => 'sustained_direct_packet_loss',
           _ => null,
         };
-        if (routeChanged || missedStats || recoveryReason == null || !standby.canProbeIpv4) {
+        if (routeChanged || missedStats || recoveryReason == null) {
+          relayRecoverySince = null;
           cancelIpv4SwitchRequest();
         }
 
         if (recoveryReason != null && now >= nextRelayRecoveryAt && !_relaySwitchPending) {
-          var waitingForIpv4 = false;
+          final recoveryStartedAt = relayRecoverySince ??= now;
           final route = next.transportRoute;
-          if (route == 2 && standby.canProbeIpv4) {
-            if (ipv4SwitchRequestedAt == null) {
-              ipv4SwitchRequestedAt = now;
-              engine.requestIpv4StandbySwitch(_transportHandle, true);
-              _sessionDebugLog?.record('video_ipv4_recovery_started', {
-                'reason': recoveryReason,
-                'probeRound': standby.probeRound,
-              });
-            }
-            if (standby.probeRound != 0) ipv4RecoveryProbeRound ??= standby.probeRound;
-            final probeRound = ipv4RecoveryProbeRound;
-            final elapsed = now - ipv4SwitchRequestedAt!;
-            waitingForIpv4 = probeRound == null
-                ? elapsed < 2000
-                : standby.probeRound == probeRound && elapsed < 12500;
+          final waitingForIpv4 = route == 2 && standby.ipv4StandbyVerified &&
+              now - recoveryStartedAt < _verifiedIpv4StandbyGraceMs;
+          if (waitingForIpv4 && !ipv4SwitchRequested) {
+            ipv4SwitchRequested = true;
+            engine.requestIpv4StandbySwitch(_transportHandle, true);
+            _sessionDebugLog?.record('video_ipv4_recovery_started', {
+              'reason': recoveryReason,
+              'probeRound': standby.probeRound,
+            });
           }
 
           if (!waitingForIpv4) {
@@ -2230,16 +2356,16 @@ class RemoteSessionController extends ChangeNotifier {
                 recovery: (
                   reason: recoveryReason,
                   stillNeeded: () {
-                    if (_stats.transportRoute != route || !_canRecoverDirectVideo(_stats)) return false;
+                    if (engine.getTransportRoute(_transportHandle) != route || !_canRecoverDirectVideo(_stats)) return false;
                     final status = engine.getDirectStandbyStatus(_transportHandle);
                     if (status.trafficSilent) return true;
                     final lossSince = severeLossSince;
                     return status.severeLoss && lossSince != null &&
-                        networkClock.elapsedMilliseconds - lossSince >= holdMs;
+                        networkClock.elapsedMilliseconds - lossSince >= _videoRecoveryLossMs;
                   },
                 ),
               ).whenComplete(() {
-                nextRelayRecoveryAt = networkClock.elapsedMilliseconds + 10000;
+                nextRelayRecoveryAt = networkClock.elapsedMilliseconds + _videoRelayRetryMs;
               }),
             );
           }
@@ -2350,6 +2476,17 @@ class RemoteSessionController extends ChangeNotifier {
       case NativePointerWheelEvent(:final dx, :final dy):
         if (!_viewOnly) {
           engine.sendMouseWheel(_sessionHandle, dx: dx, dy: dy);
+        }
+        break;
+      case NativePhysicalKeyEvent(
+        :final deviceId,
+        :final scanCode,
+        :final keyCode,
+        :final isDown,
+      ):
+        final key = WinKeys.fromAndroidKeyboardKey(scanCode, keyCode);
+        if (key != null) {
+          sendPhysicalKey((deviceId, scanCode, keyCode), key, isDown);
         }
         break;
       case NativeGamepadEvent():
@@ -2591,6 +2728,38 @@ class RemoteSessionController extends ChangeNotifier {
     );
   }
 
+  void setPhysicalKeyboardActive(bool active) {
+    if (_physicalKeyboardActive == active) return;
+    _physicalKeyboardActive = active;
+    if (!active) {
+      for (final key in _pressedPhysicalKeys.values.toSet()) {
+        sendKey(key, false);
+      }
+      _pressedPhysicalKeys.clear();
+    }
+    if (Platform.isAndroid) {
+      unawaited(
+        platformBridge.setPhysicalKeyboardCapture(
+          scanCodes: active ? WinKeys.androidKeyboardScanCodes : const [],
+          keyCodes: active ? WinKeys.androidKeyboardKeyCodes : const [],
+        ),
+      );
+    }
+  }
+
+  void sendPhysicalKey(Object identity, WinKeySpec key, bool isDown) {
+    if (isDown) {
+      if (!_physicalKeyboardActive || _viewOnly || _sessionHandle == null) return;
+      _pressedPhysicalKeys[identity] = key;
+      sendKey(key, true);
+    } else {
+      final pressed = _pressedPhysicalKeys.remove(identity);
+      if (pressed != null && !_pressedPhysicalKeys.containsValue(pressed)) {
+        sendKey(pressed, false);
+      }
+    }
+  }
+
   void tapKey(WinKeySpec key) {
     sendKey(key, true);
     if (key.vk == WinKeys.backspace.vk) {
@@ -2743,10 +2912,75 @@ class RemoteSessionController extends ChangeNotifier {
 
   void switchDisplay(int displayIndex) {
     if (_sessionHandle == null || isExtendedDisplay) return;
+    if (displayIndex != _hostStatus.activeDisplayIndex) {
+      _hostDisplayScale = null;
+      _clearPendingHostDisplayScale();
+    }
     engine.switchDisplay(_sessionHandle, displayIndex);
     profile.displayIndex = displayIndex;
     _saveProfile();
     _emitToast(OsmiumI18n.current.switchingDisplay(displayIndex + 1));
+  }
+
+  void setHostDisplayScale(HostDisplayScaleDto selectedDisplay, int scale) {
+    final display = hostDisplayScale;
+    if (!canChangeHostDisplayScale ||
+        display == null ||
+        display.index != selectedDisplay.index ||
+        display.token != selectedDisplay.token ||
+        display.current == scale ||
+        !display.options.contains(scale)) {
+      return;
+    }
+    if (!engine.setHostDisplayScale(
+      _sessionHandle,
+      display.token,
+      display.index,
+      scale,
+    )) {
+      _emitToast(OsmiumI18n.current.hostDisplayScaleFailed);
+      return;
+    }
+    _requestedHostDisplayScale = scale;
+    _hostDisplayScaleTimeout = Timer(const Duration(seconds: 5), () {
+      _clearPendingHostDisplayScale();
+      if (!_disposed && !_cancelling && _phase == SessionPhase.streaming) {
+        _emitToast(OsmiumI18n.current.hostDisplayScaleUnconfirmed);
+      }
+    });
+    notifyListeners();
+  }
+
+  void _updateHostDisplayScale(Uint8List payload) {
+    try {
+      final json = jsonDecode(utf8.decode(payload));
+      if (json is! Map<String, dynamic> || !json.containsKey('systemDisplay')) {
+        return;
+      }
+      final next = HostDisplayScaleDto.tryFromJson(json['systemDisplay']);
+      final previous = _hostDisplayScale;
+      if (next?.index == previous?.index &&
+          next?.token == previous?.token &&
+          next?.current == previous?.current &&
+          listEquals(next?.options, previous?.options)) {
+        return;
+      }
+      _hostDisplayScale = next;
+      if (next?.index != previous?.index ||
+          next?.token != previous?.token ||
+          next?.current == _requestedHostDisplayScale) {
+        _clearPendingHostDisplayScale();
+      }
+      notifyListeners();
+    } on FormatException {
+      return;
+    }
+  }
+
+  void _clearPendingHostDisplayScale() {
+    _hostDisplayScaleTimeout?.cancel();
+    _hostDisplayScaleTimeout = null;
+    _requestedHostDisplayScale = null;
   }
 
   void toggleMute() {
@@ -2859,6 +3093,7 @@ class RemoteSessionController extends ChangeNotifier {
   /// Stops (or resumes) sending input while keeping the picture live.
   void toggleViewOnly() {
     if (viewOnlyLocked) return;
+    if (!_viewOnly) setPhysicalKeyboardActive(false);
     _viewOnly = !_viewOnly;
     if (Platform.isAndroid &&
         _settings.controlMode == ControlMode.precisionMouse) {
@@ -3008,7 +3243,14 @@ class RemoteSessionController extends ChangeNotifier {
     }
   }
 
+  void _stopRelayCountdown() {
+    _relayCountdown?.cancel();
+    _relayCountdown = null;
+  }
+
   Future<void> _cleanupNative({required bool notifySignaling}) {
+    setPhysicalKeyboardActive(false);
+    _stopRelayCountdown();
     if (notifySignaling) _sendSessionEnd('CLIENT_CLOSED', failed: false);
     final pending = _cleanupFuture;
     if (pending != null) return pending;
@@ -3042,6 +3284,8 @@ class RemoteSessionController extends ChangeNotifier {
         : null;
     _eventPollTimer?.cancel();
     _eventPollTimer = null;
+    _hostDisplayScale = null;
+    _clearPendingHostDisplayScale();
     _textFocusTimer?.cancel();
     _textFocusTimer = null;
     _textFocusAnswered = false;
