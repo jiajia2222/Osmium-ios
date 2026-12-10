@@ -470,6 +470,7 @@ class RemoteSessionController extends ChangeNotifier {
   PortMappingClient? _portMapping;
   StreamSubscription<NativeInputEvent>? _nativeInputSub;
   final Map<Object, WinKeySpec> _pressedPhysicalKeys = {};
+  final Map<WinKeySpec, Timer> _tapKeyReleases = {};
   bool _physicalKeyboardActive = false;
   StreamSubscription<(String, String)>? _sessionEndSub;
   StreamSubscription<String>? _relayBitrateSub;
@@ -2760,14 +2761,23 @@ class RemoteSessionController extends ChangeNotifier {
     }
   }
 
-  void tapKey(WinKeySpec key) {
-    sendKey(key, true);
-    if (key.vk == WinKeys.backspace.vk) {
-      // An IME may deliver multiple deletions in the same edit.
+  void tapKey(WinKeySpec key, {bool immediate = false}) {
+    if (_viewOnly || _sessionHandle == null) return;
+    final pending = _tapKeyReleases.remove(key);
+    if (pending != null) {
+      pending.cancel();
       sendKey(key, false);
-    } else {
-      Future.delayed(const Duration(milliseconds: 25), () => sendKey(key, false));
     }
+    sendKey(key, true);
+    if (immediate || key.vk == WinKeys.backspace.vk) {
+      sendKey(key, false);
+      return;
+    }
+    final epoch = _connectEpoch;
+    _tapKeyReleases[key] = Timer(const Duration(milliseconds: 25), () {
+      _tapKeyReleases.remove(key);
+      if (!_isStale(epoch)) sendKey(key, false);
+    });
   }
 
   void sendCombo(List<WinKeySpec> keys) {
@@ -3338,6 +3348,10 @@ class RemoteSessionController extends ChangeNotifier {
     for (final button in _pendingMouseClicks.keys.toList()) {
       _finishMouseClick(button);
     }
+    for (final release in _tapKeyReleases.values) {
+      release.cancel();
+    }
+    _tapKeyReleases.clear();
     if (_sessionHandle != null) {
       engine.stopSession(_sessionHandle);
       _sessionHandle = null;
