@@ -70,6 +70,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showButtons => '显示按键';
 
   @override
+  String get hideButtons => '隐藏按键';
+
+  @override
   String get gameMode => '右手转向';
 
   @override
@@ -241,6 +244,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get comboKey => '组合键';
 
   @override
+  String get touchComboHint => '按发送顺序选择按键';
+
+  @override
   String get mouse => '鼠标';
 
   @override
@@ -254,6 +260,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mouseRight => '鼠标右键';
+
+  @override
+  String get touchWheelUp => '滚轮向上';
+
+  @override
+  String get touchWheelDown => '滚轮向下';
+
+  @override
+  String get touchToggleButtons => '显示或隐藏按键';
 
   @override
   String get shortMouseLeft => '左键';
@@ -604,6 +619,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get externalMouseSensitivity => '外接鼠标灵敏度';
 
   @override
+  String get externalScrollSensitivity => '外接滚动灵敏度';
+
+  @override
   String get ime => '输入法';
 
   @override
@@ -662,6 +680,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get yuv420DecodeFallback => 'YUV 4:4:4解码失败，此会话改用4:2:0。';
+
+  @override
+  String windowsFpsLimitNotice(int requested, int limit) =>
+      '串流帧率设为${requested}帧/秒，超过被控Windows端的${limit}帧/秒上限。';
 
   @override
   String get unlock500MbpsCap => '解锁 500M 上限';
@@ -1333,6 +1355,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get precisionMouse => '精细鼠标';
+
+  @override
+  String get precisionMouseAcceleration => '鼠标加速';
+
+  @override
+  String get defaultPrecisionMouseAcceleration => '默认精细鼠标加速';
 
   @override
   String get precisionMagnifier => '精细放大镜';
@@ -2181,9 +2209,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityCheckCancelled => '已取消安全人机验证';
 
   @override
-  String get remoteClipboardSynced => '已同步远端剪贴板';
-
-  @override
   String get theHostCouldnTToggleMutePleaseTryAgain => '被控端静音切换失败，请重试';
 
   @override
@@ -2221,9 +2246,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clipboardIsEmpty => '剪贴板为空';
-
-  @override
-  String get sentToTheRemoteClipboard => '已发送到远端剪贴板';
 
   @override
   String get theRemoteSessionEnded => '远程会话已结束。';
@@ -2754,4 +2776,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get layoutWorkshopRemovedFromCloud => '已从云端移除并保留本地副本';
+
+  @override
+  String get clipboardInlineLimit => '剪贴板同步上限';
+
+  @override
+  String get clipboardInlineLimitDetails => '超过此上限时显示剪贴板过大。';
+
+  @override
+  String clipboardSettingRange(int maximum) {
+    return '请输入 1 到 $maximum 之间的整数。';
+  }
+
+  @override
+  String get clipboardSyncing => '正在同步剪贴板';
+
+  @override
+  String get clipboardSynced => '剪贴板已同步';
+
+  @override
+  String get clipboardTooLargeToPaste => '剪贴板过大，无法粘贴';
+
+  @override
+  String get clipboardTransferFailed => '剪贴板未同步';
+
+  @override
+  String get clipboardTransferDisabled => '剪贴板同步已关闭';
+
 }

@@ -70,6 +70,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showButtons => 'Show buttons';
 
   @override
+  String get hideButtons => 'Hide buttons';
+
+  @override
   String get gameMode => 'Right-hand look';
 
   @override
@@ -245,6 +248,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get comboKey => 'Combo';
 
   @override
+  String get touchComboHint => 'Select keys in press order';
+
+  @override
   String get mouse => 'Mouse';
 
   @override
@@ -258,6 +264,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mouseRight => 'Right button';
+
+  @override
+  String get touchWheelUp => 'Wheel up';
+
+  @override
+  String get touchWheelDown => 'Wheel down';
+
+  @override
+  String get touchToggleButtons => 'Show or hide buttons';
 
   @override
   String get shortMouseLeft => 'Left';
@@ -615,6 +630,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get externalMouseSensitivity => 'External mouse sensitivity';
 
   @override
+  String get externalScrollSensitivity => 'External scroll sensitivity';
+
+  @override
   String get ime => 'IME';
 
   @override
@@ -675,6 +693,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get yuv420DecodeFallback =>
       'YUV 4:4:4 decoding failed. Switching this session to 4:2:0.';
+
+  @override
+  String windowsFpsLimitNotice(int requested, int limit) =>
+      'The requested frame rate of $requested FPS exceeds the Windows host limit of $limit FPS.';
 
   @override
   String get unlock500MbpsCap => 'Unlock 500 Mbps cap';
@@ -1372,6 +1394,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get precisionMouse => 'Precision mouse';
+
+  @override
+  String get precisionMouseAcceleration => 'Mouse acceleration';
+
+  @override
+  String get defaultPrecisionMouseAcceleration =>
+      'Default precision mouse acceleration';
 
   @override
   String get precisionMagnifier => 'Precision magnifier';
@@ -2276,9 +2305,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get securityCheckCancelled => 'Security check cancelled';
 
   @override
-  String get remoteClipboardSynced => 'Remote clipboard synced';
-
-  @override
   String get theHostCouldnTToggleMutePleaseTryAgain =>
       'The host couldn\'t toggle mute. Please try again.';
 
@@ -2321,9 +2347,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clipboardIsEmpty => 'Clipboard is empty';
-
-  @override
-  String get sentToTheRemoteClipboard => 'Sent to the remote clipboard';
 
   @override
   String get theRemoteSessionEnded => 'The remote session ended.';
@@ -2878,4 +2901,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get layoutWorkshopRemovedFromCloud =>
       'Removed from cloud. A local copy is saved.';
+
+  @override
+  String get clipboardInlineLimit => 'Clipboard sync limit';
+
+  @override
+  String get clipboardInlineLimitDetails =>
+      'Contents larger than this limit show a size error.';
+
+  @override
+  String clipboardSettingRange(int maximum) {
+    return 'Enter a whole number from 1 to $maximum.';
+  }
+
+  @override
+  String get clipboardSyncing => 'Syncing clipboard…';
+
+  @override
+  String get clipboardSynced => 'Clipboard synced';
+
+  @override
+  String get clipboardTooLargeToPaste =>
+      'Clipboard content is too large to paste';
+
+  @override
+  String get clipboardTransferFailed => 'Clipboard not synced';
+
+  @override
+  String get clipboardTransferDisabled => 'Clipboard sync disabled';
+
 }

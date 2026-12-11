@@ -66,8 +66,8 @@ class NativePointerButtonEvent extends NativeInputEvent {
 
 class NativePointerWheelEvent extends NativeInputEvent {
   const NativePointerWheelEvent(this.dx, this.dy);
-  final int dx;
-  final int dy;
+  final double dx;
+  final double dy;
 }
 
 class NativePhysicalKeyEvent extends NativeInputEvent {
@@ -153,6 +153,69 @@ class PlatformBridge {
     } on MissingPluginException {
       return;
     }
+  }
+
+  Future<void> cancelPendingClipboardWrite() async {
+    if (!_hasMobileBridge) return;
+    try {
+      await _methodChannel.invokeMethod<void>('cancelPendingClipboardWrite');
+    } on Exception {
+      return;
+    }
+  }
+
+  Future<int?> clipboardRevision() async {
+    if (!_hasMobileBridge) return null;
+    return _methodChannel.invokeMethod<int>('clipboardRevision');
+  }
+
+  Future<Map<String, Object?>?> readLocalClipboardContent({
+    required int maxBytes,
+  }) async {
+    if (!_hasMobileBridge) return null;
+    return _methodChannel.invokeMapMethod<String, Object?>(
+      'readLocalClipboardContent',
+      {'maxBytes': maxBytes},
+    );
+  }
+
+  Future<void> clipboardSourceConnected(Uint8List sourceUuid) =>
+      _notifyClipboardSource('clipboardSourceConnected', sourceUuid);
+
+  Future<void> clearSessionClipboard(Uint8List sourceUuid) =>
+      _notifyClipboardSource('clearSessionClipboard', sourceUuid);
+
+  Future<void> _notifyClipboardSource(
+    String method,
+    Uint8List sourceUuid,
+  ) async {
+    if (!_hasMobileBridge) return;
+    try {
+      await _methodChannel.invokeMethod<void>(method, {
+        'sourceUuid': sourceUuid,
+      });
+    } on Exception {
+      return;
+    }
+  }
+
+  Future<bool> writeRemoteClipboardContent({
+    required Map<String, Uint8List> formats,
+    required Uint8List stamp,
+    required int expectedRevision,
+    required int maxBytes,
+  }) async {
+    if (!_hasMobileBridge) return false;
+    return await _methodChannel.invokeMethod<bool>(
+          'writeRemoteClipboardContent',
+          {
+            'formats': formats,
+            'stamp': stamp,
+            'expectedRevision': expectedRevision,
+            'maxBytes': maxBytes,
+          },
+        ) ??
+        false;
   }
 
   Stream<NativeInputEvent>? _events;
@@ -329,8 +392,8 @@ class PlatformBridge {
         );
       case 'pointer_wheel':
         return NativePointerWheelEvent(
-          (raw['dx'] as num?)?.toInt() ?? 0,
-          (raw['dy'] as num?)?.toInt() ?? 0,
+          (raw['dx'] as num?)?.toDouble() ?? 0,
+          (raw['dy'] as num?)?.toDouble() ?? 0,
         );
       case 'physical_key':
         final deviceId = raw['deviceId'];

@@ -15,6 +15,7 @@ import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/models/touch_key_layout.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/aux_channel.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/ui/session/widgets/connect_transition_overlay.dart';
 import 'package:osmium_mobile/ui/session/widgets/control_panel_sheet.dart';
@@ -412,6 +413,8 @@ class _SessionViewState extends State<SessionView>
                   displayMode: settings.displayMode,
                   devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
                   sensitivity: settings.cursorSensitivity,
+                  precisionMouseAccelerationEnabled:
+                      settings.precisionMouseAccelerationEnabled,
                   cursorScale: settings.cursorScale,
                   magnifierEnabled: settings.precisionMagnifierEnabled,
                   showPrecisionDock:
@@ -637,6 +640,13 @@ class _SessionViewState extends State<SessionView>
               onRetry: widget.onRetry,
             ),
           ),
+
+          if (phase == SessionPhase.streaming)
+            Positioned(
+              top: pad.top + 12,
+              right: pad.right + railRightInset + 12,
+              child: _ClipboardStatus(signals: widget.signals),
+            ),
 
           // Floating status toast pill
           Positioned(
@@ -1014,6 +1024,58 @@ class _OsdHost extends StatelessWidget {
                       OsdCapsule(level: level, stats: stats),
                 )
               : const SizedBox.shrink(key: ValueKey('osd-empty')),
+        );
+      },
+    );
+  }
+}
+
+class _ClipboardStatus extends StatelessWidget {
+  const _ClipboardStatus({required this.signals});
+
+  final SessionSignals signals;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: signals.clipboard,
+      builder: (context, phase, _) {
+        final l10n = context.l10n;
+        final label = switch (phase) {
+          ClipboardTransferPhase.idle => null,
+          ClipboardTransferPhase.syncing => l10n.clipboardSyncing,
+          ClipboardTransferPhase.succeeded => l10n.clipboardSynced,
+          ClipboardTransferPhase.failed => l10n.clipboardTransferFailed,
+          ClipboardTransferPhase.tooLarge => l10n.clipboardTooLargeToPaste,
+          ClipboardTransferPhase.disabled => l10n.clipboardTransferDisabled,
+        };
+        if (label == null) return const SizedBox.shrink();
+        return IgnorePointer(
+          child: Semantics(
+            liveRegion: true,
+            child: Material(
+              color: const Color(0xEE252529),
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: math.min(
+                    280,
+                    MediaQuery.sizeOf(context).width / 1.4,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
