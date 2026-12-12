@@ -322,7 +322,13 @@ class PlatformBridge {
       );
       final version = info?['version'];
       if (version == null || version.isEmpty) return null;
-      return (version: version, gitCommitHash: info?['gitCommitHash'] ?? '');
+      final displayVersion = RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version)
+          ? '$version.0'
+          : version;
+      return (
+        version: displayVersion,
+        gitCommitHash: info?['gitCommitHash'] ?? '',
+      );
     } on PlatformException {
       return null;
     } on MissingPluginException {
@@ -536,10 +542,7 @@ class PlatformBridge {
   Future<void> destroySurface(int textureId) async {
     if (!_hasMobileBridge) return;
     try {
-      await _methodChannel.invokeMethod(
-        'destroySurface',
-        Platform.isAndroid ? {'textureId': textureId} : null,
-      );
+      await _methodChannel.invokeMethod('destroySurface', {'textureId': textureId});
     } catch (_) {}
   }
 

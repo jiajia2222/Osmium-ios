@@ -439,6 +439,11 @@ OSMIUM_API int32_t Osmium_StartClientEmbedded(
     const OsmiumClientCallbacks* callbacks,
     void** outClientHandle);
 
+// View-only is fixed before the first control packet or input worker can start.
+OSMIUM_API int32_t Osmium_StartViewerEmbedded(
+    void* transport, void* swapChainPanelIUnknown, int32_t initialWidth, int32_t initialHeight, float dpiScale,
+    const OsmiumClientConfig* config, const OsmiumClientCallbacks* callbacks, void** outClientHandle);
+
 OSMIUM_API void Osmium_StopClientEmbedded(void* clientHandle);
 OSMIUM_API int32_t Osmium_AttachClientAudioTransport(void* clientHandle, void* audioTransport);
 OSMIUM_API void Osmium_ClientResize(void* clientHandle, int32_t width, int32_t height, float dpiScale);
@@ -477,6 +482,8 @@ OSMIUM_API void Osmium_ClientSetVirtualAudio(
     int32_t virtualSpeaker,
     int32_t virtualMic,
     const char* localMicDeviceId);
+// 0 = off, 1 = waiting for host or capture, 2 = capturing.
+OSMIUM_API int32_t Osmium_ClientGetMicState(void* clientHandle);
 OSMIUM_API void Osmium_ClientSendSystemAction(void* clientHandle, int32_t action);
 OSMIUM_API void Osmium_ClientSendKey(void* clientHandle, uint16_t vkCode, uint16_t scanCode, int32_t isDown,
                                      int32_t isExtended);
@@ -490,6 +497,7 @@ OSMIUM_API void Osmium_ClientSendMouseButton(void* clientHandle, uint8_t button,
 
 OSMIUM_API void Osmium_ClientReleaseHeldInput(void* clientHandle, int32_t includeKeys);
 OSMIUM_API void Osmium_ClientSendMouseWheel(void* clientHandle, int16_t deltaX, int16_t deltaY);
+// windowFocused: 1 foreground, 0 background, -1 modal (keep connected with neutral input).
 OSMIUM_API void Osmium_ClientPollInput(void* clientHandle, int32_t windowFocused);
 OSMIUM_API void Osmium_ClientSetOverlayVisible(void* clientHandle, int32_t visible);
 OSMIUM_API void Osmium_ClientSetVsync(void* clientHandle, int32_t enableVsync);

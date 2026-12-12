@@ -356,21 +356,23 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildQuickTilesRow(),
-          if (_volumeOpen) ...[
+          if (_volumeOpen && widget.controller.audioAvailable) ...[
             const SizedBox(height: 10),
             _buildVolumeGroup(),
           ],
-          SessionSectionTitle(context.l10n.controls),
-          SessionGroupButton(
-            icon: Icons.keyboard_alt_outlined,
-            label: context.l10n.floatingKeyboard,
-            onTap: () =>
-                widget.onOpenKeyboard(KeyboardOverlayMode.floatingIme),
-          ),
-          const SizedBox(height: 12),
-          _buildKeyMappingCard(isZh),
-          const SizedBox(height: 12),
-          _buildControlModeCard(isZh),
+          if (!widget.controller.viewOnlyLocked) ...[
+            SessionSectionTitle(context.l10n.controls),
+            SessionGroupButton(
+              icon: Icons.keyboard_alt_outlined,
+              label: context.l10n.floatingKeyboard,
+              onTap: () =>
+                  widget.onOpenKeyboard(KeyboardOverlayMode.floatingIme),
+            ),
+            const SizedBox(height: 12),
+            _buildKeyMappingCard(isZh),
+            const SizedBox(height: 12),
+            _buildControlModeCard(isZh),
+          ],
           SessionSectionTitle(context.l10n.display),
           _buildDisplayGroup(),
         ],
@@ -486,8 +488,10 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               : Icons.volume_up_rounded,
           label: context.l10n.sound,
           active: !ctrl.audioMuted,
-          onTap: ctrl.toggleMute,
-          onLongPress: () => setState(() => _volumeOpen = !_volumeOpen),
+          onTap: ctrl.audioAvailable ? ctrl.toggleMute : null,
+          onLongPress: ctrl.audioAvailable
+              ? () => setState(() => _volumeOpen = !_volumeOpen)
+              : null,
         ),
       ),
       SizedBox(
@@ -875,6 +879,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     final s = widget.settings;
     final ctrl = widget.controller;
     final displays = ctrl.hostStatus.displays;
+    final extendedDisplay = widget.onChangeExtendedDisplayResolution != null;
     final applyVideo = widget.onSettingsChanged;
 
     return SessionGroup(
@@ -930,23 +935,21 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
                     : context.l10n.extendedDisplayChange,
               ),
             ),
-          )
-        else ...[
-          _streamDisplayRow(
-            label: context.l10n.streamResolution,
-            options: s.streamResolutionOptions,
-            fixedLabel: streamResolutionLabel,
-            onSelect: (option) =>
-                applyVideo(widget.settings.withStreamResolution(option)),
           ),
-          _streamDisplayRow(
-            label: context.l10n.frameRate,
-            options: s.streamFrameRateOptions,
-            fixedLabel: streamFrameRateLabel,
-            onSelect: (option) =>
-                applyVideo(widget.settings.withStreamFrameRate(option)),
-          ),
-        ],
+        _streamDisplayRow(
+          label: context.l10n.streamResolution,
+          options: s.streamResolutionOptions(extendedDisplay: extendedDisplay),
+          fixedLabel: streamResolutionLabel,
+          onSelect: (option) =>
+              applyVideo(widget.settings.withStreamResolution(option)),
+        ),
+        _streamDisplayRow(
+          label: context.l10n.frameRate,
+          options: s.streamFrameRateOptions(extendedDisplay: extendedDisplay),
+          fixedLabel: streamFrameRateLabel,
+          onSelect: (option) =>
+              applyVideo(widget.settings.withStreamFrameRate(option)),
+        ),
         _panelDivider(),
         SessionToggleRow(
           label: context.l10n.autoBitrate,
@@ -1080,11 +1083,12 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Card 1: File Transfer (Image 7)
-          _MoreActionCard(
-            icon: Icons.drive_file_move_outlined,
-            title: isZh ? '文件传输' : context.l10n.sendFile,
-            onTap: _pickAndSendFile,
-          ),
+          if (!ctrl.viewOnlyLocked)
+            _MoreActionCard(
+              icon: Icons.drive_file_move_outlined,
+              title: isZh ? '文件传输' : context.l10n.sendFile,
+              onTap: _pickAndSendFile,
+            ),
           ValueListenableBuilder<AuxTransferProgressEvent?>(
             valueListenable: widget.signals.transfer,
             builder: (_, progress, _) {
@@ -1172,27 +1176,29 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               ),
             ),
 
-          // Card 4: Port Mapping (Image 7 card slot)
-          _MoreActionCard(
-            icon: Icons.alt_route_rounded,
-            title: context.l10n.portMapping,
-            onTap: _openPortMapping,
-          ),
-          const SizedBox(height: 10),
+          if (!ctrl.viewOnlyLocked) ...[
+            // Card 4: Port Mapping (Image 7 card slot)
+            _MoreActionCard(
+              icon: Icons.alt_route_rounded,
+              title: context.l10n.portMapping,
+              onTap: _openPortMapping,
+            ),
+            const SizedBox(height: 10),
 
-          // Card 5: Send Clipboard
-          _MoreActionCard(
-            icon: Icons.content_paste_go_rounded,
-            title: context.l10n.sendClipboard,
-            onTap: () {
-              ctrl.pushLocalClipboard();
-              widget.onClose();
-            },
-          ),
-          const SizedBox(height: 10),
+            // Card 5: Send Clipboard
+            _MoreActionCard(
+              icon: Icons.content_paste_go_rounded,
+              title: context.l10n.sendClipboard,
+              onTap: () {
+                ctrl.pushLocalClipboard();
+                widget.onClose();
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // Card 6: Audio passthrough toggles
-          SessionGroup(
+          if (!ctrl.viewOnlyLocked) SessionGroup(
             children: [
               SessionToggleRow(
                 label: context.l10n.microphone,
@@ -1222,7 +1228,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           const SizedBox(height: 10),
 
           // Card 7: System actions
-          SessionGroup(
+          if (!ctrl.viewOnlyLocked) SessionGroup(
             padding: const EdgeInsets.all(10),
             children: [
               Row(

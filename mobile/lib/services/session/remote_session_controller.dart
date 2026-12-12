@@ -22,6 +22,7 @@ import 'package:osmium_mobile/core/models/host_status.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
 import 'package:osmium_mobile/core/models/remote_session_profile.dart';
+import 'package:osmium_mobile/core/models/stream_display_options.dart';
 import 'package:osmium_mobile/services/engine/osmium_engine.dart';
 import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
@@ -400,12 +401,14 @@ class RemoteSessionController extends ChangeNotifier {
   int _remoteCursorShape = 32512;
   int get remoteCursorShape => _remoteCursorShape;
 
-  bool _audioMuted = false;
-  bool get audioMuted => _audioMuted;
+  // A session created without audio cannot start playback until reconnect.
+  bool _nativeAudioEnabled = false;
+  bool get audioAvailable =>
+      _settings.enableAudio && (_sessionHandle == null || _nativeAudioEnabled);
+  bool get audioMuted => !audioAvailable || (profile.audioMuted ?? false);
 
   /// Playback level of the received audio on this device, 0..1.
-  double _audioVolume = 1.0;
-  double get audioVolume => _audioVolume;
+  double get audioVolume => (profile.audioVolume ?? 1.0).clamp(0.0, 1.0);
 
   bool _virtualSpeaker = false;
   bool get virtualSpeaker => _virtualSpeaker;
@@ -432,11 +435,13 @@ class RemoteSessionController extends ChangeNotifier {
       canChooseCursorSize &&
       _settings.cursorSizeMode == CursorSizeMode.controller;
 
+  final _connectedGamepads = <int>{};
   bool _viewOnly = false;
   bool get viewOnly => _viewOnly;
 
-  /// The host granted this session view-only, so input can't be turned back on.
-  bool get viewOnlyLocked => _request?.viewOnly ?? false;
+  /// A session requested or granted as view-only cannot be upgraded locally.
+  bool _viewOnlyLocked = false;
+  bool get viewOnlyLocked => _viewOnlyLocked;
 
   late int _orientationMode =
       profile.orientationMode ?? 2; // 0=system, 1=portrait, 2=landscape
@@ -621,7 +626,7 @@ class RemoteSessionController extends ChangeNotifier {
     _cancelling = false;
     _request = req;
     _hostName = req.targetDeviceName;
-    _viewOnly = req.viewOnly;
+    _viewOnly = _viewOnlyLocked = req.viewOnly;
     _errorMessage = null;
     _pendingCaptcha = null;
     _hasReceivedFirstFrame = false;
@@ -796,38 +801,27 @@ class RemoteSessionController extends ChangeNotifier {
       final preStunHost = punchEnabled ? signaling.advertisedStunHost : null;
       final preStunPort = punchEnabled ? signaling.advertisedStunPort : 0;
 
-      final needsNativeExtSpec =
-          req.extendedDisplay &&
-          (req.extendedDisplayWidth <= 0 ||
-              req.extendedDisplayHeight <= 0 ||
-              req.extendedDisplayRefreshRate <= 0);
-      final nativeExtSpec = needsNativeExtSpec
-          ? await resolveNativeExtendedDisplaySpec(platformBridge)
-          : null;
+      final localDisplay = await resolveNativeExtendedDisplaySpec(platformBridge);
       if (aborted()) return;
-      if (!req.extendedDisplay) {
-        final display = await resolveNativeExtendedDisplaySpec(platformBridge);
-        if (aborted()) return;
-        _controllerDisplay = display;
-      }
+      _controllerDisplay = localDisplay;
       final extWidth = req.extendedDisplay
           ? ((req.extendedDisplayWidth > 0
                     ? req.extendedDisplayWidth
-                    : nativeExtSpec!.width)
+                    : localDisplay.width)
                 .clamp(320, OsmiumConstants.maxStreamWidth) &
               ~1)
           : 0;
       final extHeight = req.extendedDisplay
           ? ((req.extendedDisplayHeight > 0
                     ? req.extendedDisplayHeight
-                    : nativeExtSpec!.height)
+                    : localDisplay.height)
                 .clamp(320, OsmiumConstants.maxStreamHeight) &
               ~1)
           : 0;
       final extRefreshHz = req.extendedDisplay
           ? (req.extendedDisplayRefreshRate > 0
                   ? req.extendedDisplayRefreshRate
-                  : nativeExtSpec!.refreshRate)
+                  : localDisplay.refreshRate)
               .clamp(30, OsmiumConstants.maxStreamFps)
           : 0;
       var extPhysicalWidthMm = 0;
@@ -862,14 +856,7 @@ class RemoteSessionController extends ChangeNotifier {
           refreshRate: extRefreshHz,
         );
       }
-      final effectiveSettings = req.extendedDisplay
-          ? _settings.copyWith(
-              desiredWidth: extWidth,
-              desiredHeight: extHeight,
-              desiredFps: extRefreshHz,
-              enableHdr: !Platform.isAndroid && _settings.enableHdr,
-            )
-          : _resolveVideoSettings();
+      final effectiveSettings = _resolveVideoSettings();
 
       preTransportFuture = _engineOpRunner<(int, String)?>(
         _createTransportOp(engineFactory, preStunHost, preStunPort),
@@ -923,6 +910,10 @@ class RemoteSessionController extends ChangeNotifier {
         return;
       }
       if (challenge == null) return;
+      if (challenge.viewOnly && !_viewOnlyLocked) {
+        _viewOnly = _viewOnlyLocked = true;
+        _emitToast(OsmiumI18n.current.hostInputNotAllowed);
+      }
       if (challenge.hostName.isNotEmpty) {
         _hostName = challenge.hostName;
       }
@@ -1389,6 +1380,9 @@ class RemoteSessionController extends ChangeNotifier {
         return;
       }
       if (aborted()) return;
+      _nativeAudioEnabled = effectiveSettings.enableAudio;
+      engine.setAudioMute(_sessionHandle, audioMuted);
+      engine.setAudioVolume(_sessionHandle, audioVolume);
       final debugLog = _sessionDebugLog;
       if (debugLog != null) {
         debugLog.record('transport_started', {'startedOnRelay': usedRelay});
@@ -1396,10 +1390,18 @@ class RemoteSessionController extends ChangeNotifier {
       }
       _sessionRelayToken = sessionToken;
       _relayPreferred = relayOnly;
-      _lastVideoParams = _videoParams(effectiveSettings);
+      final overrideDisplayParams = req.extendedDisplay &&
+          (effectiveSettings.desiredWidth != extWidth ||
+              effectiveSettings.desiredHeight != extHeight ||
+              effectiveSettings.desiredFps != extRefreshHz);
       _applyDisplayFrameRate(surface.textureId, effectiveSettings.desiredFps);
-      if (effectiveSettings.enableYuv444) {
-        _sendVideoParams(onRelay: usedRelay, keepSizeAndFps: true);
+      if (overrideDisplayParams) {
+        _sendVideoParams(onRelay: usedRelay);
+      } else {
+        _lastVideoParams = _videoParams(effectiveSettings);
+        if (effectiveSettings.enableYuv444) {
+          _sendVideoParams(onRelay: usedRelay, keepSizeAndFps: true);
+        }
       }
       if (usedRelay) _watchVideoRoute(epoch, _transportHandle!);
 
@@ -1810,10 +1812,13 @@ class RemoteSessionController extends ChangeNotifier {
       final peerReady = Completer<bool>();
       if (commit != null) peerReady.complete(true);
       var mediaAllowed = allocation == null || commit != null;
+      var closed = false;
       void ended(String reason) {
+        if (closed) return;
+        closed = true;
         if (!peerReady.isCompleted) {
           peerReady.complete(false);
-        } else {
+        } else if (socketBound && !aborted() && identical(_relayWs, ws)) {
           connectionLost?.call(reason);
         }
       }
@@ -1885,18 +1890,24 @@ class RemoteSessionController extends ChangeNotifier {
       final ready = await peerReady.future.timeout(
         const Duration(seconds: 12),
         onTimeout: () {
-          if (requirePeerReady) return false;
+          if (requirePeerReady || aborted() || !identical(_relayWs, ws)) {
+            peerReady.complete(false);
+            return false;
+          }
           // The peer has not joined the route yet — usually because the host is
           // still finishing its own direct attempts, which on a long-RTT link
           // easily exceeds this window. Dropping the route here is what broke
           // phone -> relay -> PC: keep the socket, bind the transport and let
           // media flow whenever the host shows up (the pre-route behaviour).
-          if (aborted() || !identical(_relayWs, ws)) return false;
           debugPrint(
             '[OsmiumRelay] peer not ready after 12s; keeping route open',
           );
           mediaAllowed = true;
-          return bindNative();
+          final bound = bindNative();
+          // Future.timeout leaves its source pending. Hand subsequent closes
+          // to the live route even if the peer never sends a ready frame.
+          peerReady.complete(bound);
+          return bound;
         },
       );
       if (!ready || aborted() || !identical(_relayWs, ws)) {
@@ -2086,6 +2097,7 @@ class RemoteSessionController extends ChangeNotifier {
     if (_auxChannel != null) unawaited(platformBridge.cancelPendingClipboardWrite());
     _auxChannel?.dispose();
     _portMapping?.dispose();
+    _portMapping = null;
     _auxChannel = AuxTransferChannel(
       sendRaw: (bytes) => engine.sendAuxData(_sessionHandle, bytes),
       reliableUnderlyingTransport: _reliableAuxTransport,
@@ -2094,10 +2106,12 @@ class RemoteSessionController extends ChangeNotifier {
       clearSessionClipboard: platformBridge.clearSessionClipboard,
       cancelPendingClipboardWrite: platformBridge.cancelPendingClipboardWrite,
     );
-    _portMapping = PortMappingClient(
-      channel: _auxChannel!,
-      log: (message) => _emitToast(message),
-    )..listen();
+    if (!viewOnlyLocked) {
+      _portMapping = PortMappingClient(
+        channel: _auxChannel!,
+        log: (message) => _emitToast(message),
+      )..listen();
+    }
 
     final clipboardPeer = _auxChannel!;
     _setClipboardStatus(ClipboardTransferPhase.idle);
@@ -2216,9 +2230,9 @@ class RemoteSessionController extends ChangeNotifier {
               if (next.activeDisplayIndex != prev.activeDisplayIndex) {
                 _clearPendingHostDisplayScale();
               }
-              if (!isExtendedDisplay &&
-                  (_settings.resolutionSource != StreamDisplaySource.fixed ||
-                   _settings.frameRateSource != StreamDisplaySource.fixed)) {
+              if (_settings.frameRateSource != StreamDisplaySource.fixed ||
+                  (_extendedDisplaySpec != null &&
+                      _settings.resolutionSource == StreamDisplaySource.host)) {
                 _sendVideoParams(onRelay: _isVideoOnRelay);
               }
               if (sizeChanged ||
@@ -2534,7 +2548,7 @@ class RemoteSessionController extends ChangeNotifier {
         }
         break;
       case NativePointerCaptureEvent(:final active):
-        if (active && _hostStatus.requiresSecureDesktopInput) {
+        if (active && (viewOnlyLocked || _hostStatus.requiresSecureDesktopInput)) {
           unawaited(platformBridge.setPointerCapture(false));
         } else {
           _setPointerCaptureActive(active);
@@ -2578,6 +2592,11 @@ class RemoteSessionController extends ChangeNotifier {
         break;
       case NativeGamepadEvent():
         if (!_viewOnly) {
+          if (event.connected) {
+            _connectedGamepads.add(event.controllerIndex);
+          } else {
+            _connectedGamepads.remove(event.controllerIndex);
+          }
           engine.sendGamepad(
             _sessionHandle,
             controllerIndex: event.controllerIndex,
@@ -2618,7 +2637,7 @@ class RemoteSessionController extends ChangeNotifier {
     unawaited(platformBridge.setRemotePlayback(_sessionId, active: true));
     _sessionDebugLog?.record('first_frame_rendered');
     _confirmSessionAfterFirstFrame();
-    _requestTextFocus();
+    if (!viewOnlyLocked) _requestTextFocus();
     if (_settings.controlMode == ControlMode.precisionMouse) {
       _syncMouseMode();
     }
@@ -2793,6 +2812,14 @@ class RemoteSessionController extends ChangeNotifier {
     engine.sendMouseButton(_sessionHandle, button: button, isDown: false);
   }
 
+  void _releaseMouseButtons() {
+    for (final timer in _pendingMouseClicks.values) {
+      timer.cancel();
+    }
+    _pendingMouseClicks.clear();
+    engine.releaseMouseButtons(_sessionHandle);
+  }
+
   void sendMouseWheel({int dx = 0, int dy = 0}) {
     if (_viewOnly || _sessionHandle == null) return;
     engine.sendMouseWheel(_sessionHandle, dx: dx, dy: dy);
@@ -2850,6 +2877,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void setPhysicalKeyboardActive(bool active) {
+    if (active && viewOnlyLocked) return;
     if (_physicalKeyboardActive == active) return;
     _physicalKeyboardActive = active;
     if (!active) {
@@ -2927,56 +2955,38 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   OsmiumSettings _resolveVideoSettings() {
-    final settings = _settings;
-    final enableHdr = !Platform.isAndroid && settings.enableHdr;
     final extended = _extendedDisplaySpec;
-    if (extended != null) {
-      return settings.copyWith(
-        desiredWidth: extended.width,
-        desiredHeight: extended.height,
-        desiredFps: extended.refreshRate,
-        enableHdr: enableHdr,
-      );
-    }
+    final settings = _settings.forStreamSession(
+      extendedDisplay: extended != null,
+    );
     final local = _controllerDisplay;
+    final host = _hostStatus.displays
+        .where((display) => display.index == _hostStatus.activeDisplayIndex)
+        .firstOrNull;
+    final hostHz = host?.refreshRate ?? 0;
     final (width, height) = switch (settings.resolutionSource) {
-      StreamDisplaySource.host => (0, 0),
-      StreamDisplaySource.controller => (local.width, local.height),
-      StreamDisplaySource.fixed => (
-        settings.desiredWidth,
-        settings.desiredHeight,
-      ),
+      StreamDisplaySource.host when extended != null =>
+        host != null && host.width > 0 && host.height > 0
+            ? (
+                host.width.clamp(320, OsmiumConstants.maxStreamWidth) & ~1,
+                host.height.clamp(320, OsmiumConstants.maxStreamHeight) & ~1,
+              )
+            : (extended.width, extended.height),
+      StreamDisplaySource.fixed =>
+        (settings.desiredWidth, settings.desiredHeight),
+      _ => (local.width, local.height),
     };
-    final hostHz =
-        _hostStatus.displays
-            .where((display) => display.index == _hostStatus.activeDisplayIndex)
-            .firstOrNull
-            ?.refreshRate ??
-        0;
     final fps = switch (settings.frameRateSource) {
-      StreamDisplaySource.host => hostHz > 0 ? hostHz : 60,
-      StreamDisplaySource.controller =>
-        hostHz > 0 ? min(local.refreshRate, hostHz) : local.refreshRate,
+      StreamDisplaySource.host when extended != null =>
+        hostHz > 0 ? hostHz : extended.refreshRate,
       StreamDisplaySource.fixed => settings.desiredFps,
+      _ => hostHz > 0 ? min(local.refreshRate, hostHz) : local.refreshRate,
     }.clamp(OsmiumConstants.minStreamFps, OsmiumConstants.maxStreamFps);
-    final resolved = settings.copyWith(
+    return settings.copyWith(
       desiredWidth: width,
       desiredHeight: height,
       desiredFps: fps,
-      enableHdr: enableHdr,
-    );
-    if (!settings.autoBitrate ||
-        settings.resolutionSource != StreamDisplaySource.host) {
-      return resolved;
-    }
-    return resolved.copyWith(
-      autoBitrate: false,
-      desiredBitrateKbps: OsmiumSettings.recommendedBitrateKbps(
-        _hostStatus.nativeWidth,
-        _hostStatus.nativeHeight,
-        fps,
-        yuv444: settings.enableYuv444,
-      ),
+      enableHdr: !Platform.isAndroid && settings.enableHdr,
     );
   }
 
@@ -2997,6 +3007,9 @@ class RemoteSessionController extends ChangeNotifier {
   void applySettings(OsmiumSettings next) {
     final previous = _settings;
     _settings = next;
+    if (previous.enableAudio != next.enableAudio && _sessionHandle != null) {
+      engine.setAudioMute(_sessionHandle, audioMuted);
+    }
     if (previous.externalScrollSensitivity != next.externalScrollSensitivity) {
       _externalScrollRemainder = Offset.zero;
     }
@@ -3133,24 +3146,23 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void toggleMute() {
-    _audioMuted = !_audioMuted;
-    profile.audioMuted = _audioMuted;
+    if (!audioAvailable) return;
+    profile.audioMuted = !audioMuted;
     _saveProfile();
-    engine.setAudioMute(_sessionHandle, _audioMuted);
+    engine.setAudioMute(_sessionHandle, audioMuted);
     notifyListeners();
   }
 
   /// Controller-side volume of the host's sound. Moving the slider while
   /// muted also unmutes, otherwise the change would not be audible.
   void setAudioVolume(double volume) {
+    if (!audioAvailable) return;
     final next = volume.clamp(0.0, 1.0).toDouble();
-    final changed = (next - _audioVolume).abs() >= 0.005;
-    if (!changed && !_audioMuted) return;
-    _audioVolume = next;
+    final changed = (next - audioVolume).abs() >= 0.005;
+    if (!changed && !audioMuted) return;
     profile.audioVolume = next;
     engine.setAudioVolume(_sessionHandle, next);
-    if (_audioMuted && next > 0.005) {
-      _audioMuted = false;
+    if (audioMuted && next > 0.005) {
       profile.audioMuted = false;
       engine.setAudioMute(_sessionHandle, false);
     }
@@ -3159,6 +3171,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void toggleVirtualSpeaker() {
+    if (viewOnlyLocked) return;
     _virtualSpeaker = !_virtualSpeaker;
     profile.virtualSpeaker = _virtualSpeaker;
     _saveProfile();
@@ -3172,6 +3185,8 @@ class RemoteSessionController extends ChangeNotifier {
 
   Future<void> toggleMicPassthrough() async {
     final session = _sessionHandle;
+    if (viewOnlyLocked || session == null) return;
+    final epoch = _connectEpoch;
     final enabled = !_micEnabled;
     if (enabled) {
       final status = await Permission.microphone.request();
@@ -3179,13 +3194,23 @@ class RemoteSessionController extends ChangeNotifier {
         _emitToast(OsmiumI18n.current.grantMicrophoneAccess);
         return;
       }
-      if (_disposed || _sessionHandle != session) return;
+      if (_isStale(epoch) || _sessionHandle != session) return;
       if (!await platformBridge.setMicrophoneAudioSession(true)) {
         _emitToast(OsmiumI18n.current.canTStartTheMicrophone);
         return;
       }
     }
-    if (_disposed || _sessionHandle != session) return;
+    if (_isStale(epoch) || _sessionHandle != session) {
+      if (enabled && !_micEnabled) {
+        unawaited(platformBridge.setMicrophoneAudioSession(false));
+      }
+      return;
+    }
+    if (!engine.setMicCaptureEnabled(session, enabled)) {
+      unawaited(platformBridge.setMicrophoneAudioSession(false));
+      _emitToast(OsmiumI18n.current.canTStartTheMicrophone);
+      return;
+    }
     _micEnabled = enabled;
     profile.micEnabled = _micEnabled;
     _saveProfile();
@@ -3194,22 +3219,19 @@ class RemoteSessionController extends ChangeNotifier {
       virtualSpeaker: _virtualSpeaker,
       virtualMic: _micEnabled,
     );
-    engine.setMicCaptureEnabled(_sessionHandle, _micEnabled);
     if (!enabled) unawaited(platformBridge.setMicrophoneAudioSession(false));
     notifyListeners();
   }
 
   Future<void> togglePointerCapture() async {
     final next = !_pointerCaptureActive;
-    if (next && _hostStatus.requiresSecureDesktopInput) return;
+    if (next && (viewOnlyLocked || _hostStatus.requiresSecureDesktopInput)) return;
     final ok = await platformBridge.setPointerCapture(next);
     if (_disposed || _sessionHandle == null) return;
-    if (Platform.isIOS) {
-      // UIKit reports the actual lock state through NativePointerCaptureEvent.
-      if (next && !ok) _emitToast(OsmiumI18n.current.connectAnExternalMouseThatSupportsCapture);
-      return;
+    // Both platforms report the actual lock through NativePointerCaptureEvent.
+    if (Platform.isIOS && next && !ok) {
+      _emitToast(OsmiumI18n.current.connectAnExternalMouseThatSupportsCapture);
     }
-    _setPointerCaptureActive(ok);
   }
 
   void _setPointerCaptureActive(bool active) {
@@ -3224,7 +3246,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   void _syncMouseMode({bool restoreDirectTouch = false}) {
     final session = _sessionHandle;
-    if (session == null || _cancelling) return;
+    if (session == null || _cancelling || viewOnlyLocked) return;
     final precisionMouse = _settings.controlMode == ControlMode.precisionMouse;
     final mouseMode = _pointerCaptureActive ? 1 : 0;
     final hideHostCursor =
@@ -3243,7 +3265,25 @@ class RemoteSessionController extends ChangeNotifier {
   /// Stops (or resumes) sending input while keeping the picture live.
   void toggleViewOnly() {
     if (viewOnlyLocked) return;
-    if (!_viewOnly) setPhysicalKeyboardActive(false);
+    if (!_viewOnly) {
+      setPhysicalKeyboardActive(false);
+      _releaseMouseButtons();
+      for (final index in _connectedGamepads) {
+        engine.sendGamepad(
+          _sessionHandle,
+          controllerIndex: index,
+          connected: true,
+          buttonsMask: 0,
+          leftTrigger: 0,
+          rightTrigger: 0,
+          leftThumbX: 0,
+          leftThumbY: 0,
+          rightThumbX: 0,
+          rightThumbY: 0,
+        );
+      }
+      _connectedGamepads.clear();
+    }
     _viewOnly = !_viewOnly;
     _externalScrollRemainder = Offset.zero;
     if (_settings.controlMode == ControlMode.precisionMouse) {
@@ -3309,13 +3349,6 @@ class RemoteSessionController extends ChangeNotifier {
         !_hostStatus.privacyScreenActive) {
       sendSystemAction(6);
     }
-    if (profile.audioMuted == true && !_audioMuted) toggleMute();
-    final volume = profile.audioVolume;
-    if (volume != null &&
-        (volume.clamp(0.0, 1.0) - _audioVolume).abs() > 0.005) {
-      _audioVolume = volume.clamp(0.0, 1.0).toDouble();
-      engine.setAudioVolume(_sessionHandle, _audioVolume);
-    }
     final speaker = profile.virtualSpeaker;
     if (speaker != null && speaker != _virtualSpeaker) toggleVirtualSpeaker();
     if (profile.micEnabled == true && !_micEnabled) {
@@ -3324,6 +3357,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void sendSystemAction(int action) {
+    if (viewOnlyLocked) return;
     engine.sendSystemAction(_sessionHandle, action);
   }
 
@@ -3350,7 +3384,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   void _sendAuxFeatureConfig() {
     _auxChannel?.sendFeatureConfig(
-      sharedClipboard: _settings.sharedClipboardEnabled,
+      sharedClipboard: !viewOnlyLocked && _settings.sharedClipboardEnabled,
       fileTransfer: !_viewOnly && _settings.fileTransferEnabled,
       clipboardInlineMb: _settings.clipboardInlineMb,
     );
@@ -3389,7 +3423,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   Future<void> _pushLocalClipboard({bool automatic = false}) async {
     final channel = _auxChannel;
-    if (channel == null || !_settings.sharedClipboardEnabled) return;
+    if (viewOnlyLocked || channel == null || !_settings.sharedClipboardEnabled) return;
     if (!channel.clipboardSharingActive) {
       if (!automatic) _setClipboardStatus(ClipboardTransferPhase.disabled);
       return;
@@ -3452,17 +3486,18 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   Future<bool> sendFile(File file, {String? fileName}) async {
-    if (_auxChannel == null) return false;
+    if (viewOnlyLocked || _auxChannel == null) return false;
     return _auxChannel!.sendFile(file, fileName: fileName);
   }
 
   bool sendFileBytes(Uint8List bytes, String fileName) {
-    if (_auxChannel == null) return false;
+    if (viewOnlyLocked || _auxChannel == null) return false;
     return _auxChannel!.sendFileBytes(bytes, fileName);
   }
 
   /// Starts one port mapping rule; null means the tunnel is listening.
   Future<String?> startPortMapping(PortMappingRule rule) async {
+    if (viewOnlyLocked) return OsmiumI18n.current.viewOnly;
     final client = _portMapping;
     if (client == null) return OsmiumI18n.current.theRemoteSessionEnded;
     return client.start(rule);
@@ -3471,7 +3506,7 @@ class RemoteSessionController extends ChangeNotifier {
   void stopPortMapping(String ruleId) => _portMapping?.stop(ruleId);
 
   bool isPortMappingEnabled(String ruleId) =>
-      _portMapping?.isEnabled(ruleId) ?? false;
+      !viewOnlyLocked && (_portMapping?.isEnabled(ruleId) ?? false);
 
   Future<void> disconnect({
     bool notifySignaling = true,
@@ -3521,6 +3556,10 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   Future<void> _releaseNative() async {
+    if (_micEnabled) {
+      _micEnabled = false;
+      unawaited(platformBridge.setMicrophoneAudioSession(false));
+    }
     _clipboardWatch?.cancel();
     _clipboardWatch = null;
     _clipboardGeneration++;
@@ -3580,15 +3619,15 @@ class RemoteSessionController extends ChangeNotifier {
     await _auxProgressSub?.cancel();
     _auxProgressSub = null;
 
-    if (_pointerCaptureActive) {
+    // An Android capture request can still be pending when the stream ends.
+    if (_pointerCaptureActive || (Platform.isAndroid && _sessionHandle != null)) {
       _pointerCaptureActive = false;
       await platformBridge.setPointerCapture(false);
     }
     _externalScrollRemainder = Offset.zero;
 
-    for (final button in _pendingMouseClicks.keys.toList()) {
-      _finishMouseClick(button);
-    }
+    _releaseMouseButtons();
+    _connectedGamepads.clear();
     for (final release in _tapKeyReleases.values) {
       release.cancel();
     }

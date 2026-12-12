@@ -247,6 +247,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get touchComboHint => '按发送顺序选择按键';
 
   @override
+  String get touchKeysAll => '全部按键';
+
+  @override
+  String get touchKeysMain => '主键盘';
+
+  @override
+  String get touchKeysModifiers => '修饰键';
+
+  @override
+  String get touchKeysSymbols => '符号键';
+
+  @override
+  String get touchKeysNavigation => '导航与编辑';
+
+  @override
+  String get touchKeysFunction => '功能键F1-F24';
+
+  @override
+  String get touchKeysNumpad => '数字小键盘';
+
+  @override
+  String get touchKeysMedia => '多媒体';
+
+  @override
+  String get touchKeysBrowser => '浏览器';
+
+  @override
+  String get touchKeysInputMethod => '输入法';
+
+  @override
+  String get touchKeysExtra => '特殊键';
+
+  @override
+  String get mouseX1 => '鼠标侧键X1';
+
+  @override
+  String get mouseX2 => '鼠标侧键X2';
+
+  @override
   String get mouse => '鼠标';
 
   @override
@@ -326,6 +365,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get viewOnly => '仅观看';
+
+  @override
+  String get startViewing => '开始观看';
+
+  @override
+  String get hostInputNotAllowed => '目标设备尚未授权键鼠控制。';
 
   @override
   String get deleteRecord => '删除记录';

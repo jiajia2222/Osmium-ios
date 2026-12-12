@@ -524,6 +524,32 @@ abstract class AppLocalizations {
 
   String get touchComboHint;
 
+  String get touchKeysAll;
+
+  String get touchKeysMain;
+
+  String get touchKeysModifiers;
+
+  String get touchKeysSymbols;
+
+  String get touchKeysNavigation;
+
+  String get touchKeysFunction;
+
+  String get touchKeysNumpad;
+
+  String get touchKeysMedia;
+
+  String get touchKeysBrowser;
+
+  String get touchKeysInputMethod;
+
+  String get touchKeysExtra;
+
+  String get mouseX1;
+
+  String get mouseX2;
+
   /// No description provided for @mouse.
   ///
   /// In en, this message translates to:
@@ -673,6 +699,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View only'**
   String get viewOnly;
+
+  /// No description provided for @startViewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start viewing'**
+  String get startViewing;
+
+  /// No description provided for @hostInputNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'The target device hasn’t allowed keyboard and mouse control.'**
+  String get hostInputNotAllowed;
 
   /// No description provided for @deleteRecord.
   ///
