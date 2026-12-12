@@ -617,6 +617,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enable in Accessibility settings to send shortcuts like Win+R while the remote session is in focus.';
 
   @override
+  String get iosPhysicalKeyboardShortcutsHint =>
+      'External keyboard input goes to the remote device while the session is in focus. iOS handles its reserved shortcuts.';
+
+  @override
   String get physicalKeyboardShortcutsEnabled => 'On';
 
   @override
@@ -1829,12 +1833,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nameChangeCooldownWait(Object wait) {
-    return 'Display name can be changed once an hour. Try again in $wait.';
+    return 'Try changing your display name again in $wait.';
   }
 
   @override
   String avatarChangeCooldownWait(Object wait) {
-    return 'Avatar can be changed once an hour. Try again in $wait.';
+    return 'Try changing your avatar again in $wait.';
   }
 
   @override
@@ -1871,12 +1875,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dailySignUpLimitReached => 'Daily sign-up limit reached';
 
   @override
-  String get displayNameCanBeChangedOnceAnHourTryAgainLater =>
-      'Display name can be changed once an hour. Try again later.';
+  String get displayNameChangeCooldown =>
+      'Your display name was changed recently. Try again later.';
 
   @override
-  String get avatarCanBeChangedOnceAnHourTryAgainLater =>
-      'Avatar can be changed once an hour. Try again later.';
+  String get avatarChangeCooldown =>
+      'Your avatar was changed recently. Try again later.';
 
   @override
   String get emailCanBeChangedOnceEvery24HoursTryAgainLater =>
@@ -2930,4 +2934,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clipboardTransferDisabled => 'Clipboard sync disabled';
 
+  @override
+  String get themeColor => 'Theme color';
+
+  @override
+  String get themeColorCustom => 'Custom color';
+
+  @override
+  String get themeColorReset => 'Reset';
+
+  @override
+  String get themeColorHexHint => 'Hex color (e.g. #3FDEB8)';
+
+  @override
+  String get themeColorInvalidHex => 'Enter a 6-digit hex color such as #3FDEB8.';
+
+  @override
+  String get themeColorPreview => 'Preview';
+
+  @override
+  String get themeColorMint => 'Mint';
+
+  @override
+  String get themeColorSkyBlue => 'Sky Blue';
+
+  @override
+  String get themeColorIndigo => 'Indigo';
+
+  @override
+  String get themeColorViolet => 'Violet';
+
+  @override
+  String get themeColorSakura => 'Sakura';
+
+  @override
+  String get themeColorCoral => 'Coral';
+
+  @override
+  String get themeColorAmber => 'Amber';
+
+  @override
+  String get themeColorEmerald => 'Emerald';
+
+  @override
+  String get themeColorSlate => 'Slate';
+
+  @override
+  String get cropAvatarTitle => 'Crop avatar';
+
+  @override
+  String get cropAvatarHint => 'Drag or pinch to adjust the avatar area';
+
+  @override
+  String get cropAvatarRotate => 'Rotate';
+
+  @override
+  String get cropAvatarReset => 'Reset';
+
+  @override
+  String get cropAvatarCancel => 'Cancel';
+
+  @override
+  String get cropAvatarConfirm => 'Confirm & upload';
+  @override
+  String get editDeviceAnnotations => 'Note and color tag';
+
+  @override
+  String get deviceNote => 'Device note';
+
+  @override
+  String get deviceTagColor => 'Tag color';
+
+  @override
+  String get deviceAnnotationsSaveFailed => 'Could not save. Try again later.';
+
+  @override
+  String get deviceTagNone => 'Default color';
+
+  @override
+  String get deviceTagBlue => 'Blue';
+
+  @override
+  String get deviceTagGreen => 'Green';
+
+  @override
+  String get deviceTagOrange => 'Orange';
+
+  @override
+  String get deviceTagRed => 'Red';
+
+  @override
+  String get deviceTagPurple => 'Purple';
+
+  @override
+  String deviceNoteLimit(int limit) => 'The note can contain up to $limit characters';
+
+  @override
+  String get messageCenter => 'Message center';
+
+  @override
+  String get messageCenterUnread => 'Message center, new messages';
+
+  @override
+  String get messageCenterEmpty => 'No messages';
+
+  @override
+  String get messageCenterLoadFailed => 'Could not load messages. Try again.';
+
+  @override
+  String get messageCenterMore => 'Load more';
+
+  @override
+  String get messageCenterMarkAllRead => 'Mark all as read';
 }

@@ -607,6 +607,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get physicalKeyboardShortcutsHint => '在系统无障碍中开启，远控画面获得焦点时转发Win+R等快捷键。';
 
   @override
+  String get iosPhysicalKeyboardShortcutsHint =>
+      '远控画面获得焦点时转发外接键盘输入。iOS保留的系统快捷键由系统处理。';
+
+  @override
   String get physicalKeyboardShortcutsEnabled => '已开启';
 
   @override
@@ -1787,12 +1791,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nameChangeCooldownWait(Object wait) {
-    return '名称每1小时最多修改一次，请在$wait后重试';
+    return '请在$wait后再修改名称';
   }
 
   @override
   String avatarChangeCooldownWait(Object wait) {
-    return '头像每1小时最多修改一次，请在$wait后重试';
+    return '请在$wait后再修改头像';
   }
 
   @override
@@ -1829,11 +1833,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dailySignUpLimitReached => '今日注册用户已达上限';
 
   @override
-  String get displayNameCanBeChangedOnceAnHourTryAgainLater =>
-      '名称每1小时最多修改一次，请稍后再试';
+  String get displayNameChangeCooldown => '名称刚修改过，请稍后再试';
 
   @override
-  String get avatarCanBeChangedOnceAnHourTryAgainLater => '头像每1小时最多修改一次，请稍后再试';
+  String get avatarChangeCooldown => '头像刚修改过，请稍后再试';
 
   @override
   String get emailCanBeChangedOnceEvery24HoursTryAgainLater =>
@@ -2803,4 +2806,116 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get clipboardTransferDisabled => '剪贴板同步已关闭';
 
+  @override
+  String get themeColor => '主题色';
+
+  @override
+  String get themeColorCustom => '自定义颜色';
+
+  @override
+  String get themeColorReset => '恢复默认';
+
+  @override
+  String get themeColorHexHint => '十六进制颜色（如 #3FDEB8）';
+
+  @override
+  String get themeColorInvalidHex => '请输入 6 位十六进制颜色，例如 #3FDEB8。';
+
+  @override
+  String get themeColorPreview => '效果预览';
+
+  @override
+  String get themeColorMint => '薄荷青';
+
+  @override
+  String get themeColorSkyBlue => '晴空蓝';
+
+  @override
+  String get themeColorIndigo => '靛青蓝';
+
+  @override
+  String get themeColorViolet => '星云紫';
+
+  @override
+  String get themeColorSakura => '樱花粉';
+
+  @override
+  String get themeColorCoral => '珊瑚红';
+
+  @override
+  String get themeColorAmber => '琥珀橙';
+
+  @override
+  String get themeColorEmerald => '翡翠绿';
+
+  @override
+  String get themeColorSlate => '石板灰';
+
+  @override
+  String get cropAvatarTitle => '裁切头像';
+
+  @override
+  String get cropAvatarHint => '拖动或双指缩放调整头像区域';
+
+  @override
+  String get cropAvatarRotate => '旋转';
+
+  @override
+  String get cropAvatarReset => '重置';
+
+  @override
+  String get cropAvatarCancel => '取消';
+
+  @override
+  String get cropAvatarConfirm => '确认并上传';
+  @override
+  String get editDeviceAnnotations => '备注和颜色标签';
+
+  @override
+  String get deviceNote => '设备备注';
+
+  @override
+  String get deviceTagColor => '标签颜色';
+
+  @override
+  String get deviceAnnotationsSaveFailed => '保存失败，请稍后重试';
+
+  @override
+  String get deviceTagNone => '默认颜色';
+
+  @override
+  String get deviceTagBlue => '蓝色';
+
+  @override
+  String get deviceTagGreen => '绿色';
+
+  @override
+  String get deviceTagOrange => '橙色';
+
+  @override
+  String get deviceTagRed => '红色';
+
+  @override
+  String get deviceTagPurple => '紫色';
+
+  @override
+  String deviceNoteLimit(int limit) => '备注最多$limit个字符';
+
+  @override
+  String get messageCenter => '消息中心';
+
+  @override
+  String get messageCenterUnread => '消息中心，有新消息';
+
+  @override
+  String get messageCenterEmpty => '暂无消息';
+
+  @override
+  String get messageCenterLoadFailed => '消息加载失败，请重试。';
+
+  @override
+  String get messageCenterMore => '加载更多';
+
+  @override
+  String get messageCenterMarkAllRead => '一键已读';
 }

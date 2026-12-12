@@ -1172,6 +1172,7 @@ abstract class AppLocalizations {
   String get autoShowKeyboard;
   String get physicalKeyboardShortcuts;
   String get physicalKeyboardShortcutsHint;
+  String get iosPhysicalKeyboardShortcutsHint;
   String get physicalKeyboardShortcutsEnabled;
   String get physicalKeyboardAccessibilityUnavailable;
 
@@ -3202,16 +3203,8 @@ abstract class AppLocalizations {
   /// **'{seconds} s'**
   String durationSeconds(Object seconds);
 
-  /// No description provided for @nameChangeCooldownWait.
-  ///
-  /// In en, this message translates to:
-  /// **'Display name can be changed once an hour. Try again in {wait}.'**
   String nameChangeCooldownWait(Object wait);
 
-  /// No description provided for @avatarChangeCooldownWait.
-  ///
-  /// In en, this message translates to:
-  /// **'Avatar can be changed once an hour. Try again in {wait}.'**
   String avatarChangeCooldownWait(Object wait);
 
   /// No description provided for @emailChangeCooldownWait.
@@ -3256,17 +3249,9 @@ abstract class AppLocalizations {
   /// **'Daily sign-up limit reached'**
   String get dailySignUpLimitReached;
 
-  /// No description provided for @displayNameCanBeChangedOnceAnHourTryAgainLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Display name can be changed once an hour. Try again later.'**
-  String get displayNameCanBeChangedOnceAnHourTryAgainLater;
+  String get displayNameChangeCooldown;
 
-  /// No description provided for @avatarCanBeChangedOnceAnHourTryAgainLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Avatar can be changed once an hour. Try again later.'**
-  String get avatarCanBeChangedOnceAnHourTryAgainLater;
+  String get avatarChangeCooldown;
 
   /// No description provided for @emailCanBeChangedOnceEvery24HoursTryAgainLater.
   ///
@@ -4817,6 +4802,61 @@ abstract class AppLocalizations {
   String get clipboardTooLargeToPaste;
   String get clipboardTransferFailed;
   String get clipboardTransferDisabled;
+  String get themeColor;
+  String get themeColorCustom;
+  String get themeColorReset;
+  String get themeColorHexHint;
+  String get themeColorInvalidHex;
+  String get themeColorPreview;
+  String get themeColorMint;
+  String get themeColorSkyBlue;
+  String get themeColorIndigo;
+  String get themeColorViolet;
+  String get themeColorSakura;
+  String get themeColorCoral;
+  String get themeColorAmber;
+  String get themeColorEmerald;
+  String get themeColorSlate;
+  String get cropAvatarTitle;
+  String get cropAvatarHint;
+  String get cropAvatarRotate;
+  String get cropAvatarReset;
+  String get cropAvatarCancel;
+  String get cropAvatarConfirm;
+
+  String get editDeviceAnnotations;
+
+  String get deviceNote;
+
+  String get deviceTagColor;
+
+  String get deviceAnnotationsSaveFailed;
+
+  String get deviceTagNone;
+
+  String get deviceTagBlue;
+
+  String get deviceTagGreen;
+
+  String get deviceTagOrange;
+
+  String get deviceTagRed;
+
+  String get deviceTagPurple;
+
+  String deviceNoteLimit(int limit);
+
+  String get messageCenter;
+
+  String get messageCenterUnread;
+
+  String get messageCenterEmpty;
+
+  String get messageCenterLoadFailed;
+
+  String get messageCenterMore;
+
+  String get messageCenterMarkAllRead;
 }
 
 class _AppLocalizationsDelegate
