@@ -132,7 +132,10 @@ class _SessionViewState extends State<SessionView>
   static bool _savedRailFolded = false;
 
   late final AnimationController _videoReveal;
-  final ValueNotifier<double> _keyboardCover = ValueNotifier(0);
+  final _keyboardCover = ValueNotifier<KeyboardCover>((
+    height: 0,
+    floating: null,
+  ));
   final GlobalKey _precisionDockBoundsKey = GlobalKey();
   late bool _railFolded = widget.initialRailFolded ?? _savedRailFolded;
   int _phoneImeRequest = 0;
@@ -227,6 +230,7 @@ class _SessionViewState extends State<SessionView>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appFocused = state == AppLifecycleState.resumed;
+    if (!_appFocused) widget.controller.cancelLockPin();
     _syncPhysicalKeyboard();
   }
 
@@ -645,7 +649,7 @@ class _SessionViewState extends State<SessionView>
                   : railExpanded
                   ? 0
                   : pad.bottom + foldedInset,
-              visibleHeight: _keyboardCover,
+              cover: _keyboardCover,
             ),
           ),
 
@@ -670,9 +674,7 @@ class _SessionViewState extends State<SessionView>
             top: pad.top + 54,
             left: 12,
             right: 12,
-            child: IgnorePointer(
-              child: RepaintBoundary(child: _ToastHost(signals: widget.signals)),
-            ),
+            child: RepaintBoundary(child: _ToastHost(signals: widget.signals)),
           ),
         ],
       ),
@@ -700,7 +702,7 @@ class _DraggableOsd extends StatefulWidget {
 
   final RemoteSessionController controller;
 
-  final ValueListenable<double> keyboardCover;
+  final ValueListenable<KeyboardCover> keyboardCover;
   final GlobalKey precisionDockBoundsKey;
   final double rightInset;
   final double bottomInset;
@@ -799,9 +801,10 @@ class _DraggableOsdState extends State<_DraggableOsd> {
         duration: OsmiumMotion.durationOr(context, OsmiumMotion.small),
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.fromLTRB(pad.left + 8, pad.top + 8, right, bottom),
-        child: ValueListenableBuilder<double>(
+        child: ValueListenableBuilder<KeyboardCover>(
           valueListenable: widget.keyboardCover,
-          builder: (context, cover, _) {
+          builder: (context, bounds, _) {
+            final cover = bounds.height;
             final keyboard = cover > 0
                 ? math.max(ime, cover + widget.bottomInset)
                 : ime;
@@ -1132,44 +1135,69 @@ class _ToastHost extends StatelessWidget {
               ? const SizedBox.shrink(key: ValueKey('toast-empty'))
               : Center(
                   key: ValueKey(message),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: BackdropFilter(
-                      filter: OsmiumGlass.filter(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0x800E121B),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: OsmiumColors.sessionGlassBorder,
-                            width: 0.75,
-                          ),
-                        ),
-                        child: Semantics(
-                          liveRegion: weak,
-                          child: Text(
-                            message,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: OsmiumTheme.fontFamily,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: weak
-                                  ? const Color(0xFFFFD890)
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
+                  child: _message(context, message, weak),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _message(BuildContext context, String message, bool weak) {
+    const warningColor = Color(0xFFFFD890);
+    return Stack(
+      alignment: Alignment.centerRight,
+      children: [
+        IgnorePointer(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: BackdropFilter(
+              filter: OsmiumGlass.filter(16),
+              child: Container(
+                constraints: weak ? const BoxConstraints(minHeight: 44) : null,
+                padding: EdgeInsets.fromLTRB(12, 6, weak ? 44 : 12, 6),
+                decoration: BoxDecoration(
+                  color: const Color(0x800E121B),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: OsmiumColors.sessionGlassBorder,
+                    width: 0.75,
+                  ),
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Semantics(
+                    liveRegion: weak,
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: OsmiumTheme.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: weak ? warningColor : Colors.white,
                       ),
                     ),
                   ),
                 ),
-        );
-      },
+              ),
+            ),
+          ),
+        ),
+        if (weak)
+          Positioned(
+            right: 0,
+            child: Material(
+              type: MaterialType.transparency,
+              child: IconButton(
+                onPressed: signals.dismissWeakNetwork,
+                tooltip: context.l10n.actionClose,
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                icon: const Icon(Icons.close_rounded, color: warningColor, size: 19),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
