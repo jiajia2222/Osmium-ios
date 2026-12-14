@@ -776,6 +776,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get virtualAudioDevice => 'Virtual audio device';
 
   @override
+  String get inputBackend => 'Input mode';
+
+  @override
+  String get inputSystem => 'User mode';
+
+  @override
+  String get inputDriver => 'USBIP-WIN2';
+
+  @override
+  String get inputHidMaestro => 'HIDMaestro';
+
+  @override
+  String get inputHidMaestroDisabled => 'Enable HIDMaestro on the Windows host as administrator, then reconnect.';
+
+  @override
+  String get inputHidMaestroFallback => 'HIDMaestro is unavailable. Using USBIP-WIN2.';
+
+  @override
+  String get inputDriverNotAllowed => 'Allow the virtual keyboard and mouse driver on the host, then reconnect.';
+
+  @override
+  String get inputDriverRestricted => 'Driver input is unavailable on this desktop. Using user mode.';
+
+  @override
+  String get inputDriverMissing => 'USBIP-WIN2 is not installed on the host.';
+
+  @override
+  String get inputDriverPreparing => 'Connecting the virtual keyboard and mouse…';
+
+  @override
+  String get inputDriverUnavailable => 'Driver connection failed. Using user mode. Select a driver to retry.';
+
+  @override
   String get sendClipboard => 'Send clipboard';
 
   @override
@@ -2738,6 +2771,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get touchLayoutAimDrag => 'Aim while holding';
 
   @override
+  String get touchButtonName => 'Button name';
+
+  @override
+  String get touchButtonReset => 'Reset';
+
+  @override
+  String get touchRenamePreset => 'Rename layout';
+
+  @override
+  String get touchButtonTextRejected =>
+      'Button text failed review. Edit the text and try again.';
+
+  @override
   String get touchLayoutConfirmDelete => 'Delete this layout?';
 
   @override
@@ -3026,13 +3072,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeColorReset => 'Reset';
 
   @override
-  String get themeColorHexHint => 'Hex color (e.g. #3FDEB8)';
+  String get themeColorHexHint => 'Hex color (e.g. #64748B)';
 
   @override
-  String get themeColorInvalidHex => 'Enter a 6-digit hex color such as #3FDEB8.';
+  String get themeColorInvalidHex => 'Enter a 6-digit hex color such as #64748B.';
 
   @override
   String get themeColorPreview => 'Preview';
+
+  @override
+  String get themeColorTiffanyCream => 'Tiffany Blue and Cream';
 
   @override
   String get themeColorMint => 'Mint';
@@ -3128,4 +3177,134 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageCenterMarkAllRead => 'Mark all as read';
+
+  @override
+  String get appBackground => 'Background image';
+
+  @override
+  String get appBackgroundHint => 'Osmium saves a local copy. Removing it keeps the original.';
+
+  @override
+  String get appBackgroundFile => 'Choose a local image';
+
+  @override
+  String get appBackgroundUrl => 'Use an image URL';
+
+  @override
+  String get appBackgroundUrlHint => 'Enter a direct image URL. HTTPS is recommended.';
+
+  @override
+  String get appBackgroundImportError => 'Could not load the background. Check the file or link and use an image up to 64 MB.';
+
+  @override
+  String get appBackgroundRemoveError => 'Could not delete the background copy. Please try again.';
+
+  @override
+  String get appBackgroundAccent => 'Match the background color';
+
+  @override
+  String get appBackgroundAccentHint => 'Update the accent color when the background changes.';
+
+  @override
+  String get lanDevices => 'LAN devices';
+
+  @override
+  String get lanEntryHint => 'Find and connect to computers on this network without signing in';
+
+  @override
+  String get lanIntro => 'This phone can only control other devices. For a first connection, allow new pairings under LAN devices on the computer.';
+
+  @override
+  String get lanSearch => 'Scan again';
+
+  @override
+  String get lanScanning => 'Looking for computers…';
+
+  @override
+  String get lanNearby => 'Nearby computers';
+
+  @override
+  String get lanSaved => 'Paired';
+
+  @override
+  String get lanOffline => 'Offline or LAN control disabled';
+
+  @override
+  String get lanNoPeers => 'No computers found. Check that both devices are on the same network or enter an address below.';
+
+  @override
+  String get lanManual => 'Add manually';
+
+  @override
+  String get lanAddress => 'Computer’s local IPv4 address';
+
+  @override
+  String get lanPort => 'Port';
+
+  @override
+  String get lanProbe => 'Find';
+
+  @override
+  String get lanPair => 'Pair';
+
+  @override
+  String get lanVerify => 'Verify pairing code';
+
+  @override
+  String get lanVerifyHint => 'Confirm only if the codes on both devices match.';
+
+  @override
+  String get lanAccept => 'Codes match';
+
+  @override
+  String get lanReject => 'Reject';
+
+  @override
+  String get lanForget => 'Forget';
+
+  @override
+  String get lanForgetHint => 'You will need to pair again. To revoke this phone’s access on the computer, remove it from authorized controllers there.';
+
+  @override
+  String get lanControl => 'Connect';
+
+  @override
+  String get lanUnavailable => 'No response. Check the network, local network permission and the computer’s LAN settings.';
+
+  @override
+  String get lanInvalidAddress => 'Use another device’s private IPv4 address on this network and a port from 1024 to 65535.';
+
+  @override
+  String get lanIdentityMismatch => 'The device certificate does not match. Verify the computer before pairing again.';
+
+  @override
+  String get lanPairClosed => 'Allow new pairings on the computer, then start pairing within 90 seconds.';
+
+  @override
+  String get lanDenied => 'The request was declined or pairing was canceled.';
+
+  @override
+  String get lanRevoked => 'Access was revoked. Forget the old pairing and pair again.';
+
+  @override
+  String get lanBusy => 'The device is busy. Try again later.';
+
+  @override
+  String get lanFull => 'The pairing list is full. Remove an unused device first.';
+
+  @override
+  String get lanStorage => 'Unable to read or save pairing information on this device.';
+
+  @override
+  String get lanMedia => 'Could not establish an encrypted media connection on the LAN.';
+
+  @override
+  String get lanTimeout => 'The LAN connection timed out. Try again.';
+
+  @override
+  String get appBackgroundNeutral => 'No distinct color found. Your previous accent is still in use.';
+
+  @override
+  String get vpnConnectionWarning =>
+      'A VPN is active and may affect the speed and stability of P2P and relay connections. Consider turning it off temporarily during remote sessions.';
 }

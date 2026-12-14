@@ -7,6 +7,7 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/ui/shared/osmium_text_field.dart';
 
 /// Shows a genuine Miuix squircle modal dialog (bottom-anchored on phones,
 /// centered on tablets/desktop) using [MiuixSquircleBorder], [MiuixTheme],
@@ -197,8 +198,6 @@ Future<bool> showMiuixConfirmDialog({
   return res == true;
 }
 
-/// Miuix text input dialog with [MiuixTextField], optional validation error,
-/// and optional reset/secondary action button.
 Future<String?> showMiuixInputDialog({
   required BuildContext context,
   required String title,
@@ -301,11 +300,9 @@ class _MiuixInputDialogContentState extends State<_MiuixInputDialogContent> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MiuixTextField(
+        OsmiumTextField(
           controller: _controller,
-          label: widget.hintText ?? '',
-          useLabelAsPlaceholder: true,
-          singleLine: true,
+          hintText: widget.hintText,
           autofocus: true,
           keyboardType: widget.keyboardType,
           obscureText: widget.obscureText,
@@ -510,22 +507,19 @@ class _MiuixModalMotion extends StatelessWidget {
   }
 }
 
-OverlayEntry? _activeToastEntry;
-Timer? _activeToastTimer;
+VoidCallback? _dismissActiveToast;
 
 /// Shows a lightweight Miuix-styled floating pill toast at the bottom of the
 /// overlay, replacing native Android Material `SnackBar`.
-void showMiuixToast(
+VoidCallback? showMiuixToast(
   BuildContext context,
   String message, {
   Duration duration = const Duration(milliseconds: 2200),
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
+  if (overlay == null) return null;
 
-  _activeToastTimer?.cancel();
-  _activeToastEntry?.remove();
-  _activeToastEntry = null;
+  _dismissActiveToast?.call();
 
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final bottomPad = MediaQuery.paddingOf(context).bottom;
@@ -588,12 +582,17 @@ void showMiuixToast(
     ),
   );
 
-  _activeToastEntry = entry;
-  overlay.insert(entry);
-  _activeToastTimer = Timer(duration, () {
+  late final Timer timer;
+  void dismiss() {
+    if (_dismissActiveToast != dismiss) return;
+    _dismissActiveToast = null;
+    timer.cancel();
     entry.remove();
-    if (_activeToastEntry == entry) {
-      _activeToastEntry = null;
-    }
-  });
+    entry.dispose();
+  }
+
+  overlay.insert(entry);
+  _dismissActiveToast = dismiss;
+  timer = Timer(duration, dismiss);
+  return dismiss;
 }

@@ -284,6 +284,8 @@ OSMIUM_API int32_t Osmium_EnumDisplays(OsmiumDisplayInfo* outDisplays, int32_t m
 OSMIUM_API int32_t Osmium_EnumMicDevices(OsmiumAudioDeviceInfo* outDevices, int32_t maxCount);
 OSMIUM_API int32_t Osmium_EnumGpus(OsmiumGpuInfo* outGpus, int32_t maxCount);
 OSMIUM_API int32_t Osmium_GetDriverStatus(int32_t* outHasUsbIp, int32_t* outIsElevated, int32_t* outIsSystem);
+OSMIUM_API int32_t Osmium_InstallUsbIpDriver(void);
+OSMIUM_API int32_t Osmium_UninstallUsbIpDriver(void);
 OSMIUM_API int32_t Osmium_InstallVirtualDrivers(void);
 OSMIUM_API int32_t Osmium_UninstallVirtualDrivers(void);
 OSMIUM_API int32_t Osmium_GetVirtualDisplayDriverStatus(int32_t* outInstalled, int32_t* outReady, int32_t* outActiveCount);
@@ -303,6 +305,7 @@ OSMIUM_API int32_t Osmium_RestoreVirtualDisplayPlacement(uint32_t slotId, const 
 OSMIUM_API int32_t Osmium_BeginHostDisplayBehavior(
     int32_t behavior, int32_t width, int32_t height, int32_t refreshHz, OsmiumVirtualDisplayInfo* outInfo);
 OSMIUM_API int32_t Osmium_EndHostDisplayBehavior(uint32_t slotId);
+OSMIUM_API int32_t Osmium_RunDisplayRecovery(uintptr_t pipe, uintptr_t ready, uintptr_t owner);
 OSMIUM_API int32_t Osmium_RunSystemService(void);
 OSMIUM_API int32_t Osmium_RunOneShotSasService(void);
 OSMIUM_API int32_t Osmium_RunInputAgent(void);
@@ -421,12 +424,17 @@ OSMIUM_API int32_t Osmium_StartHostSession(
     const OsmiumClientConfig* negotiatedClientProfile,
     const OsmiumHostCallbacks* callbacks,
     void** outHostHandle);
+OSMIUM_API int32_t Osmium_StartMirroredHostSession(
+    void* transport, const OsmiumHostConfig* config, const OsmiumClientConfig* profile,
+    const OsmiumHostCallbacks* callbacks, void** outHostHandle);
 
 OSMIUM_API void Osmium_StopHostSession(void* hostHandle);
 OSMIUM_API int32_t Osmium_AttachHostAudioTransport(void* hostHandle, void* audioTransport);
 OSMIUM_API void Osmium_HostSetFixedFrameRate(void* hostHandle, int32_t enabled);
 OSMIUM_API void Osmium_HostAllowPrivacyScreen(void* hostHandle, const wchar_t* wallpaperPath);
 OSMIUM_API void Osmium_HostSetVirtualKeyboardPermission(void* hostHandle, int32_t allowed);
+typedef int32_t (*OsmiumHidMaestroCallback)(void* session, int32_t operation, int32_t first, int32_t second);
+OSMIUM_API void Osmium_HostConfigureInputDrivers(void* hostHandle, OsmiumHidMaestroCallback callback);
 OSMIUM_API int32_t Osmium_HostSendAuxData(void* hostHandle, const uint8_t* data, int32_t length);
 
 OSMIUM_API int32_t Osmium_StartClientEmbedded(
@@ -492,6 +500,8 @@ OSMIUM_API void Osmium_ClientSendKey(void* clientHandle, uint16_t vkCode, uint16
 OSMIUM_API void Osmium_ClientSendKeyboardKey(void* clientHandle, uint16_t scanCode, uint16_t vkCode, int32_t edge, int32_t mapping);
 OSMIUM_API void Osmium_ClientResetKeyboard(void* clientHandle);
 OSMIUM_API void Osmium_ClientPreferVirtualKeyboard(void* clientHandle, int32_t preferred);
+OSMIUM_API void Osmium_ClientSetInputBackend(void* clientHandle, int32_t useDriver);
+OSMIUM_API void Osmium_ClientSelectInputBackend(void* clientHandle, int32_t backend);
 OSMIUM_API void Osmium_ClientSendUnicodeText(void* clientHandle, const uint8_t* text, int32_t length);
 OSMIUM_API void Osmium_ClientSendMouseMove(void* clientHandle, int32_t isAbsolute, float xOrDeltaX, float yOrDeltaY);
 OSMIUM_API void Osmium_ClientSetMouseMotionMode(void* clientHandle, int32_t isAbsolute);

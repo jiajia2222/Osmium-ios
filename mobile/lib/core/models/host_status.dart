@@ -76,6 +76,25 @@ class HostDisplayScaleDto {
 
 enum HostMicMode { unknown, unavailable, virtualInput, playback }
 
+enum RemoteInputBackend {
+  user(0),
+  hidMaestro(3),
+  usbIp(2);
+
+  const RemoteInputBackend(this.wireValue);
+  final int wireValue;
+}
+
+typedef HostInputBackend = ({
+  RemoteInputBackend selected,
+  bool allowed,
+  bool installed,
+  bool? hidMaestroAvailable,
+  int failedBackend,
+  bool restricted,
+  int status,
+});
+
 class HostSessionStatusDto {
   const HostSessionStatusDto({
     this.activeDisplayIndex = 0,
@@ -92,6 +111,7 @@ class HostSessionStatusDto {
     this.hdr = false,
     this.yuv444 = false,
     this.mouseMode = 0,
+    this.inputBackend,
     this.virtualSpeakerActive = false,
     this.virtualMicActive = false,
     this.micMode = HostMicMode.unknown,
@@ -124,6 +144,7 @@ class HostSessionStatusDto {
   final bool hdr;
   final bool yuv444;
   final int mouseMode;
+  final HostInputBackend? inputBackend;
   final bool virtualSpeakerActive;
   final bool virtualMicActive;
   final HostMicMode micMode;
@@ -155,6 +176,7 @@ class HostSessionStatusDto {
         }
       }
     }
+    final desktopPair = json['desktopPair'];
     return HostSessionStatusDto(
       activeDisplayIndex: (json['activeDisplayIndex'] as num?)?.toInt() ?? 0,
       nativeWidth: (json['nativeWidth'] as num?)?.toInt() ?? 1920,
@@ -174,6 +196,36 @@ class HostSessionStatusDto {
       hdr: json['hdr'] == true,
       yuv444: json['yuv444'] == true,
       mouseMode: (json['mouseMode'] as num?)?.toInt() ?? 0,
+      inputBackend: switch (json['keyboard']) {
+        {
+          'protocol': 1,
+          'inputAllowed': true,
+          'inputBackend': int backend,
+          'virtualStatus': int status,
+          'virtualAllowed': bool allowed,
+        } => (
+          selected: switch (backend) {
+            3 => RemoteInputBackend.hidMaestro,
+            2 => RemoteInputBackend.usbIp,
+            _ => RemoteInputBackend.user,
+          },
+          allowed: allowed,
+          installed: json['hasUsbIpDriver'] == true,
+          hidMaestroAvailable: switch (json['keyboard']) {
+            {'hidMaestroAvailable': bool value} => value,
+            _ => null,
+          },
+          failedBackend: switch (json['keyboard']) {
+            {'failedBackend': int value} => value,
+            _ => 0,
+          },
+          restricted: json['screenLocked'] == true ||
+              json['secureDesktopActive'] == true ||
+              (desktopPair is Map && desktopPair['active'] == true),
+          status: status,
+        ),
+        _ => null,
+      },
       virtualSpeakerActive: json['virtualSpeakerActive'] == true,
       virtualMicActive: json['virtualMicActive'] == true,
       // Windows reports virtualMicActive even when off, but omits platform.

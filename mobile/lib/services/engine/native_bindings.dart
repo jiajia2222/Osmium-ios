@@ -529,6 +529,22 @@ class NativeBindings {
 
   final DynamicLibrary _lib;
 
+  late final lanInterfaces = _lib.lookupFunction<
+      Int32 Function(Pointer<Uint8>, Int32),
+      int Function(Pointer<Uint8>, int)>('OsmiumMobile_LanInterfaces');
+  late final generateLanIdentity = _lib.lookupFunction<
+      Int32 Function(Pointer<Uint8>, Int32),
+      int Function(Pointer<Uint8>, int)>('OsmiumMobile_GenerateLanIdentity');
+  late final checkLanCertificate = _lib.lookupFunction<
+      Int32 Function(Pointer<Uint8>, Int32),
+      int Function(Pointer<Uint8>, int)>('OsmiumMobile_CheckLanCertificate');
+  late final createLanTransport = _lib.lookupFunction<
+      Pointer<Void> Function(Uint32, Pointer<Uint16>),
+      Pointer<Void> Function(int, Pointer<Uint16>)>('OsmiumMobile_CreateLanTransport');
+  late final connectLanTransport = _lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Uint32, Uint16, Pointer<Uint8>),
+      int Function(Pointer<Void>, int, int, Pointer<Uint8>)>('OsmiumMobile_ConnectLanTransport');
+
   static NativeBindings? _instance;
 
   static NativeBindings? tryLoad() {
@@ -700,6 +716,20 @@ class NativeBindings {
   late final void Function(Pointer<Void>, int, int, int, int, int, int)
   updateVideoParams;
   late final void Function(Pointer<Void>, int, int) setMouseMode;
+  late final void Function(Pointer<Void>, int)? setInputBackend =
+      _lib.providesSymbol('OsmiumMobile_SetInputBackend')
+      ? _lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32),
+          void Function(Pointer<Void>, int)
+        >('OsmiumMobile_SetInputBackend')
+      : null;
+  late final void Function(Pointer<Void>, int)? selectInputBackend =
+      _lib.providesSymbol('OsmiumMobile_SelectInputBackend')
+      ? _lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32),
+          void Function(Pointer<Void>, int)
+        >('OsmiumMobile_SelectInputBackend')
+      : null;
   late final void Function(Pointer<Void>, int) setAudioMute;
 
   /// Local playback gain. Optional: engine builds that do not export it (the

@@ -150,6 +150,7 @@ namespace
         std::atomic<uint32_t> renderedFramesWindow{0};
         std::atomic<uint32_t> micSeqCounter{1};
         std::atomic<uint32_t> actionSeqCounter{1};
+        std::atomic<uint32_t> inputBackendRequest{0};
 
         // Keys/buttons this client has sent down; mirrored to the host in InputStateSync snapshots
         // so a lost release can never leave the host stuck.
@@ -2046,6 +2047,23 @@ extern "C"
         if (ctx->yuv420Fallback) pkt.enableYuv444 = 0;
 #endif
         ctx->SendMustExecuteAction(osmium::proto::AppPacketType::ControlVideoParams, &pkt, sizeof(pkt));
+    }
+
+    void OsmiumMobile_SetInputBackend(void* session, int32_t useDriver)
+    {
+        OsmiumMobile_SelectInputBackend(session, static_cast<int32_t>(
+            useDriver ? osmium::proto::InputBackend::VirtualHid : osmium::proto::InputBackend::UserMode));
+    }
+
+    void OsmiumMobile_SelectInputBackend(void* session, int32_t backend)
+    {
+        if (!session || !osmium::proto::IsSelectableInputBackend(backend)) return;
+        auto* ctx = static_cast<MobileSessionContext*>(session);
+        OsmiumMobile_ReleaseHeldInput(session, 1);
+        osmium::proto::ControlKeyboardPayload packet{};
+        packet.request = ++ctx->inputBackendRequest;
+        packet.backend = static_cast<osmium::proto::InputBackend>(backend);
+        ctx->SendMustExecuteAction(osmium::proto::AppPacketType::ControlKeyboard, &packet, sizeof(packet));
     }
 
     void OsmiumMobile_SetMouseMode(void* session, int32_t mouseMode, int32_t hideHostCursor)

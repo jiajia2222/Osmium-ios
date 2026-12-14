@@ -1338,6 +1338,17 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Virtual audio device'**
   String get virtualAudioDevice;
+  String get inputBackend;
+  String get inputSystem;
+  String get inputDriver;
+  String get inputHidMaestro;
+  String get inputHidMaestroDisabled;
+  String get inputHidMaestroFallback;
+  String get inputDriverNotAllowed;
+  String get inputDriverRestricted;
+  String get inputDriverMissing;
+  String get inputDriverPreparing;
+  String get inputDriverUnavailable;
 
   /// No description provided for @sendClipboard.
   ///
@@ -4536,6 +4547,14 @@ abstract class AppLocalizations {
   /// **'Aim while holding'**
   String get touchLayoutAimDrag;
 
+  String get touchButtonName;
+
+  String get touchButtonReset;
+
+  String get touchRenamePreset;
+
+  String get touchButtonTextRejected;
+
   /// No description provided for @touchLayoutConfirmDelete.
   ///
   /// In en, this message translates to:
@@ -4863,6 +4882,7 @@ abstract class AppLocalizations {
   String get themeColorHexHint;
   String get themeColorInvalidHex;
   String get themeColorPreview;
+  String get themeColorTiffanyCream;
   String get themeColorMint;
   String get themeColorSkyBlue;
   String get themeColorIndigo;
@@ -4912,6 +4932,92 @@ abstract class AppLocalizations {
   String get messageCenterMore;
 
   String get messageCenterMarkAllRead;
+
+  String get appBackground;
+
+  String get appBackgroundHint;
+
+  String get appBackgroundFile;
+
+  String get appBackgroundUrl;
+
+  String get appBackgroundUrlHint;
+
+  String get appBackgroundImportError;
+
+  String get appBackgroundRemoveError;
+
+  String get appBackgroundAccent;
+
+  String get appBackgroundAccentHint;
+
+  String get lanDevices;
+
+  String get lanEntryHint;
+
+  String get lanIntro;
+
+  String get lanSearch;
+
+  String get lanScanning;
+
+  String get lanNearby;
+
+  String get lanSaved;
+
+  String get lanOffline;
+
+  String get lanNoPeers;
+
+  String get lanManual;
+
+  String get lanAddress;
+
+  String get lanPort;
+
+  String get lanProbe;
+
+  String get lanPair;
+
+  String get lanVerify;
+
+  String get lanVerifyHint;
+
+  String get lanAccept;
+
+  String get lanReject;
+
+  String get lanForget;
+
+  String get lanForgetHint;
+
+  String get lanControl;
+
+  String get lanUnavailable;
+
+  String get lanInvalidAddress;
+
+  String get lanIdentityMismatch;
+
+  String get lanPairClosed;
+
+  String get lanDenied;
+
+  String get lanRevoked;
+
+  String get lanBusy;
+
+  String get lanFull;
+
+  String get lanStorage;
+
+  String get lanMedia;
+
+  String get lanTimeout;
+
+  String get appBackgroundNeutral;
+
+  String get vpnConnectionWarning;
 }
 
 class _AppLocalizationsDelegate

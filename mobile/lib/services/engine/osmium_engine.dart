@@ -214,6 +214,29 @@ class OsmiumEngine {
     b.setTransportPunchHint(transport, punchDelayMs, samePublicNetwork ? 1 : 0);
   }
 
+  ({Pointer<Void> transport, int port}) createLanTransport(int localAddress) {
+    final port = calloc<Uint16>();
+    try {
+      final handle = _bindings!.createLanTransport(localAddress, port);
+      if (handle == nullptr) throw StateError('LAN socket unavailable');
+      return (transport: handle, port: port.value);
+    } finally {
+      calloc.free(port);
+    }
+  }
+
+  bool connectLanTransport(Pointer<Void> transport, int address, int port, Uint8List key) {
+    if (key.length != 32) return false;
+    final buffer = calloc<Uint8>(32);
+    try {
+      buffer.asTypedList(32).setAll(0, key);
+      return _bindings!.connectLanTransport(transport, address, port, buffer) == 1;
+    } finally {
+      buffer.asTypedList(32).fillRange(0, 32, 0);
+      calloc.free(buffer);
+    }
+  }
+
   TransportCreationResult? createLocalTransport() {
     final b = _bindings;
     if (b == null) return null;
@@ -906,6 +929,23 @@ class OsmiumEngine {
       hdr ? 1 : 0,
       yuv444 ? 1 : 0,
     );
+  }
+
+  bool get supportsHidMaestro => _bindings?.selectInputBackend != null;
+  bool get supportsInputBackendSelection =>
+      supportsHidMaestro || _bindings?.setInputBackend != null;
+
+  void setInputBackend(Pointer<Void>? session, RemoteInputBackend backend) {
+    if (session == null || session == nullptr) return;
+    final select = _bindings?.selectInputBackend;
+    if (select != null) {
+      select(session, backend.wireValue);
+    } else if (backend != RemoteInputBackend.hidMaestro) {
+      _bindings?.setInputBackend?.call(
+        session,
+        backend == RemoteInputBackend.usbIp ? 1 : 0,
+      );
+    }
   }
 
   void setMouseMode(

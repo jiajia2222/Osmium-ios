@@ -90,6 +90,8 @@ namespace osmium::proto
     constexpr uint8_t kVideoFlagYuv444 = 0x02;
     constexpr uint8_t kVideoFlagDesktopPair = 0x04;
     constexpr uint8_t kAppFlagHasActionSeq = 0x01;
+    constexpr uint8_t kKeyboardFlagHasNumLock = 0x02;
+    constexpr uint8_t kKeyboardFlagNumLockOn = 0x04;
     // HostStatusJson echoes the completed ControlVirtualAudio sequence in reserved.
     constexpr uint8_t kHostStatusFlagMicActive = 0x02;
     constexpr uint8_t kVideoIdrFlagDecoderFailure = 0x02;
@@ -102,6 +104,19 @@ namespace osmium::proto
 
     enum class KeyboardEdge : uint8_t { Down = 1, Up = 2, Repeat = 3 };
     enum class KeyboardMapping : uint8_t { Physical = 0, Layout = 1 };
+    enum class InputBackend : uint8_t { UserMode = 0, VirtualKeyboard = 1, VirtualHid = 2, HidMaestro = 3 };
+
+    constexpr bool IsVirtualKeyboardMouse(InputBackend backend)
+    {
+        return backend == InputBackend::VirtualHid || backend == InputBackend::HidMaestro;
+    }
+
+    constexpr bool IsSelectableInputBackend(int32_t backend)
+    {
+        return backend == static_cast<int32_t>(InputBackend::UserMode) ||
+            backend == static_cast<int32_t>(InputBackend::VirtualHid) ||
+            backend == static_cast<int32_t>(InputBackend::HidMaestro);
+    }
 
 
     constexpr uint8_t kPingFlagHasTelemetry = 0x80;
@@ -327,7 +342,7 @@ namespace osmium::proto
     {
         AppPacketHeader hdr;
         uint32_t request;
-        uint8_t preferVirtualKeyboard;
+        InputBackend backend;
     };
 
     struct InputMouseMovePayload
