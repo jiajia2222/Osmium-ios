@@ -976,6 +976,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reconnect => 'Reconnect';
 
   @override
+  String get resumeInterruptedSession => 'Resume interrupted connection';
+
+  @override
+  String get reconnectingNetwork => 'Connection lost. Reconnecting…';
+
+  @override
+  String get waitForPairedLan => 'Waiting for the paired device to return to the local network…';
+
+  @override
   String get weakNetworkNotice =>
       'Unstable network. Video and input may be delayed.';
 
@@ -1830,6 +1839,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changeAvatar => 'Change avatar';
+
+  @override
+  String get avatarTitle => 'Avatar';
+
+  @override
+  String get downloadAvatar => 'Download avatar';
+
+  @override
+  String get avatarSaved => 'Avatar saved';
+
+  @override
+  String get avatarSaveFailed => 'Could not save the avatar. Please try again.';
+
+  @override
+  String get removeAvatarConfirm => 'Remove your current avatar and restore the default one?';
+
+  @override
+  String get noAvatar => 'No avatar yet';
+
+  @override
+  String get avatarProfileRequired => 'Link an email address and set a password to change your avatar.';
 
   @override
   String get passwordRequired => 'Password required';
@@ -3176,6 +3206,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageCenterMore => 'Load more';
 
   @override
+  String get avatarReviewPending => 'In review';
+
+  @override
+  String get avatarReviewApproved => 'Avatar approved and updated.';
+
+  @override
+  String get avatarReviewRejected => 'Avatar not approved. See the message center.';
+
+  @override
+  String get avatarReviewUnavailable => 'Avatar review is unavailable. Upload again later.';
+
+  @override
+  String get avatarReviewRejectedTitle => 'Avatar not approved';
+
+  @override
+  String get layoutIconPending => 'Icon under review. The preset will publish automatically if approved.';
+
+  @override
+  String get layoutIconUnavailable => 'Icon review is unavailable. Please submit again later.';
+
+  @override
+  String get layoutIconUpdateRejected => 'New icon not approved. Your previous preset is unchanged.';
+
+  @override
+  String get layoutIconRejectedTitle => 'Key mapping icon not approved';
+
+  @override
+  String get layoutIconRejectedBody => 'Your key mapping icon was not approved. The change is not public. Choose a different icon that meets the community guidelines and resubmit your preset.';
+
+  @override
+  String get avatarReviewRejectedBody => 'Your previous avatar is unchanged. Choose a clear, still image that meets the community guidelines and upload it in your account settings.';
+
+  @override
+  String get layoutShareMessageTitle => 'New key layout shared with you';
+
+  @override
+  String layoutShareMessageBody(String name) => 'This user shared the key layout “$name” with you.';
+
+  @override
+  String get layoutShareGuide => 'Go to Me - Key Layouts - Inbox. Open the layout, review its controls and tap Accept layout within 30 days of sharing.';
+
+  @override
+  String get layoutShareAccepted => 'You accepted this layout. You can find it in My layouts.';
+
+  @override
+  String get layoutShareSender => 'Sender';
+
+  @override
+  String get layoutShareMissingEmail => 'No email linked';
+
+  @override
+  String get layoutShareDisclosure => 'The recipient can see your username, avatar and account email in the message details.';
+
+  @override
+  String get messageCenterDelete => 'Delete message';
+
+  @override
+  String get messageCenterDeleteTitle => 'Permanently delete this message?';
+
+  @override
+  String get messageCenterDeleteBody => 'This will remove the message from your cloud inbox and all signed-in devices. This cannot be undone.';
+
+  @override
+  String get messageCenterDeleteFailed => 'Could not delete the message. Refresh and try again.';
+
+  @override
+  String get messageCenterDeleteSignIn => 'Sign in to delete messages.';
+
+  @override
   String get messageCenterMarkAllRead => 'Mark all as read';
 
   @override
@@ -3212,7 +3311,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanEntryHint => 'Find and connect to computers on this network without signing in';
 
   @override
-  String get lanIntro => 'This phone can only control other devices. For a first connection, allow new pairings under LAN devices on the computer.';
+  String get lanIntro => 'This phone acts as a controller only. Enable LAN control on the computer, then tap Pair.';
 
   @override
   String get lanSearch => 'Scan again';
@@ -3248,16 +3347,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanPair => 'Pair';
 
   @override
-  String get lanVerify => 'Verify pairing code';
+  String get lanVerify => 'Waiting for the computer';
 
   @override
-  String get lanVerifyHint => 'Confirm only if the codes on both devices match.';
+  String get lanVerifyHint => 'Check the code on the computer and allow pairing there. Cancel if the codes differ.';
 
   @override
-  String get lanAccept => 'Codes match';
-
-  @override
-  String get lanReject => 'Reject';
+  String get lanReject => 'Cancel pairing';
 
   @override
   String get lanForget => 'Forget';
@@ -3278,7 +3374,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanIdentityMismatch => 'The device certificate does not match. Verify the computer before pairing again.';
 
   @override
-  String get lanPairClosed => 'Allow new pairings on the computer, then start pairing within 90 seconds.';
+  String get lanPairClosed => 'This host requires manual pairing. Allow new pairings on the computer and retry, or update its client.';
 
   @override
   String get lanDenied => 'The request was declined or pairing was canceled.';

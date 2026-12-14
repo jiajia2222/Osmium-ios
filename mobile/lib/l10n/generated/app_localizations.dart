@@ -1619,6 +1619,12 @@ abstract class AppLocalizations {
   /// **'Reconnect'**
   String get reconnect;
 
+  String get resumeInterruptedSession;
+
+  String get reconnectingNetwork;
+
+  String get waitForPairedLan;
+
   /// No description provided for @weakNetworkNotice.
   ///
   /// In en, this message translates to:
@@ -3094,6 +3100,20 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change avatar'**
   String get changeAvatar;
+
+  String get avatarTitle;
+
+  String get downloadAvatar;
+
+  String get avatarSaved;
+
+  String get avatarSaveFailed;
+
+  String get removeAvatarConfirm;
+
+  String get noAvatar;
+
+  String get avatarProfileRequired;
 
   /// No description provided for @passwordRequired.
   ///
@@ -4931,7 +4951,53 @@ abstract class AppLocalizations {
 
   String get messageCenterMore;
 
+  String get avatarReviewPending;
+
+  String get avatarReviewApproved;
+
+  String get avatarReviewRejected;
+
+  String get avatarReviewUnavailable;
+
+  String get avatarReviewRejectedTitle;
+
+  String get layoutIconPending;
+
+  String get layoutIconUnavailable;
+
+  String get layoutIconUpdateRejected;
+
+  String get layoutIconRejectedTitle;
+
+  String get layoutIconRejectedBody;
+
+  String get avatarReviewRejectedBody;
+
+  String get layoutShareMessageTitle;
+
+  String layoutShareMessageBody(String name);
+
+  String get layoutShareGuide;
+
+  String get layoutShareAccepted;
+
+  String get layoutShareSender;
+
+  String get layoutShareMissingEmail;
+
+  String get layoutShareDisclosure;
+
   String get messageCenterMarkAllRead;
+
+  String get messageCenterDelete;
+
+  String get messageCenterDeleteTitle;
+
+  String get messageCenterDeleteBody;
+
+  String get messageCenterDeleteFailed;
+
+  String get messageCenterDeleteSignIn;
 
   String get appBackground;
 
@@ -4983,7 +5049,6 @@ abstract class AppLocalizations {
 
   String get lanVerifyHint;
 
-  String get lanAccept;
 
   String get lanReject;
 

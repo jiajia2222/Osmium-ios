@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:osmium_message_center/osmium_message_center.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +16,7 @@ import 'package:osmium_mobile/ui/auth/login_page.dart';
 import 'package:osmium_mobile/ui/auth/qr_scanner_page.dart';
 import 'package:osmium_mobile/ui/layouts/layout_exchange_page.dart';
 import 'package:osmium_mobile/ui/me/account_manage_page.dart';
+import 'package:osmium_mobile/ui/me/avatar_preview_page.dart';
 import 'package:osmium_mobile/ui/me/settings_page.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
@@ -180,7 +182,9 @@ class _MeTabState extends ConsumerState<MeTab> {
                 Row(
                   children: [
                     GestureDetector(
-                      onTap: () => _openAccountPage(app),
+                      onTap: () => app.isLoggedIn
+                          ? showAvatarPreview(context, app)
+                          : _openAccountPage(app),
                       child: Container(
                         width: 64,
                         height: 64,
@@ -189,17 +193,20 @@ class _MeTabState extends ConsumerState<MeTab> {
                           color: OsmiumColors.profileCircle(isDark),
                           shape: BoxShape.circle,
                         ),
-                        child: avatarBytes != null
+                        child: AvatarReviewOverlay(
+                          review: acct?.avatarReview ?? AvatarReview.none,
+                          label: context.l10n.avatarReviewPending,
+                          child: avatarBytes != null
                             ? Image.memory(
                                 avatarBytes,
                                 width: 64,
                                 height: 64,
                                 fit: BoxFit.cover,
-                                gaplessPlayback: true,
                                 errorBuilder: (_, _, _) =>
                                     const _DefaultAvatarSilhouette(),
                               )
                             : const _DefaultAvatarSilhouette(),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 16),

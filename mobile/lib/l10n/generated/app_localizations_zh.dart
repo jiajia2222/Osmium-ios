@@ -959,6 +959,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reconnect => '重连';
 
   @override
+  String get resumeInterruptedSession => '恢复上次中断的连接';
+
+  @override
+  String get reconnectingNetwork => '网络已中断，正在重新连接…';
+
+  @override
+  String get waitForPairedLan => '正在等待已配对设备回到局域网…';
+
+  @override
   String get weakNetworkNotice => '网络不稳定，画面和操作可能延迟';
 
   @override
@@ -1787,6 +1796,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get changeAvatar => '修改头像';
+
+  @override
+  String get avatarTitle => '头像';
+
+  @override
+  String get downloadAvatar => '下载头像';
+
+  @override
+  String get avatarSaved => '头像已保存';
+
+  @override
+  String get avatarSaveFailed => '头像保存失败，请重试';
+
+  @override
+  String get removeAvatarConfirm => '确定移除当前头像并恢复默认头像吗？';
+
+  @override
+  String get noAvatar => '暂无头像';
+
+  @override
+  String get avatarProfileRequired => '绑定邮箱并设置登录密码后即可更换头像';
 
   @override
   String get passwordRequired => '需先设密码';
@@ -3046,6 +3076,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageCenterMore => '加载更多';
 
   @override
+  String get avatarReviewPending => '审核中';
+
+  @override
+  String get avatarReviewApproved => '头像已通过审核并更新。';
+
+  @override
+  String get avatarReviewRejected => '头像未通过审核，请查看消息中心。';
+
+  @override
+  String get avatarReviewUnavailable => '头像审核暂时不可用，请稍后重新上传。';
+
+  @override
+  String get avatarReviewRejectedTitle => '头像未通过审核';
+
+  @override
+  String get layoutIconPending => '图标审核中，审核通过后自动发布。';
+
+  @override
+  String get layoutIconUnavailable => '图标审核暂时不可用，请稍后重新提交。';
+
+  @override
+  String get layoutIconUpdateRejected => '新图标未通过审核，已保留原方案。';
+
+  @override
+  String get layoutIconRejectedTitle => '按键方案图标未通过审核';
+
+  @override
+  String get layoutIconRejectedBody => '你提交的按键方案图标未通过审核，本次更改未发布。请在发布记录中更换符合社区规范的图标后重新提交。';
+
+  @override
+  String get avatarReviewRejectedBody => '你提交的头像未通过审核，原头像已保留。请选择符合社区规范的清晰静态图片，在账户设置中重新上传。';
+
+  @override
+  String get layoutShareMessageTitle => '收到新的键位方案';
+
+  @override
+  String layoutShareMessageBody(String name) => '对方向你分享了键位方案“$name”。';
+
+  @override
+  String get layoutShareGuide => '打开我的-键位工坊-收件箱，选择该方案，检查按键后点击确认接收。分享自发送起30天内有效。';
+
+  @override
+  String get layoutShareAccepted => '你已接收这份方案，可在我的方案中查看。';
+
+  @override
+  String get layoutShareSender => '分享者';
+
+  @override
+  String get layoutShareMissingEmail => '未绑定邮箱';
+
+  @override
+  String get layoutShareDisclosure => '收件人可以在消息详情中看到你的用户名、头像和账户邮箱。';
+
+  @override
+  String get messageCenterDelete => '删除消息';
+
+  @override
+  String get messageCenterDeleteTitle => '永久删除这条消息？';
+
+  @override
+  String get messageCenterDeleteBody => '这条消息将从你的云端消息中心和所有已登录设备中移除，无法恢复。';
+
+  @override
+  String get messageCenterDeleteFailed => '未能删除消息，请刷新后重试。';
+
+  @override
+  String get messageCenterDeleteSignIn => '请先登录再删除消息。';
+
+  @override
   String get messageCenterMarkAllRead => '一键已读';
 
   @override
@@ -3082,7 +3181,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanEntryHint => '无需登录，发现并连接同一网络的电脑';
 
   @override
-  String get lanIntro => '手机仅作为主控端。首次配对前，请在电脑的“局域网设备”中开启“允许新设备配对”。';
+  String get lanIntro => '手机仅作为主控端。在电脑上开启局域网控制后，点配对即可向电脑发送请求。';
 
   @override
   String get lanSearch => '重新探测';
@@ -3118,16 +3217,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanPair => '配对';
 
   @override
-  String get lanVerify => '核对配对码';
+  String get lanVerify => '等待电脑确认配对';
 
   @override
-  String get lanVerifyHint => '仅当两台设备上的配对码一致时才确认。';
+  String get lanVerifyHint => '请在电脑上核对配对码并允许。配对码不一致时请取消。';
 
   @override
-  String get lanAccept => '配对码一致';
-
-  @override
-  String get lanReject => '拒绝';
+  String get lanReject => '取消配对';
 
   @override
   String get lanForget => '取消配对';
@@ -3148,7 +3244,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanIdentityMismatch => '设备证书不匹配，已停止连接。请核实电脑身份后重新配对。';
 
   @override
-  String get lanPairClosed => '请先在电脑端允许新设备配对，并在90秒内发起配对。';
+  String get lanPairClosed => '对方版本需要手动允许新设备配对。请在电脑上开启后重试，或更新客户端。';
 
   @override
   String get lanDenied => '对方已拒绝或配对已取消。';
