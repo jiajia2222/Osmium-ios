@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:osmium_mobile/core/mobile_platform.dart';
 
 final class OsmiumMobileClientConfigStruct extends Struct {
   @Int32()
@@ -170,11 +171,13 @@ class NativeBindings {
           int Function(Pointer<Uint8>, Pointer<Uint8>)
         >('OsmiumMobile_DeriveAudioKey');
 
-    createTransport = _lib
+    createSessionTransport = _lib
         .lookupFunction<
           Int32 Function(
             Pointer<Utf8>,
             Uint16,
+            Int32,
+            Int32,
             Pointer<Pointer<Void>>,
             Pointer<Utf8>,
             Int32,
@@ -182,17 +185,13 @@ class NativeBindings {
           int Function(
             Pointer<Utf8>,
             int,
+            int,
+            int,
             Pointer<Pointer<Void>>,
             Pointer<Utf8>,
             int,
           )
-        >('OsmiumMobile_CreateTransport');
-
-    createLocalTransport = _lib
-        .lookupFunction<
-          Int32 Function(Pointer<Pointer<Void>>, Pointer<Utf8>, Int32),
-          int Function(Pointer<Pointer<Void>>, Pointer<Utf8>, int)
-        >('OsmiumMobile_CreateLocalTransport');
+        >('OsmiumMobile_CreateSessionTransport');
 
     setNatPunchConservative = _lib
         .lookupFunction<
@@ -540,7 +539,7 @@ class NativeBindings {
 
   static NativeBindings? tryLoad() {
     if (_instance != null) return _instance;
-    if (!Platform.isAndroid && !Platform.isIOS) return null;
+    if (!Platform.isAndroid && !Platform.isIOS && !isHarmonyOS) return null;
     try {
       final lib = Platform.isIOS
           ? DynamicLibrary.process()
@@ -552,12 +551,12 @@ class NativeBindings {
     }
   }
 
-  late final bool supportsAv1 =
-      !Platform.isIOS ||
-      _lib.lookupFunction<Int32 Function(Int32), int Function(int)>(
-            'OsmiumMac_IsHardwareDecodeSupported',
-          )(3) !=
-          0;
+  late final _hasDecoder = _lib.lookupFunction<Int32 Function(Int32), int Function(int)>(
+    isHarmonyOS ? 'OsmiumMobile_HasDecoder' : 'OsmiumMac_IsHardwareDecodeSupported',
+  );
+
+  late final bool supportsAv1 = (!isHarmonyOS && !Platform.isIOS) || _hasDecoder(3) != 0;
+  late final bool supportsHevc = !isHarmonyOS || _hasDecoder(2) != 0;
 
   late final int Function(
     Pointer<Uint8>,
@@ -583,11 +582,13 @@ class NativeBindings {
   late final int Function(
     Pointer<Utf8>,
     int,
+    int,
+    int,
     Pointer<Pointer<Void>>,
     Pointer<Utf8>,
     int,
   )
-  createTransport;
+  createSessionTransport;
   late final int Function(
     Pointer<Void>,
     Pointer<Uint8>,
@@ -621,8 +622,6 @@ class NativeBindings {
     Pointer<Int32>,
   )
   transportReceivePacket;
-  late final int Function(Pointer<Pointer<Void>>, Pointer<Utf8>, int)
-  createLocalTransport;
   late final void Function(int) setNatPunchConservative;
   late final void Function(Pointer<Void>, int, Pointer<Utf8>, int, int, int)
   configureTransportP2pUpgrade;

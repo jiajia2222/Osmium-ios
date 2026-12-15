@@ -868,6 +868,16 @@ abstract class AppLocalizations {
   /// **'Download APK'**
   String get downloadApk;
 
+  String get downloadHap;
+
+  String get exportReceivedFile;
+
+  String get noReceivedFiles;
+
+  String get receivedFileSaved;
+
+  String get receivedFileExportFailed;
+
   /// No description provided for @copied.
   ///
   /// In en, this message translates to:
@@ -1282,6 +1292,10 @@ abstract class AppLocalizations {
   String get autoBitrate;
 
   String get androidHdrToneMapping;
+
+  String get harmonyKeyboardHint;
+
+  String get harmonySdrHint;
   String get yuv420DecodeFallback;
   String windowsFpsLimitNotice(int requested, int limit);
 
@@ -2707,6 +2721,10 @@ abstract class AppLocalizations {
   /// **'Conservative punching'**
   String get conservativePunching;
 
+  String get ipv6Direct;
+
+  String get ipv6DirectHint;
+
   /// No description provided for @turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe.
   ///
   /// In en, this message translates to:
@@ -2724,6 +2742,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server address'**
   String get serverAddress;
+
+  String get showControllerOnlyDevices;
+
+  String get showControllerOnlyDevicesHint;
 
   /// No description provided for @defaultOfficialServer.
   ///
@@ -4895,6 +4917,7 @@ abstract class AppLocalizations {
   String get clipboardSynced;
   String get clipboardTooLargeToPaste;
   String get clipboardTransferFailed;
+  String get clipboardHostDenied;
   String get clipboardTransferDisabled;
   String get themeColor;
   String get themeColorCustom;
@@ -5019,6 +5042,18 @@ abstract class AppLocalizations {
 
   String get lanDevices;
 
+  String get scanQrCode;
+
+  String get invalidQrCode;
+
+  String get lanScanPair;
+
+  String get lanScanHint;
+
+  String get lanAlreadyPaired;
+
+  String get lanPairSuccess;
+
   String get lanEntryHint;
 
   String get lanIntro;
@@ -5071,6 +5106,10 @@ abstract class AppLocalizations {
   String get lanRevoked;
 
   String get lanBusy;
+
+  String get lanPairingRateLimited;
+
+  String get lanInvalidPairingCode;
 
   String get lanFull;
 

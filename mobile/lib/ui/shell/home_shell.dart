@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
 
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
+import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
@@ -56,7 +57,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Timer? _vpnNoticeTimer;
   bool _vpnActive = false;
   VoidCallback? _dismissVpnNotice;
-  StreamSubscription<(String, int)?>? _messagesSub;
+  StreamSubscription<Map<String, dynamic>>? _messagesSub;
   StreamSubscription<AccountSessionData?>? _messageAccountSub;
   StreamSubscription<void>? _reviewSub;
   late final _reviews = AvatarReviewMonitor(
@@ -87,9 +88,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     rejection: (kind) => kind == 'layout_icon_rejected'
         ? (title: context.l10n.layoutIconRejectedTitle, body: context.l10n.layoutIconRejectedBody)
         : (title: context.l10n.avatarReviewRejectedTitle, body: context.l10n.avatarReviewRejectedBody),
-    request: (uri, token, deleteId) => fetchMessageJson(
+    request: (uri, token, body) => fetchMessageJson(
       uri,
-      deleteId: deleteId,
+      body: body,
       token: token,
       version: OsmiumConstants.protocolVersion,
       createClient: HttpClient.new,
@@ -134,7 +135,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     WidgetsBinding.instance.addObserver(this);
     final app = ref.read(appControllerProvider);
     final bridge = ref.read(platformBridgeProvider);
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid || isHarmonyOS) {
       ref.listenManual(
         appControllerProvider.select((app) => app.initialized && app.isLoggedIn),
         (_, signedIn) {
@@ -162,8 +163,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
       _reviews.update(session?.avatarReview ?? AvatarReview.none);
       if (mounted) _messageCenter.accountChanged();
     });
-    _messagesSub = app.signaling.messageCenterChanges.listen((removal) {
-      unawaited(_messageCenter.inboxChanged(removal));
+    _messagesSub = app.signaling.messageCenterChanges.listen((change) {
+      unawaited(_messageCenter.inboxChanged(change));
     });
     _extDisplayInviteSub = app.signaling.extendedDisplayInviteStream.listen((
       invite,
@@ -503,7 +504,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     onConnect: _openSession,
                     bottomInset: navBarReserve,
                   ),
-                  MeTab(bottomInset: navBarReserve,
+                  MeTab(bottomInset: navBarReserve, onConnect: _openSession,
                     messageEntry: MessageCenterEntry(center: _messageCenter, onTap: _openMessageCenter)),
                 ],
               ),

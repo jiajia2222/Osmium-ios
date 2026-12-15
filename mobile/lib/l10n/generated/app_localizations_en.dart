@@ -460,6 +460,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadApk => 'Download APK';
 
   @override
+  String get downloadHap => 'Download HAP';
+
+  @override
+  String get exportReceivedFile => 'Export received file';
+
+  @override
+  String get noReceivedFiles => 'No received files yet';
+
+  @override
+  String get receivedFileSaved => 'File saved';
+
+  @override
+  String get receivedFileExportFailed => 'Could not save the file. Please try again.';
+
+  @override
   String get copied => 'Copied';
 
   @override
@@ -736,6 +751,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBitrate => 'Auto bitrate';
+
+  @override
+  String get harmonyKeyboardHint => 'Physical keyboard input goes to the remote device while focused. HarmonyOS handles reserved shortcuts.';
+
+  @override
+  String get harmonySdrHint => 'Remote video is displayed in SDR.';
 
   @override
   String get androidHdrToneMapping => 'The host tone-maps HDR to SDR for Android.';
@@ -1603,6 +1624,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conservativePunching => 'Conservative punching';
 
   @override
+  String get ipv6Direct => 'IPv6 direct connections';
+
+  @override
+  String get ipv6DirectHint =>
+      'Both devices must enable this for new connections to use IPv6. Direct connections use IPv4 by default. LAN connections always use IPv4.';
+
+  @override
   String get turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe =>
       'Turn on when the router drops or stutters; lowers P2P probe concurrency';
 
@@ -1611,6 +1639,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverAddress => 'Server address';
+
+  @override
+  String get showControllerOnlyDevices => 'Show controller-only devices';
+
+  @override
+  String get showControllerOnlyDevicesHint =>
+      'Show phones, tablets, and web clients in the device list. They can only start remote sessions.';
 
   @override
   String get defaultOfficialServer => 'Default official server';
@@ -3090,6 +3125,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clipboardTransferFailed => 'Clipboard not synced';
 
   @override
+  String get clipboardHostDenied => 'Clipboard sync is disabled on the remote device';
+
+  @override
   String get clipboardTransferDisabled => 'Clipboard sync disabled';
 
   @override
@@ -3308,6 +3346,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanDevices => 'LAN devices';
 
   @override
+  String get scanQrCode => 'Scan QR code';
+
+  @override
+  String get invalidQrCode => 'Invalid or unsupported QR code';
+
+  @override
+  String get lanScanPair => 'Scan to pair';
+
+  @override
+  String get lanScanHint => 'Scan the QR code under LAN devices on a trusted computer to pair';
+
+  @override
+  String get lanAlreadyPaired => 'Already paired with this computer. You can connect now.';
+
+  @override
+  String get lanPairSuccess => 'Pairing successful';
+
+  @override
   String get lanEntryHint => 'Find and connect to computers on this network without signing in';
 
   @override
@@ -3384,6 +3440,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanBusy => 'The device is busy. Try again later.';
+
+  @override
+  String get lanPairingRateLimited => 'Too many pairing requests. Try again shortly.';
+
+  @override
+  String get lanInvalidPairingCode => 'This pairing QR code is no longer valid. Scan the current code on the computer.';
 
   @override
   String get lanFull => 'The pairing list is full. Remove an unused device first.';

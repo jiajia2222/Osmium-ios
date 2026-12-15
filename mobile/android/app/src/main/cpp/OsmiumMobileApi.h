@@ -85,6 +85,7 @@ typedef struct OsmiumMobileGamepadState
 // 6 = HostTextFocus (u8 active, u8 hasRect, u16 serial, f32 x/y/w/h; little-endian)
 // 7 = RequestSurfaceRebind (no payload)
 // 8 = HostCursorShape (flags = Win32 IDC_* standard cursor id, 0 = hidden; no payload)
+// 10 = HostDisplaySettings (UTF-8 JSON payload)
 typedef struct OsmiumMobileEvent
 {
     int32_t type;
@@ -121,6 +122,10 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_DeriveAudioKey(
 // Transport & Handshake
 // ---------------------------------------------------------------------------
 // A null STUN host and zero port create a relay-only transport without UDP sockets.
+OSMIUM_MOBILE_API int32_t OsmiumMobile_CreateSessionTransport(
+    const char* stunHost, uint16_t stunPort, int32_t interfaceOnly, int32_t enableIPv6Direct,
+    void** outTransport, char* outCandidatesJson, int32_t jsonCap);
+
 OSMIUM_MOBILE_API int32_t OsmiumMobile_CreateTransport(
     const char* stunHost,
     uint16_t stunPort,
@@ -264,7 +269,7 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_GetLanSilenceMs(void* session);
 OSMIUM_MOBILE_API void OsmiumMobile_MarkInterrupted(void* session);
 OSMIUM_MOBILE_API int32_t OsmiumMobile_PollRecovery(void* session, int32_t visible);
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
 OSMIUM_MOBILE_API void OsmiumMobile_EnableIpv4Standby(void* transport);
 OSMIUM_MOBILE_API void OsmiumMobile_SetAutomaticRelayFallback(void* transport, int32_t enabled);
 OSMIUM_MOBILE_API void OsmiumMobile_RequestIpv4StandbySwitch(void* transport, int32_t enabled);
@@ -349,6 +354,20 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_SetHostDisplayScale(
     uint32_t displayToken,
     int32_t displayIndex,
     int32_t scale);
+
+OSMIUM_MOBILE_API int32_t OsmiumMobile_SetHostDisplaySetting(
+    void* session,
+    uint32_t displayToken,
+    int32_t displayIndex,
+    int32_t setting,
+    int32_t value);
+
+OSMIUM_MOBILE_API int32_t OsmiumMobile_SetSessionVirtualDisplay(
+    void* session,
+    uint32_t requestId,
+    int32_t width,
+    int32_t height,
+    int32_t refreshRate);
 
 OSMIUM_MOBILE_API void OsmiumMobile_UpdateVideoParams(
     void* session,

@@ -5,6 +5,8 @@
 #elif defined(__APPLE__)
 // Apple clients use VideoToolbox and the Core Audio-backed AAudio shim.
 #include "AppleVideoDecoder.h"
+#elif defined(OSMIUM_OHOS_CLIENT)
+#include "HarmonyVideoDecoder.h"
 #elif defined(__linux__)
 #include "LinuxVideoDecoder.h"
 #endif
@@ -33,6 +35,7 @@
 #include <cstring>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -48,7 +51,7 @@ namespace
 
     constexpr int32_t kHostDisplaySettingsEvent = 10;
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
     constexpr uint32_t kYuv420FallbackActive = 1u << 8;
 #endif
 
@@ -83,6 +86,10 @@ namespace
         pthread_set_qos_class_self_np(
             nice <= -6 ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_USER_INITIATED, 0);
     }
+#elif defined(OSMIUM_OHOS_CLIENT)
+    using PlatformVideoDecoder = HarmonyVideoDecoder;
+    auto AcquireDesktopFrameSink(int64_t id) { return HarmonyVideoDecoder::Acquire(id); }
+    void RaiseThreadPriority(int nice) { setpriority(PRIO_PROCESS, 0, nice); }
 #elif defined(__linux__)
     using PlatformVideoDecoder = LinuxVideoDecoder;
     auto AcquireDesktopFrameSink(int64_t id) { return AcquireLinuxFrameSink(id); }
@@ -119,7 +126,7 @@ namespace
         std::atomic<bool> audioMuted{false};
         OsmiumMobileClientConfig config{};
         PlatformVideoDecoder decoder;
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         std::mutex videoParamsMutex;
         uint64_t lastCompatibleVideoRequestMs = 0;
         bool yuv420Fallback = false;
@@ -210,7 +217,7 @@ namespace
             }
         }
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         bool RejectIncompatibleVideoFormat(uint8_t frameColorFlags, bool yuv444DecodeFailed)
         {
             const bool hdr = (frameColorFlags & osmium::proto::kVideoFlagHdr) != 0;
@@ -462,7 +469,7 @@ namespace
 
             const auto route = static_cast<TransportRoute>(ctx->transport->GetRoute());
             bool routeMayRecover = route == TransportRoute::CloudRelay;
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
             routeMayRecover = routeMayRecover || ((route == TransportRoute::PublicIPv6 || route == TransportRoute::P2pIPv4) &&
                 ctx->transport->IsAutomaticRelayFallbackEnabled() &&
                 (ctx->transport->GetPeerCaps() & osmium::proto::kPeerCapDirectRecovery) != 0);
@@ -828,10 +835,10 @@ namespace
         uint32_t watchdogRecoverCount = 0;
         uint64_t lastSurfaceRebindReqMs = 0;
         uint64_t lastBacklogIdrMs = 0;
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
         uint64_t lastDecodeFailureReportMs = 0;
 #endif
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         uint64_t lastDecodableFrameMs = 0;
         const auto discardIncompatibleFrame = [&](uint8_t frameColorFlags, bool yuv444DecodeFailed)
         {
@@ -963,7 +970,7 @@ namespace
                     onRendered(drained, drainDecUs, drainCaptureUs, !gateWaiting && queuedAfterPop <= osmium::kVideoMaxOrderedBacklog);
                 }
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
                 if (ctx->decoder.ConsumeYuv444DecodeFailure() &&
                     discardIncompatibleFrame(osmium::proto::kVideoFlagYuv444, true)) continue;
 #endif
@@ -973,7 +980,7 @@ namespace
                 const bool keyNackActive = nowMs < ctx->activeKeyNackUntilMs.load(std::memory_order_relaxed);
                 const bool renderStalled =
                     lastChunk != 0 && nowMs - lastChunk < 1500ULL && nowMs - lastRender >= 2400ULL;
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
                 ctx->transport->SetVideoReassemblyStalled(renderStalled && nowMs - lastDecodableFrameMs >= 2400ULL);
                 const bool shouldRecoverCodec = renderStalled && lastDecodableFrameMs > lastWatchdogRecoverMs &&
                     (lastDecodableFrameMs > lastRender || ctx->decoder.HasInFlightFrames());
@@ -1025,13 +1032,13 @@ namespace
             uint32_t decUs = 0;
             uint64_t renderedCaptureUs = 0;
             bool h264DecodeFailure = false;
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
             if (discardIncompatibleFrame(frame.colorFlags, false)) continue;
             lastDecodableFrameMs = MobileTransport::NowMillis();
 #endif
             if (ctx->diagnostics.enabled.load(std::memory_order_relaxed))
                 ctx->diagnostics.framesPassedToDecoder.fetch_add(1, std::memory_order_relaxed);
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
             const uint32_t rendered = ctx->decoder.DecodeAndRender(
                 frame, decUs, queuedAfterPop > 0, &renderedCaptureUs, &h264DecodeFailure);
 #else
@@ -1044,7 +1051,7 @@ namespace
                     (!gateWaiting && queuedAfterPop <= osmium::kVideoMaxOrderedBacklog);
                 onRendered(rendered, decUs, renderedCaptureUs > 0 ? renderedCaptureUs : frame.captureTimeUs, resetBackoff);
             }
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
             if (ctx->decoder.ConsumeYuv444DecodeFailure() && discardIncompatibleFrame(frame.colorFlags, true)) continue;
 #endif
             if (h264DecodeFailure || ctx->decoder.IsWaitingForKeyFrame())
@@ -1054,7 +1061,7 @@ namespace
                     if (h264DecodeFailure) ctx->decodeGate.RequireKeyframe();
                     else ctx->decodeGate.waitingForKeyframe = true;
                 }
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
                 const uint64_t nowMs = MobileTransport::NowMillis();
                 if (h264DecodeFailure &&
                     (lastDecodeFailureReportMs == 0 || nowMs - lastDecodeFailureReportMs >= 250))
@@ -1192,54 +1199,35 @@ extern "C"
         return DeriveDirectionalSubkey(aesKey32, "OSM2-AUDIO-KEY", outAudioKey32) ? 1 : 0;
     }
 
-    int32_t OsmiumMobile_CreateTransport(
-        const char* stunHost,
-        uint16_t stunPort,
-        void** outTransport,
-        char* outCandidatesJson,
-        int32_t jsonCap)
+    int32_t OsmiumMobile_CreateSessionTransport(
+        const char* stunHost, uint16_t stunPort, int32_t interfaceOnly, int32_t enableIPv6Direct,
+        void** outTransport, char* outCandidatesJson, int32_t jsonCap)
     {
         if (!outTransport) return 0;
-        auto* t = new MobileTransport();
-        std::string json;
-        if (!stunHost && stunPort == 0)
-        {
-            json = "[]";
-        }
-        else if (!t->InitializeAndProbeStun(stunHost, stunPort, json, true))
-        {
-            delete t;
-            return 0;
-        }
+        *outTransport = nullptr;
+        auto transport = std::make_unique<MobileTransport>(enableIPv6Direct == 1);
+        std::string json = "[]";
+        if ((interfaceOnly || stunHost || stunPort) &&
+            !transport->InitializeAndProbeStun(stunHost, stunPort, json, !interfaceOnly)) return 0;
         if (outCandidatesJson && jsonCap > 0)
         {
             std::strncpy(outCandidatesJson, json.c_str(), static_cast<size_t>(jsonCap - 1));
             outCandidatesJson[jsonCap - 1] = '\0';
         }
-        *outTransport = t;
+        *outTransport = transport.release();
         return 1;
     }
 
-    int32_t OsmiumMobile_CreateLocalTransport(
-        void** outTransport,
-        char* outCandidatesJson,
-        int32_t jsonCap)
+    int32_t OsmiumMobile_CreateTransport(
+        const char* stunHost, uint16_t stunPort, void** outTransport, char* outCandidatesJson, int32_t jsonCap)
     {
-        if (!outTransport) return 0;
-        auto* t = new MobileTransport();
-        std::string json;
-        if (!t->InitializeAndProbeStun(nullptr, 0, json, false))
-        {
-            delete t;
-            return 0;
-        }
-        if (outCandidatesJson && jsonCap > 0)
-        {
-            std::strncpy(outCandidatesJson, json.c_str(), static_cast<size_t>(jsonCap - 1));
-            outCandidatesJson[jsonCap - 1] = '\0';
-        }
-        *outTransport = t;
-        return 1;
+        return OsmiumMobile_CreateSessionTransport(stunHost, stunPort, 0, 0, outTransport, outCandidatesJson, jsonCap);
+    }
+
+    int32_t OsmiumMobile_CreateLocalTransport(
+        void** outTransport, char* outCandidatesJson, int32_t jsonCap)
+    {
+        return OsmiumMobile_CreateSessionTransport(nullptr, 0, 1, 0, outTransport, outCandidatesJson, jsonCap);
     }
 
     void OsmiumMobile_SetNatPunchConservative(int32_t enabled)
@@ -1482,7 +1470,7 @@ extern "C"
     {
         if (!transport || !profile) return 0;
         std::string err;
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
         const int32_t hdr = 0;
 #else
         const int32_t hdr = profile->enableHdr;
@@ -1524,11 +1512,13 @@ extern "C"
         ctx->transport = static_cast<MobileTransport*>(transport);
         ctx->config = *cfg;
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         ctx->transport->SetReceivingVideo(true);
 #endif
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
         ctx->decoder.SetRequestedFps(cfg->desiredFps);
+#endif
+#if defined(__ANDROID__)
         ANativeWindow* win = AcquireSurfaceById(surfaceHandleId);
         if (win)
         {
@@ -1609,7 +1599,7 @@ extern "C"
         if (ctx->recvThread.joinable()) ctx->recvThread.join();
         if (ctx->audioRecvThread.joinable()) ctx->audioRecvThread.join();
         if (ctx->decodeThread.joinable()) ctx->decodeThread.join();
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         ctx->transport->SetReceivingVideo(false);
 #endif
 
@@ -1697,7 +1687,7 @@ extern "C"
         outStats->videoHeight = ctx->decoder.GetHeight();
         outStats->codecId = ctx->decoder.GetCodecId();
         outStats->colorFlags = ctx->colorFlags.load(std::memory_order_relaxed);
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         {
             std::lock_guard<std::mutex> lock(ctx->videoParamsMutex);
             if (ctx->yuv420Fallback) outStats->colorFlags |= kYuv420FallbackActive;
@@ -1711,7 +1701,7 @@ extern "C"
         return 1;
     }
 
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
     void OsmiumMobile_EnableIpv4Standby(void* transport)
     {
         if (transport) static_cast<MobileTransport*>(transport)->EnableIpv4Standby();
@@ -2039,20 +2029,67 @@ extern "C"
         ctx->SendMustExecuteAction(osmium::proto::AppPacketType::ControlSwitchDisplay, &pkt, sizeof(pkt));
     }
 
-    int32_t OsmiumMobile_SetHostDisplayScale(void* session, uint32_t displayToken, int32_t displayIndex, int32_t scale)
+    int32_t OsmiumMobile_SetHostDisplaySetting(
+        void* session,
+        uint32_t displayToken,
+        int32_t displayIndex,
+        int32_t setting,
+        int32_t value)
     {
-        if (!session || displayToken == 0 || displayIndex < 0 || scale <= 0) return 0;
+        if (!session || displayToken == 0 || displayIndex < 0) return 0;
+        switch (setting)
+        {
+            case 1: // Scale
+            case 2: // RefreshRate
+                if (value <= 0) return 0;
+                break;
+            case 3: // Hdr
+                value = value != 0 ? 1 : 0;
+                break;
+            case 4: // Orientation (DMDO_DEFAULT..DMDO_270)
+                if (value < 0 || value > 3) return 0;
+                break;
+            default:
+                return 0;
+        }
         auto* ctx = static_cast<MobileSessionContext*>(session);
         if (!ctx->sessionActive.load() || !ctx->transport ||
             (ctx->transport->GetPeerCaps() & osmium::proto::kPeerCapSystemDisplaySettings) == 0) return 0;
 
-        constexpr int32_t scaleSetting = 1;
         osmium::proto::ControlDisplaySettingsPayload pkt{};
         pkt.displayToken = displayToken;
         pkt.displayIndex = displayIndex;
-        pkt.setting = scaleSetting;
-        pkt.value = scale;
+        pkt.setting = setting;
+        pkt.value = value;
         ctx->SendMustExecuteAction(osmium::proto::AppPacketType::ControlDisplaySettings, &pkt, sizeof(pkt));
+        return 1;
+    }
+
+    int32_t OsmiumMobile_SetHostDisplayScale(void* session, uint32_t displayToken, int32_t displayIndex, int32_t scale)
+    {
+        return OsmiumMobile_SetHostDisplaySetting(session, displayToken, displayIndex, 1, scale);
+    }
+
+    int32_t OsmiumMobile_SetSessionVirtualDisplay(
+        void* session,
+        uint32_t requestId,
+        int32_t width,
+        int32_t height,
+        int32_t refreshRate)
+    {
+        if (!session || requestId == 0) return 0;
+        auto* ctx = static_cast<MobileSessionContext*>(session);
+        if (!ctx->sessionActive.load() || !ctx->transport || !ctx->transport->IsEncryptionEnabled()) return 0;
+
+        osmium::proto::ControlSessionVirtualDisplayPayload pkt{};
+        pkt.requestId = requestId;
+        pkt.width = width;
+        pkt.height = height;
+        pkt.refreshRate = refreshRate;
+        ctx->SendMustExecuteAction(
+            osmium::proto::AppPacketType::ControlSessionVirtualDisplay,
+            &pkt,
+            sizeof(pkt));
         return 1;
     }
 
@@ -2067,7 +2104,7 @@ extern "C"
     {
         if (!session) return;
         auto* ctx = static_cast<MobileSessionContext*>(session);
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
         if (fps > 0) ctx->decoder.SetRequestedFps(fps);
 #endif
         osmium::proto::ControlVideoParamsPayload pkt{};
@@ -2077,10 +2114,10 @@ extern "C"
         pkt.bitrateKbps = bitrateKbps;
         pkt.enableHdr = hdr;
         pkt.enableYuv444 = yuv444;
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(OSMIUM_OHOS_CLIENT)
         pkt.enableHdr = 0;
 #endif
-#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT)
+#if defined(__ANDROID__) || defined(OSMIUM_IOS_CLIENT) || defined(OSMIUM_OHOS_CLIENT)
         std::lock_guard<std::mutex> lock(ctx->videoParamsMutex);
         if (ctx->config.enableHdr != pkt.enableHdr)
         {

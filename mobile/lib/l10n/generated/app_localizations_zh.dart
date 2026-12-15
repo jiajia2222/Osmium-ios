@@ -455,6 +455,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadApk => '下载 APK';
 
   @override
+  String get downloadHap => '下载HAP';
+
+  @override
+  String get exportReceivedFile => '导出接收的文件';
+
+  @override
+  String get noReceivedFiles => '暂无接收的文件';
+
+  @override
+  String get receivedFileSaved => '文件已保存';
+
+  @override
+  String get receivedFileExportFailed => '文件保存失败，请重试';
+
+  @override
   String get copied => '已复制';
 
   @override
@@ -467,7 +482,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityCheck => '安全验证';
 
   @override
-  String get scanTheQrCodeShownInTheOsmiumDesktopApp => '请扫描Osmium电脑端登录二维码';
+  String get scanTheQrCodeShownInTheOsmiumDesktopApp => '请扫描Osmium电脑端的登录或局域网配对二维码';
 
   @override
   String get cameraAccessIsRequiredToScanQrCodes => '需要相机权限以扫描二维码';
@@ -723,6 +738,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoBitrate => '自动码率';
+
+  @override
+  String get harmonyKeyboardHint => '远控画面获得焦点时转发外接键盘输入。系统保留的快捷键由鸿蒙处理。';
+
+  @override
+  String get harmonySdrHint => '以SDR显示远程画面。';
 
   @override
   String get androidHdrToneMapping => '被控端对HDR画面做色调映射，安卓以SDR显示。';
@@ -1561,6 +1582,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get conservativePunching => '保守打洞模式';
 
   @override
+  String get ipv6Direct => 'IPv6直连';
+
+  @override
+  String get ipv6DirectHint =>
+      '双方都开启后，新连接才可使用IPv6直连。默认使用IPv4 P2P，局域网始终使用IPv4。';
+
+  @override
   String get turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe =>
       '路由器易断流或卡顿时开启，降低 P2P 探测并发';
 
@@ -1569,6 +1597,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverAddress => '服务器地址';
+
+  @override
+  String get showControllerOnlyDevices => '显示仅主控设备';
+
+  @override
+  String get showControllerOnlyDevicesHint => '在可控设备列表中显示只能发起远控的手机、平板和网页端。';
 
   @override
   String get defaultOfficialServer => '默认官方服';
@@ -2960,6 +2994,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clipboardTransferFailed => '剪贴板未同步';
 
   @override
+  String get clipboardHostDenied => '被控端未允许同步剪贴板';
+
+  @override
   String get clipboardTransferDisabled => '剪贴板同步已关闭';
 
   @override
@@ -3178,6 +3215,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanDevices => '局域网设备';
 
   @override
+  String get scanQrCode => '扫一扫';
+
+  @override
+  String get invalidQrCode => '二维码无效或不合法';
+
+  @override
+  String get lanScanPair => '扫码配对';
+
+  @override
+  String get lanScanHint => '扫描可信电脑“局域网设备”中显示的二维码即可配对';
+
+  @override
+  String get lanAlreadyPaired => '已与这台电脑配对，可直接连接';
+
+  @override
+  String get lanPairSuccess => '配对成功';
+
+  @override
   String get lanEntryHint => '无需登录，发现并连接同一网络的电脑';
 
   @override
@@ -3254,6 +3309,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanBusy => '设备正在使用中，请稍后重试。';
+
+  @override
+  String get lanPairingRateLimited => '配对请求过于频繁，请稍后重试。';
+
+  @override
+  String get lanInvalidPairingCode => '配对二维码已失效，请重新扫描电脑上显示的二维码。';
 
   @override
   String get lanFull => '配对列表已满，请先移除不再使用的设备。';
