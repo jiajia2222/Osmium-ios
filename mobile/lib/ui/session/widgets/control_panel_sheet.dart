@@ -1279,7 +1279,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
 
           // Card 2: Network Status with live ms (Image 7)
           ValueListenableBuilder<SessionStatsSnapshot>(
-            valueListenable: widget.signals.stats,
+            valueListenable: widget.signals.osdStats,
             builder: (_, stats, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1321,7 +1321,9 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               subtitle: ctrl.isLanVideo
                   ? context.l10n.sessionLanDirectOnlyHint
                   : ctrl.relaySwitchPending
-                      ? context.l10n.sessionRelaySwitching
+                      ? ctrl.leavingRelay
+                          ? context.l10n.sessionDirectSwitching
+                          : context.l10n.sessionRelaySwitching
                       : context.l10n.sessionUseRelayHint,
               value: ctrl.relayToggleIsOn,
               onChanged: ctrl.relaySwitchPending || ctrl.isLanVideo
