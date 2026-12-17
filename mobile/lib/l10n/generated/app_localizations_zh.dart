@@ -10,6 +10,87 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get touchRipples => '点击波纹';
+
+  @override
+  String get switchMapping => '切换方案';
+
+  @override
+  String get inputModeHelp => '日常操作推荐标准模式，无需额外驱动。部分应用不响应时，可尝试HID驱动模式（HIDMaestro）或USB兼容模式（USBIP-WIN2）。驱动模式需电脑端允许并安装对应驱动。';
+
+  @override
+  String get layoutShareEmail => '邮件分享';
+
+  @override
+  String get layoutCopyCode => '复制方案码';
+
+  @override
+  String get layoutCodeInfo => '上传一份私有副本，不在商城公开。方案码7天有效，仅限一个其他账号领取。';
+
+  @override
+  String get layoutCodeCopied => '已复制方案码，7天内有效。';
+
+  @override
+  String get layoutCodeImport => '输入方案码';
+
+  @override
+  String get layoutCodeInvalid => '方案码无效、已过期或已被领取';
+
+  @override
+  String get superScreen => '超级屏';
+
+  @override
+  String get superScreenStart => '开启超级屏';
+
+  @override
+  String get superScreenAdjust => '调整超级屏';
+
+  @override
+  String get superScreenExit => '退出超级屏';
+
+  @override
+  String get superScreenHint => '开启后仅使用虚拟屏，被控电脑的实体屏将黑屏。调整规格时可能短暂亮屏，退出或断开后恢复原布局。仅限同账号。支持30-240 Hz，4K最高144 Hz。';
+
+  @override
+  String get superScreenLocal => '本机屏幕';
+
+  @override
+  String get superScreenPreset => '选择预设或在下方自定义';
+
+  @override
+  String get superScreenInvalid => '请输入320-3840之间的偶数像素，短边最多2160。刷新率为30-240 Hz，总像素速率最高为4K 144 Hz。';
+
+  @override
+  String get superScreenWidth => '宽度';
+
+  @override
+  String get superScreenHeight => '高度';
+
+  @override
+  String get superScreenHz => '刷新率';
+
+  @override
+  String get superScreenDriver => '请先在被控电脑的设置中安装虚拟显示器驱动';
+
+  @override
+  String get superScreenPending => '正在切换屏幕…';
+
+  @override
+  String get superScreenReady => '超级屏已开启';
+
+  @override
+  String get superScreenRemoved => '已恢复原屏幕';
+
+  @override
+  String get superScreenFailed => '超级屏切换失败，请检查被控电脑的显示设置';
+
+  @override
+  String get superScreenRestricted => '仅限同账号，请先解锁被控电脑并退出其他虚拟屏模式';
+
+  @override
+  String get superScreenTimeout => '被控电脑尚未确认，请查看屏幕状态';
+
+  @override
   String get appTitle => 'Osmium';
 
   @override
@@ -130,9 +211,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importConfig => '导入配置';
 
   @override
-  String get exportDialogTitle => '保存键位配置';
-
-  @override
   String get sessionDebugMode => '调试模式';
 
   @override
@@ -155,6 +233,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sessionDebugLogShareFailed => '无法打开系统分享';
+
+  @override
+  String get exportDialogTitle => '保存键位配置';
 
   @override
   String get sessionDebugLogDelete => '删除日志';
@@ -572,6 +653,64 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get extDisplayPresetNative => '原生';
+
+  @override
+  String get extDisplayPresetComfortable => '舒适缩放';
+
+  @override
+  String get extDisplayPreset1080p => '1080P';
+
+  @override
+  String get extDisplayPreset1440p => '2K';
+
+  @override
+  String get extDisplayScaleLabel => '清晰度';
+
+  @override
+  String get extDisplayRefreshCapLabel => '帧率上限';
+
+  @override
+  String get extDisplayRefreshAuto => '原生';
+
+  @override
+  String get extDisplayOrientationLabel => '方向';
+
+  @override
+  String get extDisplayOrientationFollow => '跟随设备';
+
+  @override
+  String get extDisplayPureDisplayMode => '纯显示模式（防误触）';
+
+  @override
+  String get extDisplayPureDisplayShort => '防误触';
+
+  @override
+  String get extDisplayRotate => '旋转';
+
+  @override
+  String get extDisplayReconnecting => '正在切换副屏规格...';
+
+  @override
+  String get extDisplayLaunchTitle => '无线扩展显示器';
+
+  @override
+  String extDisplayLaunchBody(
+    String device,
+    int width,
+    int height,
+    int refreshRate,
+  ) {
+    return '将本设备作为 $device 的无线扩展显示器。\n\n输出规格：$width × $height @ ${refreshRate}Hz';
+  }
+
+  @override
+  String get extDisplayConnectNow => '立即连接';
+
+  @override
+  String get extDisplaySpecSummary => '虚拟副屏';
+
+  @override
   String get restart => '重启';
 
   @override
@@ -643,10 +782,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pointerSizeSource => '大小来源';
 
   @override
-  String get pointerSizeHost => '被控端大小';
+  String get pointerSizeHost => '被控大小';
 
   @override
-  String get pointerSizeController => '主控端大小';
+  String get pointerSizeController => '本机大小';
 
   @override
   String get magnifier => '放大镜';
@@ -783,16 +922,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get virtualAudioDevice => '虚拟声卡';
 
   @override
-  String get inputBackend => '键鼠输入';
+  String get inputBackend => '键鼠模式';
 
   @override
-  String get inputSystem => '用户态';
+  String get inputSystem => '标准模式';
 
   @override
-  String get inputDriver => 'USBIP-WIN2';
+  String get inputDriver => 'USB兼容模式';
 
   @override
-  String get inputHidMaestro => 'HIDMaestro';
+  String get inputHidMaestro => 'HID驱动模式';
 
   @override
   String get inputHidMaestroDisabled => '请在Windows被控端以管理员身份启用HIDMaestro后重新连接。';
@@ -1647,10 +1786,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkOsdLarge => '大';
 
   @override
-  String networkOsdBitrate(String value) => '码率${value} Mbps';
+  String networkOsdBitrate(String value) {
+    return '码率$value Mbps';
+  }
 
   @override
-  String networkOsdLoss(String value) => '丢包${value}%';
+  String networkOsdLoss(String value) {
+    return '丢包$value%';
+  }
 
   @override
   String get compact2 => '精简';
@@ -2819,7 +2962,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutExchangeMine => '发布记录';
 
   @override
-  String get layoutExchangeShare => '邮件分享';
+  String get layoutExchangeShare => '分享方案';
 
   @override
   String get layoutExchangePublish => '发布到商城';
@@ -2873,10 +3016,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutExchangeDeleted => '公共方案已删除。';
 
   @override
-  String get layoutExchangeShareSubmitted => '分享请求已提交。';
+  String get layoutExchangeShareSubmitted => '已提交分享请求。收件人可在键位工坊的收件箱查看，无需等待邮件。';
 
   @override
-  String get layoutExchangeShareLimit => '今日已达1000次分享上限。';
+  String get layoutExchangeShareLimit => '今日分享次数已用完，请明天再试。';
 
   @override
   String get layoutExchangeMarketLimit => '今日已达5个商城模板的提交上限。';
@@ -2919,14 +3062,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get extendedDisplayCustomResolution => '自定义分辨率';
 
   @override
-  String extendedDisplayConfigureInvite(String device) =>
-      '$device请求将本设备用作Windows无线扩展显示器。';
+  String extendedDisplayConfigureInvite(String device) {
+    return '$device请求将本设备用作Windows无线扩展显示器。';
+  }
 
   @override
-  String extendedDisplayNativeResolution(int width, int height) => '手机原生分辨率$width×$height';
+  String extendedDisplayNativeResolution(int width, int height) {
+    return '手机原生分辨率$width×$height';
+  }
 
   @override
-  String get extendedDisplayInvalidResolution => '请输入偶数像素值，宽度320至8192，高度320至4320。';
+  String get extendedDisplayInvalidResolution =>
+      '请输入偶数像素值，宽度320至8192，高度320至4320。';
 
   @override
   String get extendedDisplayWidth => '宽度（像素）';
@@ -2944,7 +3091,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutWorkshopCloudQuota => '云端配额';
 
   @override
-  String layoutWorkshopCloudUsage(int used, int limit, int remaining) => '已用$used/$limit套 - 剩余$remaining套';
+  String layoutWorkshopCloudUsage(int used, int limit, int remaining) {
+    return '已用$used/$limit套 - 剩余$remaining套';
+  }
 
   @override
   String get layoutWorkshopQuotaSignIn => '登录后查看云端配额';
@@ -3173,7 +3322,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutShareMissingEmail => '未绑定邮箱';
 
   @override
-  String get layoutShareDisclosure => '收件人可以在消息详情中看到你的用户名、头像和账户邮箱。';
+  String get layoutShareDisclosure => '请填写对方已绑定的邮箱。收件人可看到你的用户名、头像和账号邮箱。';
 
   @override
   String get messageCenterDelete => '删除消息';

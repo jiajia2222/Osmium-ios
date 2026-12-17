@@ -10,6 +10,87 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get touchRipples => 'Tap feedback';
+
+  @override
+  String get switchMapping => 'Switch layout';
+
+  @override
+  String get inputModeHelp => 'Standard works without a driver. If an app ignores input, try the HID driver (HIDMaestro) or USB compatibility (USBIP-WIN2). Both require permission and the corresponding driver on the remote PC.';
+
+  @override
+  String get layoutShareEmail => 'Send by email';
+
+  @override
+  String get layoutCopyCode => 'Copy layout code';
+
+  @override
+  String get layoutCodeInfo => 'Upload a private copy outside the marketplace. One other account can claim the code within 7 days.';
+
+  @override
+  String get layoutCodeCopied => 'Layout code copied. Valid for 7 days.';
+
+  @override
+  String get layoutCodeImport => 'Enter layout code';
+
+  @override
+  String get layoutCodeInvalid => 'Code invalid, expired or already claimed';
+
+  @override
+  String get superScreen => 'Super Screen';
+
+  @override
+  String get superScreenStart => 'Enable Super Screen';
+
+  @override
+  String get superScreenAdjust => 'Adjust Super Screen';
+
+  @override
+  String get superScreenExit => 'Exit Super Screen';
+
+  @override
+  String get superScreenHint => 'Only the virtual display stays on. The remote PC screens may briefly light up when changing modes. Exiting or disconnecting restores the layout. Same account only. Choose 30-240 Hz, up to 144 Hz at 4K.';
+
+  @override
+  String get superScreenLocal => 'This screen';
+
+  @override
+  String get superScreenPreset => 'Choose a preset or customize below';
+
+  @override
+  String get superScreenInvalid => 'Enter even sizes from 320 to 3840 px, up to 2160 on the short side. Use 30-240 Hz within the 4K 144 Hz pixel rate.';
+
+  @override
+  String get superScreenWidth => 'Width';
+
+  @override
+  String get superScreenHeight => 'Height';
+
+  @override
+  String get superScreenHz => 'Hz';
+
+  @override
+  String get superScreenDriver => 'Install the virtual display driver in the remote PC settings first.';
+
+  @override
+  String get superScreenPending => 'Switching displays…';
+
+  @override
+  String get superScreenReady => 'Super Screen is on';
+
+  @override
+  String get superScreenRemoved => 'Displays restored';
+
+  @override
+  String get superScreenFailed => 'Could not switch displays. Check the remote PC display settings.';
+
+  @override
+  String get superScreenRestricted => 'Sign in to the same account, unlock the PC and exit other virtual display modes.';
+
+  @override
+  String get superScreenTimeout => 'No confirmation yet. Check the display status.';
+
+  @override
   String get appTitle => 'Osmium';
 
   @override
@@ -132,13 +213,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importConfig => 'Import layout';
 
   @override
-  String get exportDialogTitle => 'Save key layout';
-
-  @override
   String get sessionDebugMode => 'Debug mode';
 
   @override
-  String get sessionDebugModeHint => 'Automatically record remote session diagnostics and save them on this device.';
+  String get sessionDebugModeHint =>
+      'Automatically record remote session diagnostics and save them on this device.';
 
   @override
   String get sessionDebugLogs => 'Remote session logs';
@@ -150,19 +229,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDebugLogsEmpty => 'No remote session logs yet';
 
   @override
-  String get sessionDebugLogsLoadFailed => 'Couldn\'t read the remote session logs';
+  String get sessionDebugLogsLoadFailed =>
+      'Couldn\'t read the remote session logs';
 
   @override
   String get sessionDebugLogShare => 'Share log';
 
   @override
-  String get sessionDebugLogShareFailed => 'Couldn\'t open the system share sheet';
+  String get sessionDebugLogShareFailed =>
+      'Couldn\'t open the system share sheet';
 
   @override
   String get sessionDebugLogDelete => 'Delete log';
 
   @override
   String get sessionDebugLogDeleteFailed => 'Couldn\'t delete this log';
+
+  @override
+  String get exportDialogTitle => 'Save key layout';
 
   @override
   String get importDialogTitle => 'Choose a key layout file';
@@ -582,6 +666,65 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get extDisplayPresetNative => 'Native';
+
+  @override
+  String get extDisplayPresetComfortable => 'Scaled';
+
+  @override
+  String get extDisplayPreset1080p => '1080P';
+
+  @override
+  String get extDisplayPreset1440p => '2K';
+
+  @override
+  String get extDisplayScaleLabel => 'Clarity';
+
+  @override
+  String get extDisplayRefreshCapLabel => 'Refresh cap';
+
+  @override
+  String get extDisplayRefreshAuto => 'Native';
+
+  @override
+  String get extDisplayOrientationLabel => 'Orientation';
+
+  @override
+  String get extDisplayOrientationFollow => 'Auto';
+
+  @override
+  String get extDisplayPureDisplayMode =>
+      'Pure display (prevent accidental touch)';
+
+  @override
+  String get extDisplayPureDisplayShort => 'Lock touch';
+
+  @override
+  String get extDisplayRotate => 'Rotate';
+
+  @override
+  String get extDisplayReconnecting => 'Applying display settings...';
+
+  @override
+  String get extDisplayLaunchTitle => 'Wireless extended display';
+
+  @override
+  String extDisplayLaunchBody(
+    String device,
+    int width,
+    int height,
+    int refreshRate,
+  ) {
+    return 'Connect this device as a wireless extended display for $device.\n\nOutput: $width × $height @ ${refreshRate}Hz';
+  }
+
+  @override
+  String get extDisplayConnectNow => 'Connect';
+
+  @override
+  String get extDisplaySpecSummary => 'Virtual display';
+
+  @override
   String get restart => 'Restart';
 
   @override
@@ -653,10 +796,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pointerSizeSource => 'Size source';
 
   @override
-  String get pointerSizeHost => 'Host size';
+  String get pointerSizeHost => 'Remote';
 
   @override
-  String get pointerSizeController => 'Controller size';
+  String get pointerSizeController => 'Local';
 
   @override
   String get magnifier => 'Magnifier';
@@ -800,13 +943,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inputBackend => 'Input mode';
 
   @override
-  String get inputSystem => 'User mode';
+  String get inputSystem => 'Standard';
 
   @override
-  String get inputDriver => 'USBIP-WIN2';
+  String get inputDriver => 'USB compatibility';
 
   @override
-  String get inputHidMaestro => 'HIDMaestro';
+  String get inputHidMaestro => 'HID driver';
 
   @override
   String get inputHidMaestroDisabled => 'Enable HIDMaestro on the Windows host as administrator, then reconnect.';
@@ -1603,10 +1746,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionUseRelayHint => 'Switch the current session to a relay.';
 
   @override
-  String get sessionAutomaticRelayFallback => 'Switch to relay during a session';
+  String get sessionAutomaticRelayFallback =>
+      'Switch to relay during a session';
 
   @override
-  String get sessionAutomaticRelayFallbackHint => 'Switch automatically if the internet connection remains unusable. Relay can still be used if a new connection fails.';
+  String get sessionAutomaticRelayFallbackHint =>
+      'Switch automatically if the internet connection remains unusable. Relay can still be used if a new connection fails.';
 
   @override
   String get sessionLanDirectOnlyHint => 'Unavailable on LAN';
@@ -1618,7 +1763,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRelaySwitched => 'Using relay';
 
   @override
-  String get sessionRelaySwitchFailed => 'Could not switch to a relay. Continuing on the current connection.';
+  String get sessionRelaySwitchFailed =>
+      'Could not switch to a relay. Continuing on the current connection.';
 
   @override
   String get sessionDirectSwitching => 'Trying a direct connection';
@@ -1690,10 +1836,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkOsdLarge => 'Large';
 
   @override
-  String networkOsdBitrate(String value) => 'Bitrate ${value} Mbps';
+  String networkOsdBitrate(String value) {
+    return 'Bitrate $value Mbps';
+  }
 
   @override
-  String networkOsdLoss(String value) => 'Loss ${value}%';
+  String networkOsdLoss(String value) {
+    return 'Loss $value%';
+  }
 
   @override
   String get compact2 => 'Compact';
@@ -2941,7 +3091,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeMine => 'Submissions';
 
   @override
-  String get layoutExchangeShare => 'Share by email';
+  String get layoutExchangeShare => 'Share layout';
 
   @override
   String get layoutExchangePublish => 'Publish to marketplace';
@@ -2997,11 +3147,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutExchangeDeleted => 'Listing deleted.';
 
   @override
-  String get layoutExchangeShareSubmitted => 'Share request submitted.';
+  String get layoutExchangeShareSubmitted => 'Request submitted. Recipients can check the workshop inbox without waiting for email.';
 
   @override
-  String get layoutExchangeShareLimit =>
-      'You have reached the daily limit of 1,000 shares.';
+  String get layoutExchangeShareLimit => 'Daily sharing limit reached. Try again tomorrow.';
 
   @override
   String get layoutExchangeMarketLimit =>
@@ -3046,14 +3195,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get extendedDisplayCustomResolution => 'Custom resolution';
 
   @override
-  String extendedDisplayConfigureInvite(String device) =>
-      '$device wants to use this phone as a Windows extended display.';
+  String extendedDisplayConfigureInvite(String device) {
+    return '$device wants to use this phone as a Windows extended display.';
+  }
 
   @override
-  String extendedDisplayNativeResolution(int width, int height) => 'Phone resolution $width×$height';
+  String extendedDisplayNativeResolution(int width, int height) {
+    return 'Phone resolution $width×$height';
+  }
 
   @override
-  String get extendedDisplayInvalidResolution => 'Enter even pixel values. Width 320–8192, height 320–4320.';
+  String get extendedDisplayInvalidResolution =>
+      'Enter even pixel values. Width 320–8192, height 320–4320.';
 
   @override
   String get extendedDisplayWidth => 'Width (px)';
@@ -3071,7 +3224,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutWorkshopCloudQuota => 'Cloud quota';
 
   @override
-  String layoutWorkshopCloudUsage(int used, int limit, int remaining) => '$used/$limit used - $remaining remaining';
+  String layoutWorkshopCloudUsage(int used, int limit, int remaining) {
+    return '$used/$limit used - $remaining remaining';
+  }
 
   @override
   String get layoutWorkshopQuotaSignIn => 'Sign in to see your cloud quota';
@@ -3304,7 +3459,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutShareMissingEmail => 'No email linked';
 
   @override
-  String get layoutShareDisclosure => 'The recipient can see your username, avatar and account email in the message details.';
+  String get layoutShareDisclosure => 'Use the address linked to the recipient account. They can see your username, avatar and email.';
 
   @override
   String get messageCenterDelete => 'Delete message';

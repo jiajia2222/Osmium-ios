@@ -349,6 +349,8 @@ OSMIUM_MOBILE_API void OsmiumMobile_SwitchDisplay(
     void* session,
     int32_t displayIndex);
 
+OSMIUM_MOBILE_API uint32_t OsmiumMobile_PresentedFrameId(void* session);
+
 OSMIUM_MOBILE_API int32_t OsmiumMobile_SetHostDisplayScale(
     void* session,
     uint32_t displayToken,
@@ -361,6 +363,9 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_SetHostDisplaySetting(
     int32_t displayIndex,
     int32_t setting,
     int32_t value);
+
+OSMIUM_MOBILE_API int32_t OsmiumMobile_SetSuperScreen(
+    void* session, uint32_t requestId, int32_t width, int32_t height, int32_t refreshRate);
 
 OSMIUM_MOBILE_API int32_t OsmiumMobile_SetSessionVirtualDisplay(
     void* session,

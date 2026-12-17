@@ -20,6 +20,7 @@ import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/core/models/device_identity.dart';
+import 'package:osmium_mobile/core/models/extended_display_spec.dart';
 import 'package:osmium_mobile/core/models/host_status.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
@@ -45,6 +46,8 @@ const Duration strictModeGrace = Duration(seconds: 2);
 const _videoRecoveryLossMs = 2000;
 const _verifiedIpv4StandbyGraceMs = 750;
 const _videoRelayRetryMs = 4000;
+
+typedef DisplaySwitchState = ({int target, bool ready});
 
 enum SessionPhase {
   idle,
@@ -74,6 +77,7 @@ class SessionConnectRequest {
     this.extendedDisplayInviteId = '',
     this.extendedDisplayPhysicalWidthMm = 0,
     this.extendedDisplayPhysicalHeightMm = 0,
+    this.extendedDisplayPortrait = false,
   });
 
   factory SessionConnectRequest.forQuickLaunch(
@@ -101,6 +105,49 @@ class SessionConnectRequest {
   final String extendedDisplayInviteId;
   final int extendedDisplayPhysicalWidthMm;
   final int extendedDisplayPhysicalHeightMm;
+  final bool extendedDisplayPortrait;
+
+  SessionConnectRequest copyWith({
+    String? targetDeviceId,
+    String? targetDeviceName,
+    QuickLaunchAppDto? quickLaunch,
+    LanPeer? lanPeer,
+    String? accessCode,
+    bool? sameAccount,
+    bool? viewOnly,
+    bool? extendedDisplay,
+    int? extendedDisplayWidth,
+    int? extendedDisplayHeight,
+    int? extendedDisplayRefreshRate,
+    String? extendedDisplayInviteId,
+    int? extendedDisplayPhysicalWidthMm,
+    int? extendedDisplayPhysicalHeightMm,
+    bool? extendedDisplayPortrait,
+  }) {
+    return SessionConnectRequest(
+      targetDeviceId: targetDeviceId ?? this.targetDeviceId,
+      targetDeviceName: targetDeviceName ?? this.targetDeviceName,
+      quickLaunch: quickLaunch ?? this.quickLaunch,
+      lanPeer: lanPeer ?? this.lanPeer,
+      accessCode: accessCode ?? this.accessCode,
+      sameAccount: sameAccount ?? this.sameAccount,
+      viewOnly: viewOnly ?? this.viewOnly,
+      extendedDisplay: extendedDisplay ?? this.extendedDisplay,
+      extendedDisplayWidth: extendedDisplayWidth ?? this.extendedDisplayWidth,
+      extendedDisplayHeight:
+          extendedDisplayHeight ?? this.extendedDisplayHeight,
+      extendedDisplayRefreshRate:
+          extendedDisplayRefreshRate ?? this.extendedDisplayRefreshRate,
+      extendedDisplayInviteId:
+          extendedDisplayInviteId ?? this.extendedDisplayInviteId,
+      extendedDisplayPhysicalWidthMm:
+          extendedDisplayPhysicalWidthMm ?? this.extendedDisplayPhysicalWidthMm,
+      extendedDisplayPhysicalHeightMm: extendedDisplayPhysicalHeightMm ??
+          this.extendedDisplayPhysicalHeightMm,
+      extendedDisplayPortrait:
+          extendedDisplayPortrait ?? this.extendedDisplayPortrait,
+    );
+  }
 }
 
 /// Runs one FFI call that owns a native transport. Production defers it to a
@@ -355,6 +402,15 @@ class RemoteSessionController extends ChangeNotifier {
   bool get isExtendedDisplay =>
       _request?.extendedDisplay == true || _hostStatus.extendedDisplay;
 
+  int _extWidth = 0;
+  int _extHeight = 0;
+  int _extRefreshHz = 0;
+  bool _extPortrait = false;
+  int get extendedDisplayWidth => _extWidth;
+  int get extendedDisplayHeight => _extHeight;
+  int get extendedDisplayRefreshRate => _extRefreshHz;
+  bool get extendedDisplayPortrait => _extPortrait;
+
   static Future<({int width, int height, int refreshRate})>
   resolveNativeExtendedDisplaySpec(
     PlatformBridge platformBridge, {
@@ -413,8 +469,35 @@ class RemoteSessionController extends ChangeNotifier {
       _phase == SessionPhase.streaming && _hasReceivedFirstFrame && _weakNetwork;
 
   HostSessionStatusDto _hostStatus = const HostSessionStatusDto();
+  final _displaySwitch = ValueNotifier<DisplaySwitchState?>(null);
+  ValueListenable<DisplaySwitchState?> get displaySwitch => _displaySwitch;
+  Timer? _displaySwitchTimeout;
+  int _originFirstFrame = 0;
+  int? _originPresentedFrame;
+  int _originReceivedFrames = 0;
   ({int requested, int max})? _shownWindowsFpsLimit;
   HostSessionStatusDto get hostStatus => _hostStatus;
+
+  int _nextSuperScreenRequest = 0;
+  int _pendingSuperScreenRequest = 0;
+  Timer? _superScreenTimeout;
+
+  HostSessionVirtualDisplayDto? get superScreen {
+    final display = _hostStatus.sessionVirtualDisplay;
+    if (_viewOnly || _viewOnlyLocked || isExtendedDisplay ||
+        _request?.sameAccount != true || _request?.lanPeer != null ||
+        display?.canOfferSuperScreen != true) {
+      return null;
+    }
+    return display;
+  }
+
+  bool get superScreenPending => _pendingSuperScreenRequest != 0;
+
+  bool get canChangeSuperScreen =>
+      _phase == SessionPhase.streaming && _sessionHandle != null &&
+      !_disposed && !_cancelling && !superScreenPending &&
+      superScreen != null;
 
   HostDisplayScaleDto? _hostDisplayScale;
   int? _requestedHostDisplayScale;
@@ -651,6 +734,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   void _setPhase(SessionPhase next, String label) {
     if (_disposed) return;
+    if (next != SessionPhase.streaming) _cancelDisplaySwitch();
     if (next != SessionPhase.connectingRelay) _stopRelayCountdown();
     _phase = next;
     _sessionDebugLog?.record('phase', {'phase': next.name});
@@ -729,7 +813,13 @@ class RemoteSessionController extends ChangeNotifier {
     _cancelling = false;
     _request = req;
     _hostName = req.targetDeviceName;
-    _viewOnly = _viewOnlyLocked = req.viewOnly;
+    _viewOnlyLocked = req.viewOnly;
+    _viewOnly = req.viewOnly ||
+        (req.extendedDisplay && _settings.extendedDisplayViewOnly);
+    _extWidth = 0;
+    _extHeight = 0;
+    _extRefreshHz = 0;
+    _extPortrait = false;
     _errorMessage = null;
     _pendingCaptcha = null;
     _hasReceivedFirstFrame = false;
@@ -739,6 +829,7 @@ class RemoteSessionController extends ChangeNotifier {
     _profileRestored = false;
     _micGenerationAtConnect = _micGeneration;
     _hostStatus = const HostSessionStatusDto();
+    _clearSuperScreenRequest();
     _pinAutofill?.stop();
     _pinAutofill = null;
     _shownWindowsFpsLimit = null;
@@ -945,52 +1036,70 @@ class RemoteSessionController extends ChangeNotifier {
       final localDisplay = await resolveNativeExtendedDisplaySpec(platformBridge);
       if (aborted()) return;
       _controllerDisplay = localDisplay;
-      final extWidth = req.extendedDisplay
-          ? ((req.extendedDisplayWidth > 0
-                    ? req.extendedDisplayWidth
-                    : localDisplay.width)
-                .clamp(320, OsmiumConstants.maxStreamWidth) &
-              ~1)
-          : 0;
-      final extHeight = req.extendedDisplay
-          ? ((req.extendedDisplayHeight > 0
-                    ? req.extendedDisplayHeight
-                    : localDisplay.height)
-                .clamp(320, OsmiumConstants.maxStreamHeight) &
-              ~1)
-          : 0;
-      final extRefreshHz = req.extendedDisplay
-          ? (req.extendedDisplayRefreshRate > 0
-                  ? req.extendedDisplayRefreshRate
-                  : localDisplay.refreshRate)
-              .clamp(30, OsmiumConstants.maxStreamFps)
-          : 0;
-      var extPhysicalWidthMm = 0;
-      var extPhysicalHeightMm = 0;
+      ResolvedExtendedDisplaySpec? extSpec;
       if (req.extendedDisplay) {
-        if (req.extendedDisplayPhysicalWidthMm > 0 &&
+        final metrics = await platformBridge.getDisplayMetrics();
+        if (aborted()) return;
+        final orientation = req.extendedDisplayPortrait
+            ? ExtendedDisplayOrientation.portrait
+            : _settings.extendedDisplayOrientation;
+        var resolved = resolveExtendedDisplaySpec(
+          metrics: metrics,
+          scalePreset: _settings.extendedDisplayScalePreset,
+          orientation: orientation,
+          maxFps: _settings.extendedDisplayMaxFps,
+        );
+        if (req.extendedDisplayWidth > 0 ||
+            req.extendedDisplayHeight > 0 ||
+            req.extendedDisplayRefreshRate > 0 ||
+            req.extendedDisplayPhysicalWidthMm > 0 ||
             req.extendedDisplayPhysicalHeightMm > 0) {
-          extPhysicalWidthMm =
-              req.extendedDisplayPhysicalWidthMm.clamp(0, 1500);
-          extPhysicalHeightMm =
-              req.extendedDisplayPhysicalHeightMm.clamp(0, 1000);
-        } else {
-          final metrics = await platformBridge.getDisplayMetrics();
-          if (aborted()) return;
-          if (metrics != null) {
-            var physW = metrics.physicalWidthMm.round();
-            var physH = metrics.physicalHeightMm.round();
-            if (metrics.isPortrait != (extHeight > extWidth) &&
-                physW > 0 &&
-                physH > 0) {
-              final swap = physW;
-              physW = physH;
-              physH = swap;
-            }
-            extPhysicalWidthMm = physW.clamp(0, 1500);
-            extPhysicalHeightMm = physH.clamp(0, 1000);
-          }
+          final width = (req.extendedDisplayWidth > 0
+                  ? req.extendedDisplayWidth
+                  : resolved.width)
+              .clamp(320, OsmiumConstants.maxStreamWidth)
+              .toInt() &
+              ~1;
+          final height = (req.extendedDisplayHeight > 0
+                  ? req.extendedDisplayHeight
+                  : resolved.height)
+              .clamp(320, OsmiumConstants.maxStreamHeight)
+              .toInt() &
+              ~1;
+          final refreshHz = (req.extendedDisplayRefreshRate > 0
+                  ? req.extendedDisplayRefreshRate
+                  : resolved.refreshRate)
+              .clamp(30, OsmiumConstants.maxStreamFps)
+              .toInt();
+          final physicalWidthMm = (req.extendedDisplayPhysicalWidthMm > 0
+                  ? req.extendedDisplayPhysicalWidthMm
+                  : resolved.physicalWidthMm)
+              .clamp(0, 1500)
+              .toInt();
+          final physicalHeightMm = (req.extendedDisplayPhysicalHeightMm > 0
+                  ? req.extendedDisplayPhysicalHeightMm
+                  : resolved.physicalHeightMm)
+              .clamp(0, 1000)
+              .toInt();
+          resolved = ResolvedExtendedDisplaySpec(
+            width: width,
+            height: height,
+            refreshRate: refreshHz,
+            physicalWidthMm: physicalWidthMm,
+            physicalHeightMm: physicalHeightMm,
+            isPortrait: height > width,
+          );
         }
+        extSpec = resolved;
+      }
+      final extWidth = extSpec?.width ?? 0;
+      final extHeight = extSpec?.height ?? 0;
+      final extRefreshHz = extSpec?.refreshRate ?? 0;
+      _extWidth = extWidth;
+      _extHeight = extHeight;
+      _extRefreshHz = extRefreshHz;
+      _extPortrait = extSpec?.isPortrait ?? false;
+      if (req.extendedDisplay) {
         _extendedDisplaySpec = (
           width: extWidth,
           height: extHeight,
@@ -1010,19 +1119,9 @@ class RemoteSessionController extends ChangeNotifier {
         viewOnly: req.viewOnly,
         relayOnly: relayOnly,
         extendedDisplay: req.extendedDisplay,
-        extendedDisplaySpec: req.extendedDisplay
-            ? <String, dynamic>{
-                'width': extWidth,
-                'height': extHeight,
-                'refreshRate': extRefreshHz,
-                if (extPhysicalWidthMm > 0)
-                  'physicalWidthMm': extPhysicalWidthMm,
-                if (extPhysicalHeightMm > 0)
-                  'physicalHeightMm': extPhysicalHeightMm,
-                if (!_recovery.active && req.extendedDisplayInviteId.isNotEmpty)
-                  'inviteId': req.extendedDisplayInviteId,
-              }
-            : null,
+        extendedDisplaySpec: extSpec?.toSignalingSpec(
+          inviteId: _recovery.active ? '' : req.extendedDisplayInviteId,
+        ),
       );
       _requestSubmitted = reqSent;
       if (!reqSent) {
@@ -1643,7 +1742,9 @@ class RemoteSessionController extends ChangeNotifier {
 
     unawaited(
       _applyStreamOrientation(
-        req.extendedDisplay ? (extHeight > extWidth ? 1 : 2) : _orientationMode,
+        req.extendedDisplay
+            ? ((_extPortrait || extHeight > extWidth) ? 1 : 2)
+            : _orientationMode,
       ),
     );
     _setPhase(
@@ -1726,10 +1827,9 @@ class RemoteSessionController extends ChangeNotifier {
       unawaited(_monitorLan(channel));
     } catch (error) {
       if (aborted()) return;
-      _fail(lanErrorText(error), transient: (error == LanError.busy && _recovery.active) ||
-          error is SocketException || error is TimeoutException || error == LanError.address ||
-          (error == LanError.media && _resumeAttempts++ < 3) ||
-          (error == LanError.unavailable && _attemptNetwork != _recovery.revision));
+      LanClient.reportConnectionFailure(peer, error);
+      _fail(lanErrorText(error == LanError.address ? LanError.unavailable : error),
+          transient: _recovery.retryLanConnection(error));
     }
   }
 
@@ -2494,7 +2594,10 @@ class RemoteSessionController extends ChangeNotifier {
     });
 
     _auxWallpaperSub = _auxChannel!.desktopWallpaperStream.listen((bytes) {
-      final targetId = _request?.targetDeviceId;
+      if (!identical(_auxChannel, clipboardPeer)) return;
+      final peer = _request?.lanPeer;
+      if (peer != null && (!_sessionEstablished || _lanChannel?.fingerprint != peer.fingerprint)) return;
+      final targetId = peer?.id ?? _request?.targetDeviceId;
       if (targetId != null && targetId.isNotEmpty && bytes.isNotEmpty) {
         onDesktopWallpaperReceived?.call(targetId, bytes);
       }
@@ -2553,6 +2656,8 @@ class RemoteSessionController extends ChangeNotifier {
               final map =
                   jsonDecode(utf8.decode(ev.payload)) as Map<String, dynamic>;
               final next = HostSessionStatusDto.fromJson(map);
+              final prev = _hostStatus;
+              if (isOlderDisplayStatus(prev.displayFirstFrameId, next.displayFirstFrameId)) break;
               final keyboard = map['keyboard'];
               if (_lanChannel != null && !_viewOnlyLocked &&
                   (map['inputAllowed'] == false || (keyboard is Map && keyboard['inputAllowed'] == false))) {
@@ -2561,7 +2666,6 @@ class RemoteSessionController extends ChangeNotifier {
                 _portMapping?.dispose();
                 _portMapping = null;
               }
-              final prev = _hostStatus;
               final actionChanged = next.lastAction.isNotEmpty &&
                   ((next.lastActionSeq > 0 &&
                           next.lastActionSeq != prev.lastActionSeq) ||
@@ -2573,11 +2677,15 @@ class RemoteSessionController extends ChangeNotifier {
                   next.bitrateCeilingKbps != prev.bitrateCeilingKbps ||
                   next.encoderBitrateKbps != prev.encoderBitrateKbps;
               _hostStatus = next;
+              if (next.requiresSecureDesktopInput || next.sessionVirtualDisplay?.exclusive == true) {
+                _cancelDisplaySwitch();
+              }
               if (_hasReceivedFirstFrame) _pinAutofill?.update(next);
-              if (next.activeDisplayIndex != prev.activeDisplayIndex) {
+              final superChanged = _observeSuperScreen(prev, next);
+              if (superChanged || next.activeDisplayIndex != prev.activeDisplayIndex) {
                 _clearPendingHostDisplayScale();
               }
-              if (_settings.frameRateSource != StreamDisplaySource.fixed ||
+              if (superChanged || _settings.frameRateSource != StreamDisplaySource.fixed ||
                   _settings.resolutionSource == StreamDisplaySource.host) {
                 _sendVideoParams(onRelay: _isVideoOnRelay);
               }
@@ -2687,6 +2795,7 @@ class RemoteSessionController extends ChangeNotifier {
             break;
         }
       }
+      if (_displaySwitchTimeout != null) _checkDisplayFrame();
     });
 
     // Poll stats every 300ms
@@ -3154,6 +3263,7 @@ class RemoteSessionController extends ChangeNotifier {
     final req = _request;
     if (_disposed || _cancelling || req == null) return false;
     final paired = req.lanPeer != null;
+    if (paired && !_sessionEstablished && !_recovery.active) return false;
     final wait = _recovery.nextDelay(cooldownMs: cooldownMs, paired: paired);
     if (wait == null) return false;
     final generation = _recovery.generation;
@@ -3458,6 +3568,15 @@ class RemoteSessionController extends ChangeNotifier {
     final settings = _settings.forStreamSession(
       extendedDisplay: extended != null,
     );
+    final display = _hostStatus.sessionVirtualDisplay;
+    if (display != null && display.exclusive && display.exists) {
+      return settings.copyWith(
+        desiredWidth: display.width,
+        desiredHeight: display.height,
+        desiredFps: display.refreshRate,
+        enableHdr: !usesAndroidVideoPolicy && settings.enableHdr,
+      );
+    }
     final local = _controllerDisplay;
     final host = _hostStatus.displays
         .where((display) => display.index == _hostStatus.activeDisplayIndex)
@@ -3555,11 +3674,12 @@ class RemoteSessionController extends ChangeNotifier {
       if (params == previous) return;
       _lastVideoParams = params;
     }
+    final preserve = keepSizeAndFps || _hostStatus.sessionVirtualDisplay?.exclusive == true;
     engine.updateVideoParams(
       session,
-      width: keepSizeAndFps ? -1 : params.width,
-      height: keepSizeAndFps ? -1 : params.height,
-      fps: keepSizeAndFps ? 0 : params.fps,
+      width: preserve ? -1 : params.width,
+      height: preserve ? -1 : params.height,
+      fps: preserve ? 0 : params.fps,
       bitrateKbps: onRelay
           ? params.bitrateKbps.clamp(
               1,
@@ -3579,8 +3699,138 @@ class RemoteSessionController extends ChangeNotifier {
     }
   }
 
+  void _clearSuperScreenRequest() {
+    _superScreenTimeout?.cancel();
+    _superScreenTimeout = null;
+    _pendingSuperScreenRequest = 0;
+  }
+
+  void setSuperScreen(int width, int height, int refreshRate) {
+    final display = superScreen;
+    if (!canChangeSuperScreen || display == null) return;
+    final text = OsmiumI18n.current;
+    final remove = width == 0 && height == 0 && refreshRate == 0;
+    if (remove) {
+      if (!display.exclusive) return;
+    } else if (_hostStatus.requiresSecureDesktopInput) {
+      return _emitToast(text.superScreenRestricted);
+    } else if (!display.ready) {
+      return _emitToast(text.superScreenDriver);
+    } else if (!HostSessionVirtualDisplayDto.isValidSuperMode(width, height, refreshRate)) {
+      return _emitToast(text.superScreenInvalid);
+    }
+    final id = _nextSuperScreenRequest = (_nextSuperScreenRequest % 0xFFFFFFFF) + 1;
+    if (!engine.setSuperScreen(
+      _sessionHandle,
+      requestId: id,
+      width: width,
+      height: height,
+      refreshRate: refreshRate,
+    )) {
+      return _emitToast(text.superScreenFailed);
+    }
+    _pendingSuperScreenRequest = id;
+    _superScreenTimeout = Timer(const Duration(seconds: 20), () {
+      if (_disposed || _pendingSuperScreenRequest != id) return;
+      _clearSuperScreenRequest();
+      _emitToast(OsmiumI18n.current.superScreenTimeout);
+      notifyListeners();
+    });
+    _emitToast(text.superScreenPending);
+    notifyListeners();
+  }
+
+  bool _observeSuperScreen(HostSessionStatusDto prev, HostSessionStatusDto next) {
+    final old = prev.sessionVirtualDisplay;
+    final display = next.sessionVirtualDisplay;
+    final wasActive = old?.exclusive == true;
+    final active = display?.exclusive == true;
+    final text = OsmiumI18n.current;
+    final failed = display?.streamFailed == true && old?.streamFailed != true;
+    if (superScreenPending &&
+        (display == null || !display.superSupported || display.requestId == _pendingSuperScreenRequest)) {
+      _clearSuperScreenRequest();
+      _emitToast(display == null || !display.superSupported
+          ? text.superScreenRestricted
+          : switch (display.result) {
+              SessionVirtualDisplayResult.created when active && !failed => text.superScreenReady,
+              SessionVirtualDisplayResult.removed when !active => text.superScreenRemoved,
+              SessionVirtualDisplayResult.invalidMode => text.superScreenInvalid,
+              SessionVirtualDisplayResult.driverUnavailable => text.superScreenDriver,
+              SessionVirtualDisplayResult.restricted => text.superScreenRestricted,
+              _ => text.superScreenFailed,
+            });
+    } else if (failed && wasActive) {
+      _emitToast(text.superScreenFailed);
+    }
+    return wasActive != active || (active && (old?.width != display?.width ||
+        old?.height != display?.height || old?.refreshRate != display?.refreshRate));
+  }
+
+  void _cancelDisplaySwitch() {
+    _displaySwitchTimeout?.cancel();
+    _displaySwitchTimeout = null;
+    if (!_disposed) _displaySwitch.value = null;
+  }
+
+  void _checkDisplayFrame() {
+    final pending = _displaySwitch.value;
+    if (_disposed || _cancelling || _sessionHandle == null ||
+        _phase != SessionPhase.streaming || isExtendedDisplay ||
+        _hostStatus.requiresSecureDesktopInput ||
+        _hostStatus.sessionVirtualDisplay?.exclusive == true) {
+      _cancelDisplaySwitch();
+      return;
+    }
+    if (pending == null || pending.target != _hostStatus.activeDisplayIndex) return;
+
+    final first = _hostStatus.displayFirstFrameId;
+    if (first != 0 && _originFirstFrame != 0 &&
+        (first - _originFirstFrame).toSigned(32) <= 0) {
+      return;
+    }
+    final frame = engine.presentedFrameId(_sessionHandle);
+    if (frame != null) {
+      if (frame == 0) return;
+      if (first != 0) {
+        if ((frame - first).toSigned(32) < 0) return;
+      } else if (frame == _originPresentedFrame) {
+        return;
+      }
+    }
+    final current = engine.getStats(_sessionHandle);
+    if (frame == null && current.receivedFrames == _originReceivedFrames) return;
+    _displaySwitchTimeout?.cancel();
+    _displaySwitchTimeout = null;
+    if (current.videoWidth != _stats.videoWidth || current.videoHeight != _stats.videoHeight) {
+      _stats = current.withRelayLocation(_stats.relayLocation);
+      notifyListeners();
+    }
+    if (!_disposed && _displaySwitch.value == pending) {
+      _displaySwitch.value = (target: pending.target, ready: true);
+    }
+  }
+
   void switchDisplay(int displayIndex, {bool remember = true}) {
-    if (_sessionHandle == null || isExtendedDisplay) return;
+    if (_disposed || _cancelling || _sessionHandle == null || isExtendedDisplay ||
+        _hostStatus.sessionVirtualDisplay?.exclusive == true) {
+      return;
+    }
+    if (remember && _phase == SessionPhase.streaming && _hasReceivedFirstFrame &&
+        !_hostStatus.requiresSecureDesktopInput &&
+        displayIndex != _hostStatus.activeDisplayIndex) {
+      if (_displaySwitchTimeout != null && _displaySwitch.value?.target == displayIndex) return;
+      _originFirstFrame = _hostStatus.displayFirstFrameId;
+      _originPresentedFrame = engine.presentedFrameId(_sessionHandle);
+      if (_originPresentedFrame == null) {
+        _originReceivedFrames = engine.getStats(_sessionHandle).receivedFrames;
+      }
+      _displaySwitchTimeout?.cancel();
+      _displaySwitchTimeout = Timer(const Duration(seconds: 2), _cancelDisplaySwitch);
+      _displaySwitch.value = (target: displayIndex, ready: false);
+    } else {
+      _cancelDisplaySwitch();
+    }
     if (displayIndex != _hostStatus.activeDisplayIndex) {
       _hostDisplayScale = null;
       _clearPendingHostDisplayScale();
@@ -4001,6 +4251,7 @@ class RemoteSessionController extends ChangeNotifier {
     _auxChannel?.sendFeatureConfig(
       sharedClipboard: !_viewOnly && _settings.sharedClipboardEnabled,
       fileTransfer: !_viewOnly && _lanChannel == null && _settings.fileTransferEnabled,
+      requestDesktopWallpaper: !_viewOnlyLocked && _lanChannel != null && onDesktopWallpaperReceived != null,
       clipboardInlineMb: _settings.clipboardInlineMb,
     );
   }
@@ -4157,6 +4408,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   Future<void> _cleanupNative({required bool notifySignaling}) {
+    _cancelDisplaySwitch();
     _pinAutofill?.stop();
     setPhysicalKeyboardActive(false);
     _stopRelayCountdown();
@@ -4208,6 +4460,7 @@ class RemoteSessionController extends ChangeNotifier {
     final restoreOrientation = platformBridge.setOrientationLock(0);
     _eventPollTimer?.cancel();
     _eventPollTimer = null;
+    _clearSuperScreenRequest();
     _hostDisplayScale = null;
     _clearPendingHostDisplayScale();
     _textFocusTimer?.cancel();
@@ -4308,6 +4561,7 @@ class RemoteSessionController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _displaySwitch.dispose();
     unawaited(_defaultNetwork?.cancel());
     disconnect(notifySignaling: true, resetState: false);
     super.dispose();

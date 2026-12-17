@@ -22,6 +22,7 @@ import 'package:osmium_mobile/services/session/lock_pin.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_panel_widgets.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
+import 'package:osmium_mobile/ui/session/widgets/super_screen_dialog.dart';
 import 'package:osmium_mobile/ui/session/widgets/virtual_keyboard_overlay.dart';
 import 'package:osmium_mobile/ui/shared/osmium_ui_kit.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
@@ -43,6 +44,7 @@ class ControlPanelSheet extends StatefulWidget {
     required this.settings,
     required this.onSettingsChanged,
     this.onChangeExtendedDisplayResolution,
+    this.onToggleExtendedDisplayOrientation,
     required this.onOpenKeyboard,
     required this.onClose,
     required this.onDisconnect,
@@ -63,6 +65,7 @@ class ControlPanelSheet extends StatefulWidget {
   final OsmiumSettings settings;
   final ValueChanged<OsmiumSettings> onSettingsChanged;
   final VoidCallback? onChangeExtendedDisplayResolution;
+  final VoidCallback? onToggleExtendedDisplayOrientation;
   final ValueChanged<KeyboardOverlayMode> onOpenKeyboard;
   final VoidCallback onClose;
   final VoidCallback onDisconnect;
@@ -604,85 +607,45 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
   /// Tapping opens the hot-switch Control Scheme overlay.
   Widget _buildKeyMappingCard(bool isZh) {
     final presetName = widget.activeTouchPresetName?.trim() ?? '';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        OsmiumHaptics.selection();
-        widget.onClose();
-        if (widget.onOpenTouchSchemePicker != null) {
-          widget.onOpenTouchSchemePicker!();
-        } else {
-          widget.onOpenTouchEditor?.call();
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        decoration: BoxDecoration(
-          color: OsmiumColors.sessionCardFill.withValues(alpha: 0.78),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.88),
-                  width: 1.6,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'A',
-                style: TextStyle(
-                  fontFamily: OsmiumTheme.fontFamily,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.0,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isZh ? '启用按键映射' : context.l10n.touchLayoutTitle,
-                    style: const TextStyle(
-                      fontFamily: OsmiumTheme.fontFamily,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (presetName.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      isZh ? '操控方案：$presetName >' : 'Scheme: $presetName >',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: OsmiumTheme.fontFamily,
-                        fontSize: 11.5,
-                        color: Colors.white.withValues(alpha: 0.62),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            MobileSwitch(
+    final change = widget.onTouchEnabledChanged;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: OsmiumColors.sessionCardFill.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: change == null ? null : () => change(!widget.touchEnabled),
+            child: SessionToggleRow(
+              label: isZh ? '启用按键映射' : context.l10n.touchLayoutTitle,
               value: widget.touchEnabled,
-              darkSurface: true,
-              onChanged: widget.onTouchEnabledChanged,
+              onChanged: change ?? (_) {},
             ),
-          ],
-        ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 190),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: widget.touchEnabled
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SessionGroupButton(
+                      icon: Icons.swap_horiz,
+                      label: [context.l10n.switchMapping, if (presetName.isNotEmpty) presetName].join(' - '),
+                      onTap: () {
+                        OsmiumHaptics.selection();
+                        widget.onClose();
+                        (widget.onOpenTouchSchemePicker ?? widget.onOpenTouchEditor)?.call();
+                      },
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }
@@ -720,7 +683,8 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           children: [
             _LabeledRow(
               label: text.inputBackend,
-              labelWidth: 88,
+              labelWidth: 72,
+              help: text.inputModeHelp,
               child: MobileOptionDropdown<RemoteInputBackend>(
                 options: [
                   RemoteInputBackend.user,
@@ -828,6 +792,11 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                SessionToggleRow(
+                  label: context.l10n.touchRipples,
+                  value: s.touchRipples,
+                  onChanged: (value) => widget.onSettingsChanged(s.copyWith(touchRipples: value)),
+                ),
                 if (ctrl.supportsInputBackendSelection) _inputBackendSelector(ctrl),
                 if (isDirect) ...[
                   SessionToggleRow(
@@ -1002,24 +971,66 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     ),
   );
 
+  Future<void> _configureSuperScreen() async {
+    final ctrl = widget.controller;
+    final display = ctrl.superScreen;
+    if (display == null || !ctrl.canChangeSuperScreen) return;
+    if (!display.ready || ctrl.hostStatus.requiresSecureDesktopInput) {
+      ctrl.showToast(!display.ready ? context.l10n.superScreenDriver : context.l10n.superScreenRestricted);
+      return;
+    }
+    final request = ctrl.request;
+    final mode = await showSuperScreenDialog(context, display);
+    if (!mounted || mode == null || request != ctrl.request) return;
+    ctrl.setSuperScreen(mode.width, mode.height, mode.hz);
+  }
+
   Widget _buildDisplayGroup() {
     final s = widget.settings;
     final ctrl = widget.controller;
     final displays = ctrl.hostStatus.displays;
+    final screen = ctrl.superScreen;
     final extendedDisplay = widget.onChangeExtendedDisplayResolution != null;
     final applyVideo = widget.onSettingsChanged;
 
     return SessionGroup(
       children: [
+        if (screen != null) ...[
+          _LabeledRow(
+            label: context.l10n.superScreen,
+            labelWidth: 82,
+            child: SessionGroupButton(
+              icon: Icons.desktop_windows_outlined,
+              label: ctrl.superScreenPending
+                  ? context.l10n.superScreenPending
+                  : screen.exclusive
+                      ? '${screen.width}×${screen.height} - ${screen.refreshRate} Hz'
+                      : context.l10n.superScreenStart,
+              onTap: ctrl.canChangeSuperScreen ? _configureSuperScreen : null,
+            ),
+          ),
+          if (screen.exclusive)
+            SessionGroupButton(
+              icon: Icons.close_rounded,
+              label: context.l10n.superScreenExit,
+              onTap: ctrl.canChangeSuperScreen ? () => ctrl.setSuperScreen(0, 0, 0) : null,
+            ),
+          _panelDivider(),
+        ],
         if (displays.length > 1)
           _LabeledRow(
             label: context.l10n.display2,
-            child: SessionSegmented(
-              labels: [for (final d in displays) '${d.index + 1}'],
-              selected: displays.indexWhere(
-                (d) => d.index == ctrl.hostStatus.activeDisplayIndex,
+            child: ValueListenableBuilder<DisplaySwitchState?>(
+              valueListenable: ctrl.displaySwitch,
+              builder: (_, change, _) => SessionSegmented(
+                labels: [for (final d in displays) '${d.index + 1}'],
+                selected: displays.indexWhere(
+                  (d) => d.index == (change != null && !change.ready
+                      ? change.target
+                      : ctrl.hostStatus.activeDisplayIndex),
+                ),
+                onSelect: (i) => ctrl.switchDisplay(displays[i].index),
               ),
-              onSelect: (i) => ctrl.switchDisplay(displays[i].index),
             ),
           ),
         if (ctrl.hostDisplayScale case final display?)
@@ -1051,7 +1062,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             ),
           ),
         ),
-        if (widget.onChangeExtendedDisplayResolution case final change?)
+        if (widget.onChangeExtendedDisplayResolution case final change?) ...[
           _LabeledRow(
             label: context.l10n.extendedDisplayResolution,
             child: TextButton(
@@ -1063,20 +1074,33 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               ),
             ),
           ),
-        _streamDisplayRow(
-          label: context.l10n.streamResolution,
-          options: s.streamResolutionOptions(extendedDisplay: extendedDisplay),
-          fixedLabel: streamResolutionLabel,
-          onSelect: (option) =>
-              applyVideo(widget.settings.withStreamResolution(option)),
-        ),
-        _streamDisplayRow(
-          label: context.l10n.frameRate,
-          options: s.streamFrameRateOptions(extendedDisplay: extendedDisplay),
-          fixedLabel: streamFrameRateLabel,
-          onSelect: (option) =>
-              applyVideo(widget.settings.withStreamFrameRate(option)),
-        ),
+          if (widget.onToggleExtendedDisplayOrientation case final rotate?)
+            _LabeledRow(
+              label: context.l10n.extDisplayOrientationLabel,
+              child: TextButton.icon(
+                onPressed:
+                    ctrl.phase == SessionPhase.streaming ? rotate : null,
+                icon: const Icon(Icons.screen_rotation_rounded, size: 16),
+                label: Text(context.l10n.extDisplayRotate),
+              ),
+            ),
+        ],
+        if (screen?.exclusive != true) ...[
+          _streamDisplayRow(
+            label: context.l10n.streamResolution,
+            options: s.streamResolutionOptions(extendedDisplay: extendedDisplay),
+            fixedLabel: streamResolutionLabel,
+            onSelect: (option) =>
+                applyVideo(widget.settings.withStreamResolution(option)),
+          ),
+          _streamDisplayRow(
+            label: context.l10n.frameRate,
+            options: s.streamFrameRateOptions(extendedDisplay: extendedDisplay),
+            fixedLabel: streamFrameRateLabel,
+            onSelect: (option) =>
+                applyVideo(widget.settings.withStreamFrameRate(option)),
+          ),
+        ],
         _panelDivider(),
         SessionToggleRow(
           label: context.l10n.autoBitrate,
@@ -1105,6 +1129,19 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             );
           },
         ),
+        if (!s.autoBitrate && ctrl.relayToggleIsOn)
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final mbps in const [4, 8, 12, 16])
+                ChoiceChip(
+                  label: Text('$mbps Mbps'),
+                  showCheckmark: false,
+                  selected: s.desiredBitrateKbps == mbps * 1000,
+                  onSelected: (_) => applyVideo(s.copyWith(desiredBitrateKbps: mbps * 1000)),
+                ),
+            ],
+          ),
         if (!s.autoBitrate)
           SessionSliderRow(
             label: context.l10n.bitrate,
@@ -1890,33 +1927,55 @@ class _LabeledRow extends StatelessWidget {
   const _LabeledRow({
     required this.label,
     required this.child,
-    this.labelWidth = 54,
+    this.labelWidth = 76,
+    this.help,
   });
 
   final String label;
   final Widget child;
   final double labelWidth;
+  final String? help;
 
   @override
   Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontFamily: OsmiumTheme.fontFamily,
+      fontSize: 13,
+      color: Colors.white.withValues(alpha: 0.86),
+    );
+    final title = Text(label, style: style);
+    final control = help == null ? child : Row(
+      children: [
+        Expanded(child: child),
+        IconButton(
+          tooltip: label,
+          icon: const Icon(Icons.help_outline, size: 19, color: Colors.white70),
+          onPressed: () => showMiuixAlertDialog(context: context, title: label, message: help),
+        ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        children: [
-          SizedBox(
-            width: labelWidth,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: OsmiumTheme.fontFamily,
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.86),
-              ),
-            ),
-          ),
-          Expanded(child: child),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final measure = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final width = math.max(labelWidth, measure.width.ceilToDouble());
+        measure.dispose();
+        if (constraints.maxWidth - width < (help == null ? 178 : 204)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [title, const SizedBox(height: 8), control],
+          );
+        }
+        return Row(children: [
+          SizedBox(width: width, child: title),
+          const SizedBox(width: 12),
+          Expanded(child: control),
+        ]);
+      }),
     );
   }
 }

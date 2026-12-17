@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
+import 'package:osmium_mobile/core/models/extended_display_spec.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/models/remote_session_profile.dart';
 import 'package:osmium_mobile/core/models/touch_key_layout.dart';
@@ -18,6 +19,8 @@ import 'package:osmium_mobile/services/session/lock_pin.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/services/storage/touch_layout_store.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
+import 'package:osmium_mobile/ui/layouts/layout_exchange_page.dart';
+import 'package:osmium_mobile/ui/layouts/layout_submission_form.dart';
 import 'package:osmium_mobile/ui/session/widgets/touch_layout_editor.dart';
 import 'package:osmium_mobile/ui/session/widgets/touch_scheme_picker_overlay.dart';
 import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
@@ -113,9 +116,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
           ? app.accountService.currentLtoken
           : null,
       onDisconnectRequested: () => _exitSession(closeDialogs: true),
-      onDesktopWallpaperReceived: widget.request.lanPeer != null ? null : (deviceId, bytes) {
-        app.saveDeviceWallpaper(deviceId, bytes);
-      },
+      onDesktopWallpaperReceived: app.saveDeviceWallpaper,
     );
     _signals = SessionSignals(_session);
     _sessionLifecycle = AppLifecycleListener(
@@ -218,6 +219,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         extendedDisplayWidth: request.extendedDisplayWidth,
         extendedDisplayHeight: request.extendedDisplayHeight,
         extendedDisplayRefreshRate: request.extendedDisplayRefreshRate,
+        extendedDisplayPhysicalWidthMm: request.extendedDisplayPhysicalWidthMm,
+        extendedDisplayPhysicalHeightMm:
+            request.extendedDisplayPhysicalHeightMm,
+        extendedDisplayPortrait: request.extendedDisplayPortrait,
       );
     }
     await _session.connect(request, ltoken: ltoken);
@@ -245,6 +250,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
           _session.phase != SessionPhase.streaming) {
         return;
       }
+      _session.applySettings(_appController.settings);
       if (!_session.profile.settings.containsKey('displayMode')) {
         _session.applySettings(
           _session.settings.copyWith(
@@ -253,10 +259,87 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         );
       }
       if (_connectRequest.extendedDisplayWidth == request.extendedDisplayWidth &&
-          _connectRequest.extendedDisplayHeight == request.extendedDisplayHeight) {
+          _connectRequest.extendedDisplayHeight ==
+              request.extendedDisplayHeight &&
+          _connectRequest.extendedDisplayRefreshRate ==
+              request.extendedDisplayRefreshRate &&
+          _connectRequest.extendedDisplayPhysicalWidthMm ==
+              request.extendedDisplayPhysicalWidthMm &&
+          _connectRequest.extendedDisplayPhysicalHeightMm ==
+              request.extendedDisplayPhysicalHeightMm &&
+          _connectRequest.extendedDisplayPortrait ==
+              request.extendedDisplayPortrait) {
         return;
       }
       _connectRequest = request;
+      _closePanel();
+      await _session.disconnect();
+      await _startConnect();
+    } finally {
+      _changingExtendedDisplayResolution = false;
+    }
+  }
+
+  Future<void> _toggleExtendedDisplayOrientation() async {
+    if (_changingExtendedDisplayResolution ||
+        _closing ||
+        _session.phase != SessionPhase.streaming) {
+      return;
+    }
+    _changingExtendedDisplayResolution = true;
+    try {
+      final currentlyPortrait =
+          _connectRequest.extendedDisplayPortrait ||
+          _session.extendedDisplayPortrait ||
+          _connectRequest.extendedDisplayHeight >
+              _connectRequest.extendedDisplayWidth;
+      final nextOrientation = currentlyPortrait
+          ? ExtendedDisplayOrientation.landscape
+          : ExtendedDisplayOrientation.portrait;
+      await _appController.updateSettings(
+        _appController.settings.copyWith(
+          extendedDisplayOrientation: nextOrientation,
+        ),
+      );
+      if (!mounted || _closing) return;
+      _session.applySettings(_appController.settings);
+
+      final metrics = await ref.read(platformBridgeProvider).getDisplayMetrics();
+      if (!mounted || _closing) return;
+      final spec = resolveExtendedDisplaySpec(
+        metrics: metrics,
+        scalePreset: _appController.settings.extendedDisplayScalePreset,
+        orientation: nextOrientation,
+        maxFps: _appController.settings.extendedDisplayMaxFps,
+      );
+      final profile = _appController.sessionProfileFor(
+        widget.request.targetDeviceId,
+      );
+      var targetWidth = spec.width;
+      var targetHeight = spec.height;
+      if (profile.extendedDisplaySize case final custom?) {
+        final swapped = (custom.height > custom.width) != spec.isPortrait;
+        final nextCustom = swapped
+            ? (width: custom.height, height: custom.width)
+            : custom;
+        profile.extendedDisplaySize = nextCustom;
+        await _appController.saveSessionProfile(
+          widget.request.targetDeviceId,
+          profile,
+        );
+        targetWidth = nextCustom.width;
+        targetHeight = nextCustom.height;
+      }
+      if (!mounted || _closing) return;
+      _connectRequest = _connectRequest.copyWith(
+        extendedDisplayWidth: targetWidth,
+        extendedDisplayHeight: targetHeight,
+        extendedDisplayRefreshRate: spec.refreshRate,
+        extendedDisplayPhysicalWidthMm: spec.physicalWidthMm,
+        extendedDisplayPhysicalHeightMm: spec.physicalHeightMm,
+        extendedDisplayPortrait: spec.isPortrait,
+        extendedDisplayInviteId: '',
+      );
       _closePanel();
       await _session.disconnect();
       await _startConnect();
@@ -427,7 +510,35 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     }
   }
 
-  Future<bool> _refreshTouchCloud({String? cursor}) async {
+  Future<void> _importCloudPreset(bool marketplace) async {
+    final scope = _touchAccountScope;
+    if (scope == null || _touchBusy || _touchEditing) return;
+    setState(() => _touchBusy = true);
+    String? id;
+    try {
+      id = marketplace
+          ? await Navigator.of(context).push<String>(
+              MaterialPageRoute(builder: (_) => TouchLayoutExchangePage(
+                account: _touchAccountService, scope: scope, inSession: true,
+              )),
+            )
+          : await importPrivateLayout(context, _touchAccountService, scope);
+      if (!mounted || _touchAccountService.requestScope != scope) return;
+      if (marketplace || id != null) {
+        _touchPageCursors..clear()..add(null);
+        if (!await _refreshTouchCloud(include: id)) return;
+      }
+    } finally {
+      if (mounted) setState(() => _touchBusy = false);
+    }
+    if (!mounted || id == null || !_touchPresets.any((preset) => preset.id == id)) return;
+    if (await _saveTouchLayouts(_touchPresets, id, enabled: true) && mounted) {
+      _closeTouchSchemePicker();
+      _showTouchNotice(context.l10n.layoutExchangeImported);
+    }
+  }
+
+  Future<bool> _refreshTouchCloud({String? cursor, String? include}) async {
     final scope = _touchAccountScope;
     if (scope == null) return false;
     final response = await _touchAccountService.fetchTouchLayouts(scope, cursor: cursor);
@@ -445,6 +556,15 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       final active = await _touchAccountService.fetchTouchLayout(scope, _touchActiveId);
       if (!mounted) return false;
       if (active.ok && active.data != null) cloud.add(active.data!);
+    }
+    if (include != null && !cloud.any((preset) => preset.id == include)) {
+      final imported = await _touchAccountService.fetchTouchLayout(scope, include);
+      if (!mounted) return false;
+      if (!imported.ok || imported.data == null) {
+        _showTouchNotice(context.l10n.touchLayoutsOffline);
+        return false;
+      }
+      cloud.add(imported.data!);
     }
     setState(() {
       _touchRevision = snapshot.revision;
@@ -924,6 +1044,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               onChangeExtendedDisplayResolution: widget.request.extendedDisplay
                   ? _changeExtendedDisplayResolution
                   : null,
+              onToggleExtendedDisplayOrientation: widget.request.extendedDisplay
+                  ? _toggleExtendedDisplayOrientation
+                  : null,
               touchButtons: _activeTouchButtons,
               touchEnabled: _touchEnabled,
               onTouchEnabledChanged: (enabled) {
@@ -972,6 +1095,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               onOpenEditor: _toggleTouchEditor,
               onStartEditing: () => _setTouchEditing(true),
               onEditNewPreset: _editNewTouchLayout,
+              onImportCloud: _touchAccountScope == null ? null : _importCloudPreset,
               onImportLocal: _unimportedLocalTouchPresets.isEmpty
                   ? null
                   : _importLocalTouchPresets,

@@ -886,6 +886,11 @@ class OsmiumEngine {
     }
   }
 
+  int? presentedFrameId(Pointer<Void>? session) {
+    if (session == null || session == nullptr) return null;
+    return _bindings?.presentedFrameId?.call(session);
+  }
+
   void switchDisplay(Pointer<Void>? session, int displayIndex) {
     if (session == null || session == nullptr) return;
     _bindings?.switchDisplay(session, displayIndex);
@@ -901,6 +906,23 @@ class OsmiumEngine {
     final setScale = _bindings?.setHostDisplayScale;
     return setScale != null &&
         setScale(session, displayToken, displayIndex, scale) != 0;
+  }
+
+  bool setSuperScreen(
+    Pointer<Void>? session, {
+    required int requestId,
+    required int width,
+    required int height,
+    required int refreshRate,
+  }) {
+    final fn = _bindings?.setSuperScreen;
+    if (fn == null ||
+        session == null ||
+        session == nullptr ||
+        requestId <= 0) {
+      return false;
+    }
+    return fn(session, requestId, width, height, refreshRate) != 0;
   }
 
   void updateVideoParams(
