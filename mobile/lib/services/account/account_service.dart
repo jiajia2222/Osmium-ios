@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:osmium_legal/osmium_legal.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
+import 'package:osmium_network/apple_authorization.dart';
+import 'package:osmium_network/feedback.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
@@ -71,6 +73,35 @@ class AccountService {
       : null;
   String get currentLtoken =>
       (_session != null && _session!.isLtokenValid) ? _session!.ltoken : '';
+
+  String? get feedbackUserId {
+    final user = _session;
+    if (!isLoggedIn || user == null || user.locked || user.userId.isEmpty ||
+        _apiBaseUrl != OsmiumConstants.defaultApiBaseUrl) {
+      return null;
+    }
+    return user.userId;
+  }
+
+  Future<String?> issueFeedbackTicket(String owner, List<FeedbackRecord> logs) async {
+    if (feedbackUserId != owner || logs.length > 6 ||
+        logs.any((item) => !item.belongsTo(owner))) {
+      return null;
+    }
+    final response = await _sendAuthed(
+      'POST',
+      '/api/account/feedback-ticket',
+      scope: requestScope,
+      body: {
+        'platform': isHarmonyOS ? 'harmony' : Platform.isIOS ? 'ios' : 'android',
+        'logs': logs.map((record) => record.toJson()).toList(),
+      },
+    );
+    if (response.statusCode != 200 || feedbackUserId != owner) return null;
+    final data = response.data;
+    if (data case {'ok': true, 'data': {'ticket': String ticket}}) return ticket;
+    return null;
+  }
 
   final _sessionController = StreamController<AccountSessionData?>.broadcast();
   Stream<AccountSessionData?> get sessionStream => _sessionController.stream;
@@ -481,10 +512,11 @@ class AccountService {
 
   Future<AccountApiResult<OAuthProvidersData>> fetchOAuthProviders() async {
     try {
+      final nativeApple = await AppleAuthorization.available();
       final resp = await _sendOAuthRequest(
         (platform) => _dio.get<dynamic>(
           '/api/auth/oauth/providers',
-          queryParameters: {'platform': platform},
+          queryParameters: {'platform': platform, if (nativeApple) 'apple_native': '1'},
         ),
       );
       final parsed = _parseEnvelope<OAuthProvidersData>(
@@ -514,11 +546,13 @@ class AccountService {
     required DeviceIdentity identity,
   }) async {
     try {
+      final nativeApple = provider == 'apple' && await AppleAuthorization.available();
       final resp = await _sendOAuthRequest(
         (platform) => _dio.post<dynamic>(
           '/api/auth/oauth/start',
           data: {
             'provider': provider.trim().toLowerCase(),
+            if (nativeApple) 'apple_native': true,
             'platform': platform,
             'device_id': identity.deviceId,
             'device_name': identity.deviceName,
@@ -551,6 +585,32 @@ class AccountService {
         message: OsmiumI18n.current.networkError(e),
       );
     }
+  }
+
+  Future<AppleAuthorizationResult> authorizeNativeApple(
+    OAuthStartData session, {
+    required bool Function() stillActive,
+  }) {
+    if (!session.usesNativeApple) {
+      return Future.value(AppleAuthorizationResult.failed);
+    }
+    return AppleAuthorization.authorize(
+      state: session.state,
+      nonce: session.appleNonce,
+      submit: (grant) async {
+        if (!stillActive()) return false;
+        final response = await _dio.post<dynamic>(
+          '/api/auth/oauth/apple/native',
+          data: grant,
+          options: Options(
+            followRedirects: false,
+            headers: {'X-OAuth-Secret': session.pollSecret},
+          ),
+        );
+        final body = response.data;
+        return response.statusCode == 200 && body is Map && body['ok'] == true;
+      },
+    );
   }
 
   Future<AccountApiResult<OAuthStatusData>> pollOAuthStatus({
@@ -619,10 +679,12 @@ class AccountService {
       );
     }
     try {
+      final nativeApple = await AppleAuthorization.available();
+      final nativeFlag = nativeApple ? 1 : 0;
       final resp = await _sendOAuthRequest(
         (platform) => _sendAuthed(
           'GET',
-          '/api/account/oauth/bindings?platform=$platform',
+          '/api/account/oauth/bindings?platform=$platform&apple_native=$nativeFlag',
         ),
       );
       final parsed = _parseEnvelope<OAuthBindingsData>(
@@ -662,12 +724,14 @@ class AccountService {
       );
     }
     try {
+      final nativeApple = provider == 'apple' && await AppleAuthorization.available();
       final resp = await _sendOAuthRequest(
         (platform) => _sendAuthed(
           'POST',
           '/api/account/oauth/bind/start',
           body: {
             'provider': provider.trim().toLowerCase(),
+            if (nativeApple) 'apple_native': true,
             'platform': platform,
           },
         ),
@@ -878,6 +942,7 @@ class AccountService {
         data: body,
         options: Options(
           method: method,
+          followRedirects: path == '/api/account/feedback-ticket' ? false : null,
           headers: {
             ...?extraHeaders,
             'X-LToken': currentLtoken,

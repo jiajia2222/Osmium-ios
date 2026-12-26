@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
+import 'package:osmium_network/feedback.dart';
 import 'package:osmium_network/https_channel.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -311,6 +312,7 @@ class RemoteSessionController extends ChangeNotifier {
     this.recoveryToken,
     this.onDesktopWallpaperReceived,
     this.onDisconnectRequested,
+    this.feedbackUserId,
     this.lockPinStore,
     this.isSessionForeground,
     OsmiumEngine Function()? isolateEngineFactory,
@@ -378,6 +380,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   SessionPhase _phase = SessionPhase.idle;
   SessionPhase get phase => _phase;
+  final String? feedbackUserId;
   SessionDebugLog? _sessionDebugLog;
 
   String _statusText = '';
@@ -465,6 +468,67 @@ class RemoteSessionController extends ChangeNotifier {
   final _osdAverager = SessionStatsAverager();
   SessionStatsSnapshot _osdStats = const SessionStatsSnapshot();
   SessionStatsSnapshot get osdStats => _osdStats;
+  DateTime? _connectedAt;
+  DateTime? get connectedAt => _connectedAt;
+  String _peerEndpoint = '';
+  String get peerIp => _stripPort(_peerEndpoint);
+  String _localIp = '';
+  List<Map<String, dynamic>> _localCandidates = const [];
+
+  static String _stripPort(String endpoint) {
+    if (endpoint.isEmpty) return '';
+    if (endpoint.startsWith('[')) {
+      final end = endpoint.indexOf(']');
+      return end > 1 ? endpoint.substring(1, end) : endpoint;
+    }
+    final firstColon = endpoint.indexOf(':');
+    if (firstColon != -1 && firstColon == endpoint.lastIndexOf(':')) {
+      return endpoint.substring(0, firstColon);
+    }
+    return endpoint;
+  }
+
+  String localIpForRoute(int transportRoute) {
+    if (_localIp.isNotEmpty) return _localIp;
+    final candidates = <(String ip, String type)>[];
+    for (final entry in _localCandidates) {
+      final ip = (entry['ip'] as String?)?.trim() ?? '';
+      final type = (entry['type'] as String?)?.trim() ?? '';
+      if (ip.isEmpty ||
+          ip == '127.0.0.1' ||
+          ip == '::1' ||
+          type == 'loopback') {
+        continue;
+      }
+      candidates.add((ip, type));
+    }
+    if (candidates.isEmpty) return '';
+
+    String? firstWhere(bool Function((String ip, String type)) test) {
+      for (final c in candidates) {
+        if (test(c)) return c.$1;
+      }
+      return null;
+    }
+
+    return switch (transportRoute) {
+          2 => firstWhere(
+              (c) =>
+                  c.$1.contains(':') &&
+                  !c.$1.toLowerCase().startsWith('fe80:'),
+            ) ??
+            firstWhere((c) => c.$1.contains(':')),
+          3 => firstWhere((c) => c.$2 == 'srflx') ??
+            firstWhere((c) => c.$2 == 'lan4') ??
+            firstWhere((c) => !c.$1.contains(':')),
+          1 => firstWhere((c) => c.$2 == 'lan4') ??
+            firstWhere((c) => !c.$1.contains(':')),
+          _ => firstWhere((c) => c.$2 == 'srflx') ??
+            firstWhere((c) => c.$2 == 'lan4') ??
+            candidates.first.$1,
+        } ??
+        '';
+  }
   bool _weakNetwork = false;
   bool get weakNetwork =>
       _phase == SessionPhase.streaming && _hasReceivedFirstFrame && _weakNetwork;
@@ -789,6 +853,7 @@ class RemoteSessionController extends ChangeNotifier {
       _sessionDebugLog = SessionDebugLog()
         ..record('session_started', {
           'schema': 1,
+          'feedbackOwner': feedbackUserId == null ? null : feedbackOwner(feedbackUserId!),
           'platform': Platform.operatingSystem,
           'connectionMode': connectionMode.name,
           'automaticRelayFallback': _settings.automaticRelayFallback,
@@ -830,6 +895,10 @@ class RemoteSessionController extends ChangeNotifier {
     _stats = const SessionStatsSnapshot();
     _osdStats = const SessionStatsSnapshot();
     _osdAverager.reset();
+    _connectedAt = null;
+    _peerEndpoint = '';
+    _localIp = '';
+    _localCandidates = const [];
     _profileRestored = false;
     _micGenerationAtConnect = _micGeneration;
     _hostStatus = const HostSessionStatusDto();
@@ -1291,6 +1360,15 @@ class RemoteSessionController extends ChangeNotifier {
       _transportHandle = transportPtr;
       final transportAddr = transportPtr.address;
       final localCandidatesJson = transportRes.$2;
+      try {
+        final decoded = jsonDecode(localCandidatesJson);
+        if (decoded is List) {
+          _localCandidates = decoded
+              .whereType<Map>()
+              .map((entry) => Map<String, dynamic>.from(entry))
+              .toList(growable: false);
+        }
+      } catch (_) {}
 
       final advertisedCandidatesJson = relayOnly
           ? '[]'
@@ -1372,7 +1450,10 @@ class RemoteSessionController extends ChangeNotifier {
             ),
           );
           if (aborted()) return false;
-          if (p2p.$1) break;
+          if (p2p.$1) {
+            if (p2p.$3.isNotEmpty) _peerEndpoint = p2p.$3;
+            break;
+          }
           final elapsedMs = DateTime.now().millisecondsSinceEpoch - attemptStartMs;
           if (elapsedMs < 200 || relayFallbackComp.isCompleted) break;
         }
@@ -1697,6 +1778,7 @@ class RemoteSessionController extends ChangeNotifier {
       return;
     }
     if (aborted()) return;
+    _connectedAt ??= DateTime.now();
     _nativeAudioEnabled = effectiveSettings.enableAudio;
     engine.setAudioMute(_sessionHandle, audioMuted);
     engine.setAudioVolume(_sessionHandle, audioVolume);
@@ -1715,7 +1797,7 @@ class RemoteSessionController extends ChangeNotifier {
       _mainlandP2pTimer = engine.mainlandP2pMonitor?.watch(
         transport,
         active: () => !aborted() && _transportHandle == transport && _sessionHandle != null &&
-            _recovery.visible && _canRecoverDirectVideo(_stats),
+            _canRecoverDirectVideo(_stats),
         recover: (reason, stillNeeded) => _switchVideoRelay(
           true,
           recovery: (reason: 'p2p_${reason.name}', stillNeeded: stillNeeded),
@@ -1790,6 +1872,8 @@ class RemoteSessionController extends ChangeNotifier {
       }
 
       _lanChannel = channel;
+      _peerEndpoint = LanNetwork.addressOf(channel.remoteIp).address;
+      _localIp = LanNetwork.addressOf(channel.localIp).address;
       _setPhase(SessionPhase.negotiatingTransport, OsmiumI18n.current.establishingADirectConnection);
       final local = engine.createLanTransport(channel.localIp);
       _transportHandle = local.transport;
@@ -1952,25 +2036,20 @@ class RemoteSessionController extends ChangeNotifier {
     RelayWaitSink? progress,
   }) async {
     _videoCommunityRelay?.close();
-    var opened = false;
     final connection = _videoCommunityRelay = CommunityRelayConnection(
       signaling,
-      (offer, cancelled, lost, commit) async {
-        final connected = await _connectCloudRelay(
-          sessionId: route.sessionId,
-          relayPath: offer.relayPath,
-          relayToken: offer.relayToken,
-          sessionToken: sessionToken,
-          aborted: () => aborted() || cancelled(),
-          connectionLost: lost,
-          allocation: offer,
-          commit: commit,
-          requirePeerReady: liveSwitch,
-          canOpen: opened ? null : canOpen,
-        );
-        if (connected) opened = true;
-        return connected;
-      },
+      (offer, cancelled, lost, commit, beforeProof) => _connectCloudRelay(
+        sessionId: route.sessionId,
+        relayPath: offer.relayPath,
+        relayToken: offer.relayToken,
+        sessionToken: sessionToken,
+        aborted: () => aborted() || cancelled(),
+        connectionLost: lost,
+        allocation: offer,
+        commit: commit,
+        requirePeerReady: liveSwitch,
+        beforeProof: beforeProof,
+      ),
       (defer) {
         _relayPumpTimer?.cancel();
         _relayPumpTimer = null;
@@ -1982,17 +2061,7 @@ class RemoteSessionController extends ChangeNotifier {
         closeRelaySocket(socket, defer);
       },
     );
-    final admissionCheck = canOpen == null
-        ? null
-        : Timer.periodic(const Duration(milliseconds: 250), (_) {
-            if (!_isVideoOnRelay && !canOpen()) connection.close();
-          });
-    final bool connected;
-    try {
-      connected = await connection.start(route, progress: progress);
-    } finally {
-      admissionCheck?.cancel();
-    }
+    final connected = await connection.start(route, progress: progress, canOpen: canOpen);
     if (!connected && identical(_videoCommunityRelay, connection)) {
       _videoCommunityRelay = null;
       connection.close();
@@ -2225,12 +2294,12 @@ class RemoteSessionController extends ChangeNotifier {
     CommitRelay? commit,
     RelayWaitSink? progress,
     bool requirePeerReady = false,
-    bool Function()? canOpen,
+    bool Function()? beforeProof,
   }) async {
     Uri? relayUri;
     HttpsChannel? opened;
     try {
-      if (aborted() || canOpen?.call() == false) return false;
+      if (aborted()) return false;
       final targetUri = relayUri = _buildRelayUri(
         relayPath: relayPath,
         sessionId: sessionId,
@@ -2243,7 +2312,7 @@ class RemoteSessionController extends ChangeNotifier {
       final ws = allocation != null || progress == null
           ? await openHttpsRelay(targetUri, allocation?.node?.address, openSocket, headers)
           : await openRelaySocket(openSocket(), progress: progress);
-      if (aborted() || canOpen?.call() == false || _transportHandle == null) {
+      if (aborted() || _transportHandle == null) {
         await ws.close();
         return false;
       }
@@ -2255,7 +2324,7 @@ class RemoteSessionController extends ChangeNotifier {
       var socketBound = false;
       bool bindNative() {
         if (socketBound) return true;
-        if (aborted() || canOpen?.call() == false) return false;
+        if (aborted()) return false;
         if ((!_relayBound.contains(transportAddr) ||
                 (commit == null && requirePeerReady) ||
                 _isVideoOnRelay) &&
@@ -2274,6 +2343,7 @@ class RemoteSessionController extends ChangeNotifier {
 
       final inbound = await openRelayInbound(
         signaling, ws, allocation,
+        beforeProof: () => !aborted() && (beforeProof?.call() ?? true),
         commit: commit == null ? null : () => commit(
           () => !aborted() && ws.readyState == HttpsChannel.open && bindNative(),
         ),
@@ -2441,6 +2511,7 @@ class RemoteSessionController extends ChangeNotifier {
         _relayWs = null;
         unawaited(opened.close());
       }
+      if (aborted()) return false;
       _relayStage = 'ws';
       _logRelayFailure('connect', relayUri, sessionId, e);
       return false;
@@ -2551,6 +2622,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   bool _canRecoverDirectVideo(SessionStatsSnapshot stats) =>
       _phase == SessionPhase.streaming &&
+      _recovery.visible &&
       !_relayPreferred &&
       _settings.automaticRelayFallback &&
       _settings.connectionMode == RemoteConnectionMode.auto &&
@@ -3326,6 +3398,10 @@ class RemoteSessionController extends ChangeNotifier {
     _stats = const SessionStatsSnapshot();
     _osdStats = const SessionStatsSnapshot();
     _osdAverager.reset();
+    _connectedAt = null;
+    _peerEndpoint = '';
+    _localIp = '';
+    _localCandidates = const [];
     _weakNetwork = false;
     _setPhase(SessionPhase.requesting, paired
         ? OsmiumI18n.current.waitForPairedLan

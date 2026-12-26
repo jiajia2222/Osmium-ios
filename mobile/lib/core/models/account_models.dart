@@ -239,20 +239,32 @@ class AccountSessionData {
 class OAuthProvidersData {
   const OAuthProvidersData({
     this.google = false,
+    this.github = false,
+    this.microsoft = false,
+    this.apple = false,
     this.qq = false,
     this.wechat = false,
   });
 
   final bool google;
+  final bool github;
+  final bool microsoft;
+  final bool apple;
   final bool qq;
   final bool wechat;
 
-  bool get hasAny => google || qq || wechat;
+  bool get hasAny => google || github || microsoft || apple || qq || wechat;
 
   bool isAvailable(String provider) {
     switch (provider) {
       case 'google':
         return google;
+      case 'github':
+        return github;
+      case 'microsoft':
+        return microsoft;
+      case 'apple':
+        return apple;
       case 'qq':
         return qq;
       case 'wechat':
@@ -265,6 +277,9 @@ class OAuthProvidersData {
   factory OAuthProvidersData.fromJson(Map<String, dynamic> json) {
     return OAuthProvidersData(
       google: json['google'] == true,
+      github: json['github'] == true,
+      microsoft: json['microsoft'] == true,
+      apple: json['apple'] == true,
       qq: json['qq'] == true,
       wechat: json['wechat'] == true,
     );
@@ -277,6 +292,7 @@ class OAuthStartData {
     required this.state,
     required this.pollSecret,
     required this.authorizeUrl,
+    this.appleNonce = '',
     required this.pollUrl,
     required this.expiresIn,
     required this.pollIntervalMs,
@@ -286,6 +302,9 @@ class OAuthStartData {
   final String state;
   final String pollSecret;
   final String authorizeUrl;
+  final String appleNonce;
+
+  bool get usesNativeApple => provider == 'apple' && appleNonce.isNotEmpty;
   final String pollUrl;
   final int expiresIn;
   final int pollIntervalMs;
@@ -296,6 +315,7 @@ class OAuthStartData {
       state: (json['state'] ?? '').toString(),
       pollSecret: (json['poll_secret'] ?? '').toString(),
       authorizeUrl: (json['authorize_url'] ?? '').toString(),
+      appleNonce: (json['apple_nonce'] ?? '').toString(),
       pollUrl: (json['poll_url'] ?? '').toString(),
       expiresIn: (json['expires_in'] as num?)?.toInt() ?? 300,
       pollIntervalMs: (json['poll_interval_ms'] as num?)?.toInt() ?? 1200,

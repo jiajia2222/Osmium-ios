@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:osmium_network/apple_authorization.dart';
 import 'package:flutter/material.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
 import 'package:flutter/services.dart';
@@ -154,6 +155,9 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
 
   String _oauthProviderLabel(String provider) => switch (provider) {
     'google' => 'Google',
+    'github' => 'GitHub',
+    'microsoft' => 'Microsoft',
+    'apple' => 'Apple',
     'qq' => 'QQ',
     'wechat' => context.l10n.wechat,
     _ => provider,
@@ -228,7 +232,8 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
 
     final res = await ref.read(appControllerProvider).startOAuthBind(provider);
     if (!mounted) return;
-    if (!res.ok || res.data == null || res.data!.authorizeUrl.isEmpty) {
+    if (!res.ok || res.data == null ||
+        (!res.data!.usesNativeApple && res.data!.authorizeUrl.isEmpty)) {
       setState(() {
         _oauthBindBusy = false;
         _accountError = res.message.isNotEmpty
@@ -241,6 +246,27 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
     final session = res.data!;
     _stopOAuthBindPolling(cancelRemote: false);
     _oauthBindSession = session;
+
+    if (session.usesNativeApple) {
+      final service = ref.read(accountServiceProvider);
+      final outcome = await service.authorizeNativeApple(
+        session,
+        stillActive: () => mounted && _oauthBindSession == session,
+      );
+      if (!mounted || _oauthBindSession != session) return;
+      if (outcome == AppleAuthorizationResult.submitted) {
+        await _pollOAuthBindOnce();
+        if (!mounted || _oauthBindSession != session) return;
+      }
+      _stopOAuthBindPolling(cancelRemote: true);
+      setState(() {
+        _oauthBindBusy = false;
+        if (outcome != AppleAuthorizationResult.cancelled) {
+          _accountError = context.l10n.authorizationWasnTCompletedPleaseTryAgain;
+        }
+      });
+      return;
+    }
 
     final bridge = ref.read(platformBridgeProvider);
     final opened = await bridge.openExternalUrl(session.authorizeUrl);
@@ -1187,6 +1213,11 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
     final canManageEmail = !acct.hasEmail || profileComplete;
     final canSetPassword = acct.hasEmail && !acct.hasPassword;
     final oauthBindings = app.oauthBindings;
+    final visibleProviders = oauthBindings == null
+        ? const <String>[]
+        : const ['google', 'github', 'microsoft', 'apple', 'qq', 'wechat']
+            .where(oauthBindings.isVisible)
+            .toList(growable: false);
 
     final page = AppBackgroundScaffold(
       backgroundColor: OsmiumColors.pageBg(isDark),
@@ -1407,25 +1438,18 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
                           MobileCard(
                             child: Column(
                               children: [
-                                for (final provider in const [
-                                  'google',
-                                  'qq',
-                                  'wechat',
-                                ])
-                                  if (oauthBindings.isVisible(provider)) ...[
-                                    if (provider != 'google' &&
-                                        oauthBindings.isVisible('google'))
-                                      const MobileDivider(indent: 52),
-                                    _buildOAuthTile(
-                                      provider: provider,
-                                      isBound: oauthBindings.isBound(provider),
-                                      isAvailable: oauthBindings.isAvailable(
-                                        provider,
-                                      ),
-                                      profileComplete: profileComplete,
-                                      acct: acct,
+                                for (final (index, provider) in visibleProviders.indexed) ...[
+                                  if (index > 0) const MobileDivider(indent: 52),
+                                  _buildOAuthTile(
+                                    provider: provider,
+                                    isBound: oauthBindings.isBound(provider),
+                                    isAvailable: oauthBindings.isAvailable(
+                                      provider,
                                     ),
-                                  ],
+                                    profileComplete: profileComplete,
+                                    acct: acct,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1489,12 +1513,18 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
         (isBound || isAvailable);
     final Widget brandIcon = switch (provider) {
       'google' => const GoogleBrandIcon(size: 20),
+      'github' => const GitHubBrandIcon(),
+      'microsoft' => const MicrosoftBrandIcon(),
+      'apple' => Icon(Icons.apple, size: 24, color: Theme.of(context).colorScheme.onSurface),
       'qq' => const QqBrandIcon(size: 20),
       'wechat' => const WechatBrandIcon(size: 20),
       _ => const Icon(Icons.link_rounded, size: 20),
     };
     final title = switch (provider) {
       'google' => context.l10n.googleAccount,
+      'github' => context.l10n.githubAccount,
+      'microsoft' => context.l10n.microsoftAccount,
+      'apple' => context.l10n.appleAccount,
       'qq' => context.l10n.qqAccount,
       'wechat' => context.l10n.wechatAccount,
       _ => provider,
