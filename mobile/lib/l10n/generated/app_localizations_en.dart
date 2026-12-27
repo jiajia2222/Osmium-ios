@@ -10,7 +10,178 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get factorEmailSend => 'Send an email code';
+
+  @override
+  String get factorEmailCode => 'Email code';
+
+  @override
+  String get factorEmailSent => 'Enter the 6-digit code sent to';
+
+  @override
+  String get factorEmailRetry => 'Resend email code';
+
+  @override
+  String get factorEmailWrong => 'The email code is incorrect or has expired.';
+
+  @override
+  String get factorEmailExisting => 'Use the code sent by email';
+
+  @override
+  String get factorPhoneRequest => 'Are you signing in?';
+
+  @override
+  String get factorPhoneEnter => 'Enter the 6 digits shown on your own sign-in screen. Deny the request if you did not start it.';
+
+  @override
+  String get factorPhoneDevice => 'Device';
+
+  @override
+  String get factorPhoneAddress => 'IP address';
+
+  @override
+  String get factorPhoneMethod => 'Sign-in method';
+
+  @override
+  String get factorPhoneCode => '6 digits from the sign-in screen';
+
+  @override
+  String get factorPhoneApprove => 'Approve sign-in';
+
+  @override
+  String get factorPhoneReject => 'Deny';
+
+  @override
+  String get factorPhoneApproved => 'Sign-in approved.';
+
+  @override
+  String get factorPhoneAwaiting => 'Open Osmium to review a sign-in request.';
+
+  @override
+  String get factorPhoneOther => 'Other sign-in method';
+
+  @override
+  String get factorPhonePair => 'Pair this phone';
+
+  @override
+  String get factorPhoneReplace => 'Use this phone instead';
+
+  @override
+  String get factorPhonePaired => 'This phone can approve sign-ins on computers and desktop browsers.';
+
+  @override
+  String get factorPhoneNotPaired => 'Pair this phone to approve computer and desktop web sign-ins. Mobile sign-ins still require a separate second factor.';
+
+  @override
+  String get factorPhonePairedElsewhere => 'Another phone receives requests. Pairing this phone will disconnect the previous one.';
+
+  @override
+  String get factorPhoneNeedsTotp => 'Set up an authenticator first. Phone approval is an additional second factor.';
+
+  @override
+  String get factorTotpSetup => 'Set up authenticator';
+
+  @override
+  String get factorTotpHelp => 'Add this setup key in your authenticator, then enter the 6 digits it generates. Keep the key private.';
+
+  @override
+  String get factorTotpReady => 'Authenticator enabled. Wait for the next code to pair this phone.';
+
+  @override
+  String get factorPasswordNeeded => 'Set a sign-in password for this account first.';
+
+  @override
+  String get factorPhoneCheck => 'Check pending requests';
+
+  @override
+  String get factorPhoneNone => 'No pending sign-in requests.';
+
+  @override
+  String get factorPhoneWrong => 'The numbers do not match. Three incorrect attempts deny this request.';
+
+  @override
+  String get hardwareKeyTitle => 'Hardware key';
+
+  @override
+  String get hardwareKeyCreate => 'Add a hardware key';
+
+  @override
+  String get hardwareKeySignIn => 'Sign in with a hardware key';
+
+  @override
+  String get hardwareKeyPick => 'Choose a hardware key';
+
+  @override
+  String get hardwareKeyLabel => 'Key name';
+
+  @override
+  String get hardwareKeyCreateHelp => 'Verify your password, then follow the system prompt. The private key stays in the secure hardware.';
+
+  @override
+  String get hardwareKeyNoLocal => 'No hardware key is saved here. Sign in another way and add one in Account and security.';
+
+  @override
+  String get hardwareKeyFailed => 'Hardware verification did not finish. Check hardware support and the system screen lock, or sign in another way.';
+
+  @override
+  String get hardwareKeyAdded => 'Hardware key added for quick sign-in.';
+
+  @override
+  String get hardwareKeyNameLimit => 'Enter a key name of up to 40 characters.';
+
+  @override
+  String get factorPassword => 'Sign-in password';
+
+  @override
+  String get factorOtp => '6-digit authenticator code';
+
+  @override
+  String get factorFailed => 'Verification could not be completed. Try again later.';
+
+  @override
+  String get factorPhoneTitle => 'Phone approval';
+
+  @override
+  String get factorPhoneDenied => 'This sign-in was denied.';
+
+  @override
+  String get factorPhoneExpired => 'The request expired. Start sign-in again.';
+
+  @override
+  String get factorPhoneDisable => 'Disable phone approval';
+
+  @override
+  String get factorPhoneDisabled => 'Phone approval disabled.';
+
+  @override
+  String get factorPhoneConfirm => 'Confirm';
+
+  @override
+  String get factorPhoneSeconds => 'Time left';
+
+  @override
+  String get factorPhoneUseCode => 'Use authenticator';
+
+  @override
+  String get hardwareKeyCancel => 'Cancel';
+
+  @override
+  String get cloudProviderLabel => 'Cloud services by';
+
+  @override
+  String get cloudProviderLambda => 'Λ Lambda';
+
+  @override
+  String get cloudProviderAnd => 'and';
+
+  @override
+  String get cloudProviderAliyun => 'Aliyun';
+
+  @override
   String get feedbackTitle => 'Feedback';
+
+  @override
+  String get feedbackSuggest => 'Suggestions';
 
   @override
   String get feedbackNew => 'New report';
@@ -28,10 +199,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackLatest => 'Upload latest session';
 
   @override
-  String get feedbackLocal => 'Local session logs (optional, up to 6)';
+  String get feedbackLocal => 'Local session logs (up to 6, 10 MB total)';
 
   @override
-  String get feedbackHint => 'Only selected times, durations, roles, connection events and performance metrics are uploaded. Preview them on the website before attaching them to a new or existing report. Only you and administrators can view them.';
+  String get feedbackHint => 'Selected logs are uploaded in full with public IP addresses removed. Local addresses are preserved. Only you and administrators can view the logs. Preview them before attaching them to a new or existing report.';
+
+  @override
+  String get feedbackSizeExceeded => 'Selected logs exceed 10 MB. Choose fewer or smaller logs and try again.';
 
   @override
   String get feedbackLegacy => 'Older log, account unverified';
@@ -46,10 +220,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackEmpty => 'No local session logs yet. You can still submit a report.';
 
   @override
-  String get feedbackManual => 'Sign in to Osmium in your browser. To attach local logs, sign in to the official service in the app first.';
+  String get feedbackManual => 'Sign in to Osmium inside the feedback page in this app. To attach local logs, sign in to the official service in the app first.';
 
   @override
-  String get feedbackOpenFailed => 'Could not open feedback. Try again or sign in manually without logs.';
+  String get feedbackOpenFailed => 'Could not open feedback. Try again or sign in manually inside the app without logs.';
 
   @override
   String get feedbackWeb => 'Sign in manually';
@@ -2144,7 +2318,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr =>
-      'A login key lets you sign in to Osmium without a password or two-step verification.';
+      'Use a login key instead of a password. Two-step verification still applies when enabled.';
 
   @override
   String get noLoginKeysYet => 'No login keys yet';

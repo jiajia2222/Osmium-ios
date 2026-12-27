@@ -10,7 +10,178 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get factorEmailSend => '发送邮箱验证码';
+
+  @override
+  String get factorEmailCode => '邮箱验证码';
+
+  @override
+  String get factorEmailSent => '请输入发送至以下邮箱的6位验证码';
+
+  @override
+  String get factorEmailRetry => '重新发送邮箱验证码';
+
+  @override
+  String get factorEmailWrong => '邮箱验证码无效或已过期。';
+
+  @override
+  String get factorEmailExisting => '使用已收到的邮箱验证码';
+
+  @override
+  String get factorPhoneRequest => '确认是你本人登录吗？';
+
+  @override
+  String get factorPhoneEnter => '只输入你本人正在登录的电脑或网页上显示的6位数字。若不是本人操作，请拒绝。';
+
+  @override
+  String get factorPhoneDevice => '登录设备';
+
+  @override
+  String get factorPhoneAddress => '来源IP';
+
+  @override
+  String get factorPhoneMethod => '登录方式';
+
+  @override
+  String get factorPhoneCode => '登录页面显示的6位数字';
+
+  @override
+  String get factorPhoneApprove => '确认登录';
+
+  @override
+  String get factorPhoneReject => '拒绝';
+
+  @override
+  String get factorPhoneApproved => '已确认本次登录。';
+
+  @override
+  String get factorPhoneAwaiting => '有新的登录确认请求，请打开Osmium核对。';
+
+  @override
+  String get factorPhoneOther => '其他登录方式';
+
+  @override
+  String get factorPhonePair => '绑定本机';
+
+  @override
+  String get factorPhoneReplace => '改用本机确认';
+
+  @override
+  String get factorPhonePaired => '本机已绑定。登录电脑端或桌面网页版时，可在这里确认登录。';
+
+  @override
+  String get factorPhoneNotPaired => '绑定后，可用这台手机确认电脑端和桌面网页版的登录。手机登录仍需其他二步验证。';
+
+  @override
+  String get factorPhonePairedElsewhere => '另一台手机正在接收登录请求。改用本机后，原手机会立即解绑。';
+
+  @override
+  String get factorPhoneNeedsTotp => '请先设置身份验证器。手机确认只能作为额外的二步验证方式。';
+
+  @override
+  String get factorTotpSetup => '设置身份验证器';
+
+  @override
+  String get factorTotpHelp => '在身份验证器中添加以下设置密钥，然后输入生成的6位验证码。不要分享此密钥。';
+
+  @override
+  String get factorTotpReady => '验证器已启用。请等下一组验证码刷新后再绑定本机。';
+
+  @override
+  String get factorPasswordNeeded => '请先为账号设置登录密码。';
+
+  @override
+  String get factorPhoneCheck => '查看待确认请求';
+
+  @override
+  String get factorPhoneNone => '没有待确认的登录请求。';
+
+  @override
+  String get factorPhoneWrong => '数字不匹配，请重新核对。连续输错3次将拒绝本次登录。';
+
+  @override
+  String get hardwareKeyTitle => '硬件密钥';
+
+  @override
+  String get hardwareKeyCreate => '添加硬件密钥';
+
+  @override
+  String get hardwareKeySignIn => '使用硬件密钥登录';
+
+  @override
+  String get hardwareKeyPick => '选择硬件密钥';
+
+  @override
+  String get hardwareKeyLabel => '密钥名称';
+
+  @override
+  String get hardwareKeyCreateHelp => '验证登录密码后，按照系统提示在此设备上创建密钥。私钥保留在安全硬件中。';
+
+  @override
+  String get hardwareKeyNoLocal => '此设备还没有可用密钥。请先用其他方式登录，在账号与安全中添加硬件密钥。';
+
+  @override
+  String get hardwareKeyFailed => '硬件密钥验证未完成。请检查设备是否支持并已设置系统锁屏，或使用其他登录方式。';
+
+  @override
+  String get hardwareKeyAdded => '硬件密钥已添加，可用于快捷登录。';
+
+  @override
+  String get hardwareKeyNameLimit => '请输入不超过40个字符的密钥名称。';
+
+  @override
+  String get factorPassword => '登录密码';
+
+  @override
+  String get factorOtp => '身份验证器的6位验证码';
+
+  @override
+  String get factorFailed => '验证未完成，请稍后重试。';
+
+  @override
+  String get factorPhoneTitle => '手机确认登录';
+
+  @override
+  String get factorPhoneDenied => '此次登录已被拒绝。';
+
+  @override
+  String get factorPhoneExpired => '确认请求已过期，请重新发起登录。';
+
+  @override
+  String get factorPhoneDisable => '关闭手机确认';
+
+  @override
+  String get factorPhoneDisabled => '手机确认已关闭。';
+
+  @override
+  String get factorPhoneConfirm => '确认';
+
+  @override
+  String get factorPhoneSeconds => '剩余时间';
+
+  @override
+  String get factorPhoneUseCode => '使用身份验证器';
+
+  @override
+  String get hardwareKeyCancel => '取消';
+
+  @override
+  String get cloudProviderLabel => '云计算服务由：';
+
+  @override
+  String get cloudProviderLambda => 'Λ Lambda';
+
+  @override
+  String get cloudProviderAnd => '和';
+
+  @override
+  String get cloudProviderAliyun => 'Aliyun提供';
+
+  @override
   String get feedbackTitle => '问题反馈';
+
+  @override
+  String get feedbackSuggest => '功能建议';
 
   @override
   String get feedbackNew => '填写反馈';
@@ -28,10 +199,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackLatest => '一键上传最近一次日志';
 
   @override
-  String get feedbackLocal => '本地远控日志（可选，最多6条）';
+  String get feedbackLocal => '本地远控日志（最多6条，合计10MB）';
 
   @override
-  String get feedbackHint => '只上传选中记录的时间、时长、角色、连接事件和性能指标。日志仅你和管理员可见，可在网页预览后附到新帖或原帖。';
+  String get feedbackHint => '选中会话的完整日志会一并上传，仅移除公网IP，保留内网IP。仅你和管理员可见，可在反馈页预览后附到新帖或原帖。';
+
+  @override
+  String get feedbackSizeExceeded => '所选日志合计超过10MB，请减少选择后重试。';
 
   @override
   String get feedbackLegacy => '早期日志，账户未核实';
@@ -46,10 +220,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackEmpty => '本机还没有可用的远控日志，可直接填写反馈。';
 
   @override
-  String get feedbackManual => '可在浏览器登录Osmium账户。若要附上本地日志，请先在客户端登录官方服务。';
+  String get feedbackManual => '请在应用内反馈页使用Osmium账户登录。若要附上本地日志，需先在客户端登录官方服务。';
 
   @override
-  String get feedbackOpenFailed => '无法打开反馈页面，请重试。也可以手动登录，不附带日志。';
+  String get feedbackOpenFailed => '无法打开反馈页面，请重试。也可以在应用内手动登录，不附带日志。';
 
   @override
   String get feedbackWeb => '手动登录';
@@ -2070,7 +2244,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr =>
-      '使用登录密钥可免密码与两步验证快捷登录Osmium。';
+      '使用登录密钥可免密码登录。已开启两步验证的账号仍需完成验证。';
 
   @override
   String get noLoginKeysYet => '暂未创建登录密钥';

@@ -84,6 +84,8 @@ final class OsmiumNativeBridge: NSObject, FlutterStreamHandler, FlutterSceneLife
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any]
     switch call.method {
+    case "deviceKeyCreate", "deviceKeySign", "deviceKeyRemove":
+      OsmiumDeviceKey.handle(call.method, args: args ?? [:], result: result)
     case "appleLoginAvailable":
       result(OsmiumAppleLogin.isAvailable)
     case "appleLogin":

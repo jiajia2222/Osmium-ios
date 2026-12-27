@@ -36,8 +36,10 @@ import 'package:osmium_mobile/services/network/lan_client.dart';
 import 'package:osmium_network/lan_network.dart';
 import 'package:osmium_network/session_recovery.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/services/signaling/reconnect_window.dart';
 import 'package:osmium_mobile/services/session/aux_channel.dart';
 import 'package:osmium_mobile/services/session/community_relay_connection.dart';
+import 'package:osmium_mobile/services/session/direct_retry.dart';
 import 'package:osmium_mobile/services/session/lock_pin.dart';
 import 'package:osmium_mobile/services/session/port_mapping_client.dart';
 import 'package:osmium_mobile/services/storage/session_debug_log.dart';
@@ -48,6 +50,21 @@ const Duration strictModeGrace = Duration(seconds: 2);
 const _videoRecoveryLossMs = 2000;
 const _verifiedIpv4StandbyGraceMs = 750;
 const _videoRelayRetryMs = 4000;
+
+Map<String, int> firstFrameTimings(Uint8List payload) {
+  if (payload.length != 16 && payload.length != 32) return const {};
+  final data = ByteData.sublistView(payload);
+  const keys = [
+    'videoChunkMs', 'keyframeMs', 'decodeStartMs', 'renderMs',
+    'codecCreateMs', 'codecCreatedMs', 'codecReadyMs', 'firstInputMs',
+  ];
+  final timings = <String, int>{};
+  for (var i = 0; i < payload.length ~/ 4; i++) {
+    final value = data.getUint32(i * 4, Endian.host);
+    if (value != 0xffffffff) timings[keys[i]] = value;
+  }
+  return timings;
+}
 
 typedef DisplaySwitchState = ({int target, bool ready, Offset? entrySide});
 
@@ -199,21 +216,50 @@ Future<T> _defaultEngineOpRunner<T>(FutureOr<T> Function() op) =>
   return (created.handle.address, created.candidatesJson);
 };
 
-(bool, int, String) Function() _connectPeerOp(
+({bool connected, int route, String endpoint, Map<String, Object>? timing}) Function() _connectPeerOp(
   OsmiumEngine Function() engineFactory,
   int transportAddr,
   Uint8List sessionToken,
   String peerCandidatesJson,
   int timeoutMs,
-) => () {
-  final res = engineFactory().connectPeerP2P(
-    transport: Pointer<Void>.fromAddress(transportAddr),
+  Stopwatch? dispatchClock, {
+  bool inspectTimeout = false,
+}) => () {
+  // The VM copies the running stopwatch's monotonic start tick into this
+  // isolate. Keep the log, controller and subscriptions on the UI isolate.
+  final startedUs = dispatchClock?.elapsedMicroseconds ?? 0;
+  final engine = engineFactory();
+  final loadedUs = dispatchClock?.elapsedMicroseconds ?? 0;
+  final transport = Pointer<Void>.fromAddress(transportAddr);
+  final res = engine.connectPeerP2P(
+    transport: transport,
     sessionToken16: sessionToken,
     peerCandidatesJson: peerCandidatesJson,
     timeoutMs: timeoutMs,
   );
-  return (res.success, res.route, res.endpoint);
+  Map<String, Object>? timing;
+  if (dispatchClock != null || (inspectTimeout && !res.success)) {
+    final finishedUs = dispatchClock?.elapsedMicroseconds;
+    // Read before _runTransportOp releases the transport, even on timeout.
+    // A missing diagnostic on an older engine must not fail a connection.
+    Map<String, int> native = const {};
+    try {
+      native = engine.readPunchTiming(transport);
+    } catch (_) {}
+    timing = {
+      if (finishedUs != null) ...{
+        'dispatchToIsolateUs': startedUs,
+        'engineLoadUs': loadedUs - startedUs,
+        'ffiUs': finishedUs - loadedUs,
+      },
+      if (native.isNotEmpty) 'native': native,
+    };
+  }
+  return (connected: res.success, route: res.route, endpoint: res.endpoint, timing: timing);
 };
+
+@visibleForTesting
+const connectPeerOpForTesting = _connectPeerOp;
 
 (int, String) Function() _authenticateOp(
   OsmiumEngine Function() engineFactory,
@@ -269,6 +315,8 @@ String formatConnectReject(ConnectRejectEvent rej) {
       return OsmiumI18n.current.youCanTConnectToThisDeviceItself;
     case OsmiumErrorCode.rateLimited:
       return OsmiumI18n.current.tooManyRequestsTryAgainLater;
+    case OsmiumErrorCode.deviceIdConflict:
+      return OsmiumI18n.current.deviceIdConflictPleaseTryAgain;
   }
 
   // Host-originated string codes; the host sends English reasons.
@@ -399,6 +447,7 @@ class RemoteSessionController extends ChangeNotifier {
   bool get reconnecting => _recovery.active && !_hasReceivedFirstFrame;
   int get recoverySeconds => _recovery.elapsedSeconds;
   int _attemptNetwork = 0;
+  bool _quickRetryUsed = false;
   int _resumeAttempts = 0;
   List<PortMappingRule> _resumeMappings = const [];
   SessionConnectRequest? _request;
@@ -809,6 +858,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   Future<void> connect(SessionConnectRequest req, {required String ltoken}) {
+    _quickRetryUsed = false;
     _recovery.reset();
     _resumeAttempts = 0;
     _resumeMappings = const [];
@@ -869,8 +919,7 @@ class RemoteSessionController extends ChangeNotifier {
         });
     }
     var relayOnly = connectionMode == RemoteConnectionMode.relayOnly ||
-        (_recovery.relayPinned && connectionMode == RemoteConnectionMode.auto &&
-            _settings.automaticRelayFallback);
+        (_recovery.relayPinned && connectionMode == RemoteConnectionMode.auto);
     // "Direct only" must not punch through NAT; punch-only and direct-only may
     // never fall back to the cloud relay — until the strict window runs out.
     var punchEnabled = connectionMode != RemoteConnectionMode.directOnly;
@@ -930,12 +979,32 @@ class RemoteSessionController extends ChangeNotifier {
       return;
     }
 
+    _setPhase(SessionPhase.requesting, _recovery.active
+        ? OsmiumI18n.current.reconnectingNetwork : OsmiumI18n.current.contactingTheHost);
+    final signalLog = _sessionDebugLog;
+    final signalClock = Stopwatch()..start();
     final ready = await signaling.ensureConnectedAndResponsive(
-      timeout: const Duration(seconds: 7),
+      foreground: true,
+      trace: signalLog == null ? null : (stage, data) =>
+          signalLog.record('signaling_check', {'stage': stage, ...data}),
     );
     if (aborted()) return;
-    if (!ready || signaling.state != SignalingConnectionState.connected) {
-      _fail(OsmiumI18n.current.notConnectedToSignalingCheckYourNetworkAndTryAga, transient: true);
+    final connected = ready && signaling.canRequestRelay;
+    signalLog?.record('signaling_result', {
+      'ready': connected,
+      'waitMs': signalClock.elapsedMilliseconds,
+      'networkChanged': _attemptNetwork != _recovery.revision,
+    });
+    if (!connected) {
+      final error = signaling.registrationError;
+      if (error != null) {
+        _fail(error < 0 ? OsmiumI18n.current.signalingIsnTAvailableTryAgainShortly :
+            formatConnectReject(ConnectRejectEvent(sessionId: '', code: '$error', reason: '')));
+        return;
+      }
+      if (!_retryNetwork(waitForSignaling: true)) {
+        _fail(OsmiumI18n.current.notConnectedToSignalingCheckYourNetworkAndTryAga);
+      }
       return;
     }
 
@@ -958,6 +1027,39 @@ class RemoteSessionController extends ChangeNotifier {
       return;
     }
 
+    final window = signaling.reconnectWindow;
+    final target = DeviceIdentity.normalizeDeviceId(req.targetDeviceId);
+    Future<bool> waitForRequestWindow() async {
+      final waiting = Stopwatch()..start();
+      while (!aborted()) {
+        final remaining = window.remainingMs;
+        if (remaining <= 0) break;
+        final blocked = remaining + waiting.elapsedMilliseconds >
+            ReconnectWindow.maxAutomaticWaitMs;
+        signalLog?.record('connect_cooldown', {
+          'remainingMs': remaining, 'sinceEndMs': window.sinceEnd(target),
+          'waiting': !blocked,
+        });
+        if (blocked) {
+          _fail(OsmiumI18n.current.tooManyAttemptsWait((remaining / 1000).ceil()));
+          return false;
+        }
+        await Future<void>.delayed(Duration(milliseconds: remaining));
+      }
+      if (aborted()) return false;
+      if (!signaling.canRequestRelay) {
+        if (!_retryNetwork(waitForSignaling: true)) {
+          _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain);
+        }
+        return false;
+      }
+      return true;
+    }
+
+    // A session_end acknowledgement and its cooldown may arrive after the
+    // previous session UI has already closed. Avoid opening stale mappings.
+    if (!req.extendedDisplay && window.remainingMs > 0 && !await waitForRequestWindow()) return;
+
     unawaited(_keepAwake(true).catchError((_) {}));
     unawaited(platformBridge.setImmersiveMode(true));
 
@@ -972,7 +1074,7 @@ class RemoteSessionController extends ChangeNotifier {
         .toUpperCase();
     _sessionId = sid;
 
-    _setPhase(SessionPhase.requesting, OsmiumI18n.current.contactingTheHost);
+    if (_recovery.active) _setPhase(SessionPhase.requesting, OsmiumI18n.current.contactingTheHost);
 
     // Step 1: Generate ephemeral ECDH P-256 keypair
     _keyPair = engine.generateKeyPair();
@@ -982,9 +1084,17 @@ class RemoteSessionController extends ChangeNotifier {
     }
 
     // Set up signaling listeners scoped to this run's sessionId.
+    final debugLog = _sessionDebugLog;
+    final clock = debugLog == null ? null : (Stopwatch()..start());
+    int? requestAt, authAt, verifiedAt;
+    int? since(int? mark) => mark == null ? null : clock!.elapsedMilliseconds - mark;
     final challengeComp = Completer<ConnectChallengeEvent>();
     final bridgeComp = Completer<BridgeReadyEvent>();
+    var authVerified = false;
     final relayFallbackComp = Completer<RelayFallbackEvent>();
+    Stopwatch? bridgeClock;
+    var relayReady = false;
+    var relayRequested = false;
     final rejectComp = Completer<ConnectRejectEvent>();
     final wsLostComp = Completer<void>();
     _sessionEndSub = signaling.sessionEndedStream.listen((event) {
@@ -1011,18 +1121,39 @@ class RemoteSessionController extends ChangeNotifier {
       }),
       signaling.challengeStream.listen((e) {
         if (e.sessionId == sid && !challengeComp.isCompleted) {
+          debugLog?.record('connect_challenge', {
+            'requestToChallengeMs': since(requestAt),
+            'relayOnly': e.relayOnly,
+          });
           challengeComp.complete(e);
         }
       }),
+      signaling.authVerifiedStream.listen((id) {
+        if (id != sid || authVerified || aborted()) return;
+        authVerified = true;
+        verifiedAt = clock?.elapsedMilliseconds;
+        debugLog?.record('connect_auth_verified', {'authToVerifiedMs': since(authAt)});
+      }),
       signaling.bridgeReadyStream.listen((e) {
         if (e.sessionId == sid && !bridgeComp.isCompleted) {
+          debugLog?.record('bridge_ready', {
+            'authToBridgeMs': since(authAt),
+            if (verifiedAt != null) 'verifiedToBridgeMs': since(verifiedAt),
+            'punchDelayMs': e.punchDelayMs,
+            'p2pQualityHint': e.p2pQualityHint,
+            'samePublicNetwork': e.samePublicNetwork,
+            'peerPublicIpv6': e.candidatesJson.contains('"pub6-optin"'),
+          });
           bridgeComp.complete(e);
+          if (_sessionDebugLog != null) bridgeClock = Stopwatch()..start();
         }
       }),
       signaling.relayFallbackStream.listen((e) {
         if (e.sessionId == sid &&
-            e.channel != 'audio' &&
+            e.channel == 'video' &&
+            !e.replacement &&
             !relayFallbackComp.isCompleted) {
+          relayReady = hasRelayAdmission(e, e.relayToken) && _hasVideoRelayEndpoint(e);
           relayFallbackComp.complete(e);
         }
       }),
@@ -1035,26 +1166,72 @@ class RemoteSessionController extends ChangeNotifier {
 
     AccountChallengeInfo? captchaToSolve;
     bool authRetryNeeded = false;
+    int? quickRetryMs;
+
+    void recoverSignaling() {
+      if (aborted()) return;
+      debugLog?.record('signaling_lost', {'phase': _phase.name});
+      final disconnected = !signaling.canRequestRelay;
+      signaling.ensureAlive(forceProbe: !disconnected);
+      if (!_retryNetwork(waitForSignaling: disconnected)) {
+        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain);
+      }
+    }
 
     Future<T?> awaitOrReject<T>(
-      Future<T> target,
+      Future<T> targetFuture,
       Duration timeout, {
       bool allowCaptchaRetry = false,
       bool allowAuthRetry = false,
+      String? ipv6Candidates,
     }) async {
+      // The cached connection may have died between the readiness check and
+      // the actual request. Validate it before the 18–20 s response deadline.
+      final watchdog = Timer(const Duration(milliseconds: 1200), () {
+        if (aborted() || wsLostComp.isCompleted) return;
+        debugLog?.record('signaling_response_probe', {
+          'phase': _phase.name, 'authVerified': authVerified,
+        });
+        signaling.ensureAlive(forceProbe: true);
+        if (ipv6Candidates != null && authVerified && !bridgeComp.isCompleted &&
+            signaling.canRequestRelay) {
+          signaling.sendBridgeCandidates(sessionId: sid, candidatesJson: ipv6Candidates);
+          debugLog?.record('bridge_candidates_refresh');
+        }
+      });
       final result = await Future.any<Object?>([
-        target,
+        targetFuture,
         rejectComp.future,
         wsLostComp.future.then((_) => const _SignalingLostSentinel()),
-        Future<Object?>.delayed(timeout, () => const _TimeoutSentinel()),
-      ]);
+      ]).timeout(timeout, onTimeout: () => const _TimeoutSentinel()).whenComplete(watchdog.cancel);
       if (aborted()) return null;
       if (result is _SignalingLostSentinel) {
-        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain, transient: true);
+        recoverSignaling();
         return null;
       }
       if (result is ConnectRejectEvent) {
         final numericCode = int.tryParse(result.code.trim());
+        final safeCode = ReconnectWindow.diagnosticCode(result.code);
+        final retryMs = window.retryDelay(
+          target: target,
+          code: safeCode,
+          alreadyRetried: _quickRetryUsed,
+          beforeChallenge: allowAuthRetry && !challengeComp.isCompleted && !authVerified,
+          extendedDisplay: req.extendedDisplay,
+          recovering: _recovery.active,
+        );
+        debugLog?.record('connect_rejected', {
+          'code': safeCode, 'phase': _phase.name, 'requestMs': since(requestAt),
+          'sinceEndMs': window.sinceEnd(target), 'cooldownMs': result.cooldownMs,
+          'remainingMs': window.remainingMs, 'quickRetryMs': retryMs,
+          'protocol': signaling.httpProtocol,
+        });
+        if (retryMs != null) {
+          _quickRetryUsed = true;
+          _requestSubmitted = false;
+          quickRetryMs = retryMs;
+          return null;
+        }
         if (allowAuthRetry &&
             !authRetried &&
             refreshAuthToken != null &&
@@ -1099,18 +1276,33 @@ class RemoteSessionController extends ChangeNotifier {
       final probePublic = punchEnabled && !relayOnly;
       final preStunHost = probePublic ? signaling.advertisedStunHost : null;
       final preStunPort = probePublic ? signaling.advertisedStunPort : 0;
+      _attemptNetwork = _recovery.revision;
+      final probeAt = clock?.elapsedMilliseconds;
       preTransportFuture = _engineOpRunner<(int, String)?>(
         !punchEnabled && !relayOnly
             ? _createTransportOp(engineFactory, null, 0, enableIpv6Direct, interfaceOnly: true)
             : _createTransportOp(engineFactory, preStunHost, preStunPort, enableIpv6Direct),
       );
       preTransportFuture.ignore();
+      if (debugLog != null) {
+        preTransportFuture.then((result) {
+          if (aborted()) return;
+          debugLog.record('candidate_probe_complete', {
+            'probeMs': since(probeAt),
+            'success': result != null,
+          });
+        }).ignore();
+      }
 
-      final localDisplay = await resolveNativeExtendedDisplaySpec(platformBridge);
-      if (aborted()) return;
-      _controllerDisplay = localDisplay;
+      // Ordinary remote control does not send local display metrics in
+      // connect_request. Fetch them concurrently with the host challenge.
+      final displayFuture = resolveNativeExtendedDisplaySpec(platformBridge);
+      displayFuture.ignore();
       ResolvedExtendedDisplaySpec? extSpec;
       if (req.extendedDisplay) {
+        final display = await displayFuture;
+        if (aborted()) return;
+        _controllerDisplay = display;
         final metrics = await platformBridge.getDisplayMetrics();
         if (aborted()) return;
         final orientation = req.extendedDisplayPortrait
@@ -1179,9 +1371,10 @@ class RemoteSessionController extends ChangeNotifier {
           refreshRate: extRefreshHz,
         );
       }
-      final effectiveSettings = _resolveVideoSettings();
-
+      if (!req.extendedDisplay && window.remainingMs > 0 && !await waitForRequestWindow()) return;
+      if (aborted()) return;
       final encrypted = signaling.encryptionRequired || _settings.enableEncryption;
+      requestAt = clock?.elapsedMilliseconds;
       final reqSent = signaling.sendConnectRequest(
         sessionId: sid,
         targetDeviceId: req.targetDeviceId,
@@ -1198,8 +1391,12 @@ class RemoteSessionController extends ChangeNotifier {
         ),
       );
       _requestSubmitted = reqSent;
+      debugLog?.record('connect_request', {
+        'queued': reqSent, 'relayOnly': relayOnly,
+        'sinceEndMs': window.sinceEnd(target), 'quickRetry': _quickRetryUsed,
+      });
       if (!reqSent) {
-        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain, transient: true);
+        recoverSignaling();
         return;
       }
 
@@ -1220,6 +1417,12 @@ class RemoteSessionController extends ChangeNotifier {
         return;
       }
       if (challenge == null) return;
+      if (!req.extendedDisplay) {
+        final display = await displayFuture;
+        if (aborted()) return;
+        _controllerDisplay = display;
+      }
+      final effectiveSettings = _resolveVideoSettings();
       if (challenge.viewOnly && !_viewOnlyLocked) {
         _viewOnly = _viewOnlyLocked = true;
         _emitToast(OsmiumI18n.current.hostInputNotAllowed);
@@ -1330,6 +1533,8 @@ class RemoteSessionController extends ChangeNotifier {
         );
       }
 
+      final waitAt = clock?.elapsedMilliseconds;
+      var reprobed = false;
       var transportRes = await claimProbe(preTransportFuture);
       preTransportFuture = null;
 
@@ -1340,6 +1545,7 @@ class RemoteSessionController extends ChangeNotifier {
           !transportRes.$2.contains('"srflx"') &&
           (stunHost.toLowerCase() != preStunHost?.toLowerCase() ||
               stunPort != preStunPort)) {
+        reprobed = true;
         engine.destroyTransport(Pointer<Void>.fromAddress(transportRes.$1));
         transportRes = await claimProbe(
           _engineOpRunner<(int, String)?>(
@@ -1375,6 +1581,13 @@ class RemoteSessionController extends ChangeNotifier {
           : (punchEnabled
                 ? localCandidatesJson
                 : _stripPunchCandidates(localCandidatesJson));
+      debugLog?.record('candidates_ready', {
+        'waitMs': since(waitAt),
+        'reprobed': reprobed,
+        'localPublicIpv6': advertisedCandidatesJson.contains('"pub6-optin"'),
+        'localSrflx': advertisedCandidatesJson.contains('"srflx"'),
+      });
+      authAt = clock?.elapsedMilliseconds;
       final authSent = signaling.sendConnectAuth(
         sessionId: sid,
         targetDeviceId: req.targetDeviceId,
@@ -1383,8 +1596,9 @@ class RemoteSessionController extends ChangeNotifier {
             : material.authTagBase64,
         candidatesJson: advertisedCandidatesJson,
       );
+      debugLog?.record('connect_auth', {'queued': authSent});
       if (!authSent) {
-        _fail(OsmiumI18n.current.signalingDisconnectedPleaseTryAgain, transient: true);
+        recoverSignaling();
         return;
       }
 
@@ -1399,6 +1613,8 @@ class RemoteSessionController extends ChangeNotifier {
       final bridge = await awaitOrReject(
         bridgeComp.future,
         const Duration(seconds: 18),
+        ipv6Candidates: enableIpv6Direct && advertisedCandidatesJson.contains('"pub6-optin"')
+            ? advertisedCandidatesJson : null,
       );
       bridgeRetry.cancel();
       bridgeRetry = null;
@@ -1417,49 +1633,98 @@ class RemoteSessionController extends ChangeNotifier {
       if (!punchEnabled) {
         peerCandidates = _stripPunchCandidates(peerCandidates).trim();
       }
+      final localCandidates = advertisedCandidatesJson.trim();
       final skipDirectVideo = relayOnly ||
+          localCandidates.isEmpty || localCandidates == '[]' ||
           peerCandidates.isEmpty || peerCandidates == '[]';
       const maxDirectAttempts = 2;
       Future<bool> tryDirectVideo() async {
-        var p2p = (false, 0, '');
+        final punchLog = _sessionDebugLog;
+        final automatic = connectionMode == RemoteConnectionMode.auto && relayFallbackAllowed;
+        final checkSilentRetry = automatic && _settings.automaticRelayFallback &&
+            !bridge.samePublicNetwork && enableIpv6Direct &&
+            localCandidates.contains('"pub6-optin"') && peerCandidates.contains('"pub6-optin"');
+        var timeoutMs = directAttemptMs;
         for (var attempt = 1;
             !skipDirectVideo && attempt <= maxDirectAttempts;
             attempt++) {
           if (aborted()) return false;
+          if (relayFallbackAllowed && relayReady) break;
           _setPhase(
             SessionPhase.negotiatingTransport,
             attempt == 1
                 ? OsmiumI18n.current.establishingADirectConnection
                 : OsmiumI18n.current.directRetry(attempt, maxDirectAttempts),
           );
+          if (aborted()) return false;
           if (attempt > 1) {
             signaling.sendBridgeCandidates(
               sessionId: sid,
               candidatesJson: advertisedCandidatesJson,
             );
           }
-          final attemptStartMs = DateTime.now().millisecondsSinceEpoch;
-          p2p = await _runTransportOp(
+          punchLog?.record('direct_dispatch', {
+            'attempt': attempt,
+            'bridgeToDispatchMs': bridgeClock?.elapsedMilliseconds,
+            'requestedMs': timeoutMs,
+          });
+          final elapsed = Stopwatch()..start();
+          final p2p = await _runTransportOp(
             transportAddr,
             _connectPeerOp(
               engineFactory,
               transportAddr,
               sessionToken,
               peerCandidates,
-              1800,
+              timeoutMs,
+              punchLog == null ? null : elapsed,
+              inspectTimeout: attempt == 1 && checkSilentRetry,
             ),
           );
           if (aborted()) return false;
-          if (p2p.$1) {
-            if (p2p.$3.isNotEmpty) _peerEndpoint = p2p.$3;
+          final attemptMs = elapsed.elapsedMilliseconds;
+          punchLog?.record('direct_attempt', {
+            'attempt': attempt,
+            'attemptMs': attemptMs,
+            'connected': p2p.connected,
+            'route': p2p.route,
+            'relayReady': relayReady,
+            ...?p2p.timing,
+          });
+          if (p2p.connected) {
+            if (p2p.endpoint.isNotEmpty) _peerEndpoint = p2p.endpoint;
+            return true;
+          }
+          if (attemptMs < 200 ||
+              attempt == maxDirectAttempts || (relayFallbackAllowed && relayReady)) {
             break;
           }
-          final elapsedMs = DateTime.now().millisecondsSinceEpoch - attemptStartMs;
-          if (elapsedMs < 200 || relayFallbackComp.isCompleted) break;
+          final firstPunch = checkSilentRetry
+              ? (p2p.timing?['native'] as Map<String, int>?)
+              : null;
+          if (!relayFallbackComp.isCompleted && preferRelayBeforeRetry(
+            automatic: automatic,
+            samePublicNetwork: bridge.samePublicNetwork,
+            localCandidates: localCandidates,
+            peerCandidates: peerCandidates,
+            firstPunch: firstPunch,
+          )) {
+            relayRequested = signaling.sendRelayFallback(sessionId: sid);
+            if (!relayRequested) continue;
+            _setPhase(SessionPhase.connectingRelay, OsmiumI18n.current.connectingToTheCloudRelay);
+            timeoutMs = await remainingDirectRetryMs(
+              relayFallbackComp.future.then((_) => relayReady),
+            );
+            if (aborted()) return false;
+            _sessionDebugLog?.record('early_relay', {
+              'retryMs': timeoutMs,
+              'silentRepeat': firstPunch?['silentRepeat'] == 1,
+            });
+            if (timeoutMs == 0) break;
+          }
         }
 
-        if (aborted()) return false;
-        return p2p.$1;
+        return false;
       }
 
       engine.configureTransportCrypto(
@@ -1538,7 +1803,7 @@ class RemoteSessionController extends ChangeNotifier {
           updateStatus();
         }
 
-        if (!relayFallbackComp.isCompleted) {
+        if (!relayRequested && !relayFallbackComp.isCompleted) {
           signaling.sendRelayFallback(sessionId: sid, qualityFallback: fastP2pAuth());
         }
         final RelayFallbackEvent route;
@@ -1553,7 +1818,7 @@ class RemoteSessionController extends ChangeNotifier {
         } catch (_) {
           return false;
         }
-        if (aborted() || route.routeId.isEmpty || route.relayToken.isEmpty) {
+        if (aborted() || !hasRelayAdmission(route, route.relayToken)) {
           _relayStage = 'no-token';
           return false;
         }
@@ -1584,27 +1849,24 @@ class RemoteSessionController extends ChangeNotifier {
       );
       _upgradeStunHost = stunHost;
       _upgradeStunPort = stunPort;
-      engine.configureTransportP2pUpgrade(
-        transport: _transportHandle!,
-        enabled: !relayOnly,
-        stunHost: relayOnly ? null : stunHost,
-        stunPort: relayOnly ? 0 : stunPort,
-        initialDelayMs: 1000,
-        intervalMs: 15000,
-      );
+      _configureUpgrade(_transportHandle!, !relayOnly);
 
-      preSurfaceFuture = platformBridge.createSurface(
+      // Dispatch the native worker before the platform texture request.
+      // Keep the latter a Future even if a platform implementation throws
+      // synchronously, so the worker is always awaited and cleanup stays paired.
+      final directFuture = tryDirectVideo();
+      preSurfaceFuture = Future.sync(() => platformBridge.createSurface(
         width: effectiveSettings.desiredWidth > 0
             ? effectiveSettings.desiredWidth
             : 1920,
         height: effectiveSettings.desiredHeight > 0
             ? effectiveSettings.desiredHeight
             : 1080,
-      );
+      ));
       preSurfaceFuture.ignore();
 
       var usedRelay = false;
-      final punched = await tryDirectVideo();
+      final punched = await directFuture;
       if (aborted()) return;
       if (!punched) {
         if (!allowRecoveryRelay) {
@@ -1661,10 +1923,11 @@ class RemoteSessionController extends ChangeNotifier {
               transportAddr,
               material.authTag32,
               authSettingsFor(relay),
-              relay ? 10000 : fastP2pAuth() ? 1100 : (relayFallbackComp.isCompleted ? 2500 : 5000),
+              relay ? 10000 : fastP2pAuth() ? 1100 : (relayReady ? 2500 : 5000),
             ),
           );
 
+      final streamAuthAt = clock?.elapsedMilliseconds;
       var authOutcome = await authenticate(relay: usedRelay);
       if (aborted()) return;
 
@@ -1694,8 +1957,13 @@ class RemoteSessionController extends ChangeNotifier {
       }
 
       // Step 12: Claim the prepared texture and start native streaming.
+      final claimAt = clock?.elapsedMilliseconds;
       final surface = await preSurfaceFuture;
       preSurfaceFuture = null;
+      debugLog?.record('stream_ready', {
+        'authMs': claimAt == null ? null : claimAt - streamAuthAt!,
+        'surfaceWaitMs': since(claimAt),
+      });
       await _startStream(
         epoch: epoch, req: req, surface: surface, effectiveSettings: effectiveSettings,
         clipboardSource: clipboardSource, automaticVideoRecovery: automaticVideoRecovery,
@@ -1735,6 +2003,18 @@ class RemoteSessionController extends ChangeNotifier {
       }
       for (final s in subs) {
         await s.cancel();
+      }
+      // Only retry a refused request, never an accepted session. Release
+      // subscriptions and orphaned probes before creating a fresh session ID.
+      if (quickRetryMs case final delay?) {
+        if (!aborted()) {
+          debugLog?.record('quick_reconnect', {'delayMs': delay});
+          await Future<void>.delayed(Duration(milliseconds: delay));
+          if (!aborted() && generation == _recovery.generation) {
+            await _connect(req, ltoken: ltoken, captchaRetried: captchaRetried,
+                authRetried: authRetried);
+          }
+        }
       }
     }
   }
@@ -1828,12 +2108,22 @@ class RemoteSessionController extends ChangeNotifier {
     }
     if (usedRelay) _watchVideoRoute(epoch, _transportHandle!);
 
-    final source = await clipboardSource;
+    // Use the preloaded clipboard UUID if already available, but never wait
+    // on a filesystem lock before listening for the first video frame.
+    final source = await clipboardSource.timeout(Duration.zero, onTimeout: () => null);
     if (aborted()) return;
     _setupRuntimePipelines(
       allowAutomaticVideoRecovery: automaticVideoRecovery,
       clipboardSource: source,
     );
+    if (source == null) {
+      final peer = _auxChannel;
+      unawaited(clipboardSource.then((value) {
+        if (value == null || aborted() || peer == null || !identical(peer, _auxChannel)) return;
+        peer.attachClipboardSource(value);
+        _sendAuxFeatureConfig();
+      }));
+    }
 
     unawaited(
       _applyStreamOrientation(
@@ -1991,6 +2281,20 @@ class RemoteSessionController extends ChangeNotifier {
     );
   }
 
+  bool _hasVideoRelayEndpoint(RelayFallbackEvent route) {
+    try {
+      final uri = _buildRelayUri(
+        relayPath: route.relayPath,
+        sessionId: route.sessionId,
+        relayToken: route.relayToken,
+        routeId: route.routeId,
+      );
+      return uri.host.isNotEmpty && uri.path == '/relay';
+    } on FormatException {
+      return false;
+    }
+  }
+
   Uri _buildRelayUri({
     required String relayPath,
     required String sessionId,
@@ -2072,6 +2376,17 @@ class RemoteSessionController extends ChangeNotifier {
   Future<void> setRelayPreferred(bool enabled) =>
       enabled || !_isVideoOnRelay ? _switchVideoRelay(enabled) : _leaveVideoRelay();
 
+  void _configureUpgrade(Pointer<Void> transport, bool enabled) {
+    engine.configureTransportP2pUpgrade(
+      transport: transport,
+      enabled: enabled,
+      stunHost: enabled ? _upgradeStunHost : null,
+      stunPort: enabled ? _upgradeStunPort : 0,
+      initialDelayMs: 1000,
+      intervalMs: 15000,
+    );
+  }
+
   /// The user's choice in the session overrides the relay-only setting and any
   /// earlier automatic fallback, so ask both ends to probe a direct path again.
   Future<void> _leaveVideoRelay() async {
@@ -2086,17 +2401,11 @@ class RemoteSessionController extends ChangeNotifier {
     _relaySwitchPending = true;
     _leavingRelay = true;
     _relayPreferred = false;
+    _recovery.relayPinned = false;
     notifyListeners();
     if (_directUpgradeOff) {
       _directUpgradeOff = false;
-      engine.configureTransportP2pUpgrade(
-        transport: transport,
-        enabled: true,
-        stunHost: _upgradeStunHost,
-        stunPort: _upgradeStunPort,
-        initialDelayMs: 1000,
-        intervalMs: 15000,
-      );
+      _configureUpgrade(transport, true);
     }
     var route = engine.resumeDirectTransport(transport);
     for (var i = 0; i < 80 && route == 4 && !aborted(); ++i) {
@@ -2255,7 +2564,10 @@ class RemoteSessionController extends ChangeNotifier {
           engine.setTransportRelayPreference(transport, automatic && _relayPreferred);
         }
         if (switched) {
-          if (!automatic) _relayPreferred = enabled;
+          if (!automatic) {
+            _relayPreferred = enabled;
+            _recovery.relayPinned = enabled;
+          }
           if (enabled && !wasOnRelay) {
             _watchVideoRoute(epoch, transport, startedOnRelay: !automatic);
             if (automatic) {
@@ -2757,6 +3069,11 @@ class RemoteSessionController extends ChangeNotifier {
         if (ev == null) break;
         switch (ev.type) {
           case 1: // FirstFrameRendered
+            final log = _sessionDebugLog;
+            if (log != null) {
+              final timings = firstFrameTimings(ev.payload);
+              if (timings.isNotEmpty) log.record('first_frame_timing', timings);
+            }
             if (!_hasReceivedFirstFrame) {
               _onFirstFrameRendered();
               notifyListeners();
@@ -2932,7 +3249,7 @@ class RemoteSessionController extends ChangeNotifier {
       if (_sessionHandle == null || _disposed) return;
       final next = engine.getStats(_sessionHandle);
       if (next.sessionActive && _recovery.needsRestart(
-          _sessionHandle, next.transportRoute, _hasReceivedFirstFrame,
+          _sessionHandle, next.transportRoute, _hasReceivedFirstFrame || next.firstFrameRendered,
           switching: _relaySwitchPending)) {
         if (!_recoverStream() && !_cancelling) _fail(OsmiumI18n.current.connectionLost);
         return;
@@ -3110,9 +3427,17 @@ class RemoteSessionController extends ChangeNotifier {
         _sessionDebugLog?.record('display_rate', metrics);
         break;
       case NativeSurfaceChangedEvent(:final surfaceHandleId):
+        // Android can replay createSurface's original event after StartSession.
+        // Re-applying that surface would flush the first queued keyframe.
+        if (Platform.isAndroid && surfaceHandleId != 0 && surfaceHandleId == _surfaceHandleId) {
+          _sessionDebugLog?.record('surface_replay_skipped');
+          break;
+        }
         _surfaceHandleId = surfaceHandleId;
         engine.updateSurface(_sessionHandle, surfaceHandleId);
-        if (surfaceHandleId != 0) {
+        // Android UpdateSurface already requests a keyframe. A manual refresh
+        // here would immediately tear down the decoder a second time.
+        if (!Platform.isAndroid && surfaceHandleId != 0) {
           engine.requestIdr(_sessionHandle);
         }
         break;
@@ -3304,8 +3629,10 @@ class RemoteSessionController extends ChangeNotifier {
     return trimmed;
   }
 
-  void _networkChanged() {
+  void _networkChanged({bool resumed = false}) {
     if (_disposed || _request == null) return;
+    _sessionDebugLog?.record(resumed ? 'app_resumed' : 'network_changed',
+        {'phase': _phase.name, 'revision': _recovery.revision});
     if (_request!.lanPeer == null) signaling.ensureAlive(forceProbe: true);
     if (_cancelling) return;
     final epoch = _connectEpoch;
@@ -3313,23 +3640,30 @@ class RemoteSessionController extends ChangeNotifier {
     Future<void>.delayed(const Duration(milliseconds: 850), () {
       if (_isStale(epoch) || revision != _recovery.revision) return;
       if (_phase == SessionPhase.streaming && _sessionHandle != null) {
-        if (SessionRecovery.silent(_sessionHandle)) _recoverStream();
+        if (SessionRecovery.silent(_sessionHandle)) {
+          _recoverStream();
+        } else if (_attemptNetwork != revision) {
+          _attemptNetwork = revision;
+          if (_isVideoOnRelay && !_relaySwitchPending && !_relayPreferred && !_directUpgradeOff) {
+            _configureUpgrade(_transportHandle!, true);
+          }
+        }
       } else if (_attemptNetwork != revision && _request?.lanPeer == null &&
           (_phase == SessionPhase.negotiatingTransport || _phase == SessionPhase.connectingRelay)) {
-        _retryNetwork();
+        if (!resumed) _retryNetwork();
       }
     });
   }
 
   void setSessionVisible(bool visible) {
     if (_disposed || _recovery.visible == visible) return;
-    _recovery.setVisible(visible);
+    _recovery.setVisible(visible, networkChanged: false);
     if (!visible) {
       _releasePhysicalKeys();
       _releaseMouseButtons();
       return;
     }
-    _networkChanged();
+    _networkChanged(resumed: true);
     if (_sessionHandle == null || _cancelling) return;
     engine.setAudioMute(_sessionHandle, audioMuted);
     engine.requestRecoveryKeyframe(_sessionHandle);
@@ -3372,17 +3706,18 @@ class RemoteSessionController extends ChangeNotifier {
     return _retryNetwork();
   }
 
-  bool _retryNetwork({int cooldownMs = 0}) {
+  bool _retryNetwork({int cooldownMs = 0, bool waitForSignaling = false}) {
     final req = _request;
     if (_disposed || _cancelling || req == null) return false;
     final paired = req.lanPeer != null;
     if (paired && !_sessionEstablished && !_recovery.active) return false;
     final wait = _recovery.nextDelay(cooldownMs: cooldownMs, paired: paired);
     if (wait == null) return false;
+    _sessionDebugLog?.record('network_retry', {
+      'phase': _phase.name, 'waitForSignaling': waitForSignaling,
+      'delayMs': wait.inMilliseconds, 'cooldownMs': cooldownMs,
+    });
     final generation = _recovery.generation;
-    if (!paired && engine.getTransportRoute(_transportHandle) == 4) {
-      _recovery.relayPinned = true;
-    }
     if (_sessionHandle != null) {
       _releasePhysicalKeys();
       _releaseMouseButtons();
@@ -3406,15 +3741,35 @@ class RemoteSessionController extends ChangeNotifier {
     _setPhase(SessionPhase.requesting, paired
         ? OsmiumI18n.current.waitForPairedLan
         : OsmiumI18n.current.reconnectingNetwork);
-    unawaited(_reconnect(req, generation, release, wait));
+    unawaited(_reconnect(req, generation, release, wait, waitForSignaling));
     return true;
   }
 
   Future<void> _reconnect(SessionConnectRequest req, int generation,
-      Future<void> release, Duration wait) async {
+      Future<void> release, Duration wait, bool waitForSignaling) async {
     try {
       await release;
-      final ready = await _recovery.wait(generation, wait, paired: req.lanPeer != null);
+      if (_disposed || generation != _recovery.generation) return;
+      StreamSubscription<SignalingConnectionState>? subscription;
+      if (waitForSignaling) {
+        if (signaling.canRequestRelay) {
+          _recovery.signalingReady();
+          wait = Duration.zero;
+        } else {
+          subscription = signaling.stateStream.listen((state) {
+            if (generation == _recovery.generation && state == SignalingConnectionState.connected &&
+                signaling.canRequestRelay) {
+              _recovery.signalingReady();
+            }
+          });
+        }
+      }
+      final bool ready;
+      try {
+        ready = await _recovery.wait(generation, wait, paired: req.lanPeer != null);
+      } finally {
+        await subscription?.cancel();
+      }
       if (_disposed || _recovery.generation != generation) return;
       if (!ready) {
         _cancelling = false;

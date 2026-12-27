@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:osmium_network/apple_authorization.dart';
+import 'package:osmium_network/hardware_keys.dart';
+import 'package:osmium_network/login_email.dart';
+import 'package:osmium_mobile/services/account/account_service.dart';
+import 'package:osmium_mobile/ui/auth/factor_dialogs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,6 +61,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   bool _twoFaVisible = false;
   bool _twoFaSubmitting = false;
+  late final _emailFactor = LoginEmail(() {
+    if (mounted && _twoFaVisible) setState(() {});
+  });
   String _twoFaToken = '';
   String? _twoFaError;
 
@@ -132,6 +139,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     _usernameCtrl.dispose();
     _codeCtrl.dispose();
     _loginKeyCtrl.dispose();
+    _emailFactor.reset();
     _twoFaCtrl.dispose();
     _recoveryLookupCtrl.dispose();
     _recoveryConfirmEmailCtrl.dispose();
@@ -410,7 +418,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   void _openTwoFaDialog(String token) {
+    _emailFactor.reset();
     _twoFaCtrl.clear();
+    _loginKeyCtrl.clear();
     setState(() {
       _twoFaToken = token;
       _twoFaError = null;
@@ -421,6 +431,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   void _dismissTwoFaDialog() {
     if (!_twoFaVisible || _twoFaSubmitting) return;
+    _emailFactor.reset();
+    _twoFaCtrl.clear();
     FocusScope.of(context).unfocus();
     setState(() {
       _twoFaVisible = false;
@@ -429,11 +441,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
   }
 
+  Future<void> _sendTwoFaEmail() async {
+    if (_twoFaSubmitting || !_twoFaVisible || _twoFaToken.isEmpty || _emailFactor.seconds > 0) return;
+    final token = _twoFaToken;
+    bool current() => mounted && _twoFaVisible && _twoFaToken == token;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _twoFaSubmitting = true;
+      _twoFaError = null;
+    });
+    try {
+      final data = await ref.read(accountServiceProvider).sendFactorEmail(token, _runCaptcha, current);
+      if (!mounted || !current() || data == null) return;
+      _emailFactor.sent(data, context.l10n.factorFailed);
+      _twoFaCtrl.clear();
+    } catch (error) {
+      if (mounted && current()) {
+        setState(() => _twoFaError = error is FormatException ? error.message : context.l10n.factorFailed);
+      }
+    } finally {
+      if (current()) setState(() => _twoFaSubmitting = false);
+    }
+  }
+
   Future<void> _submitTwoFa() async {
-    if (_twoFaSubmitting || _twoFaToken.isEmpty) return;
-    final digits = _twoFaCtrl.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 6) {
-      setState(() => _twoFaError = context.l10n.enterThe6DigitAuthenticatorCode);
+    if (_twoFaSubmitting || _twoFaToken.isEmpty || !_twoFaVisible) return;
+    final digits = _twoFaCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(digits)) {
+      setState(() => _twoFaError = _emailFactor.selected
+          ? context.l10n.enterThe6DigitEmailCode
+          : context.l10n.enterThe6DigitAuthenticatorCode);
       return;
     }
     OsmiumHaptics.confirm();
@@ -446,10 +483,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       final res = await accountSvc.verifyTwoFaLogin(
         twoFaToken: _twoFaToken,
         code: digits,
+        email: _emailFactor.selected,
       );
       if (!mounted) return;
       if (res.needsCaptcha && res.challenge != null) {
-        setState(() => _twoFaSubmitting = false);
         await _runCaptcha(res.challenge!);
         if (!mounted) return;
         if (accountSvc.isLoggedIn) {
@@ -466,6 +503,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         return;
       }
       if (res.code == OsmiumErrorCode.twoFaExpired) {
+        _emailFactor.reset();
         FocusScope.of(context).unfocus();
         setState(() {
           _twoFaVisible = false;
@@ -476,7 +514,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         return;
       }
       setState(
-        () => _twoFaError = res.message.isNotEmpty ? res.message : context.l10n.incorrectAuthenticatorCodePleaseTryAgain,
+        () => _twoFaError = _emailFactor.selected && res.code == OsmiumErrorCode.twoFaInvalid
+            ? context.l10n.factorEmailWrong
+            : res.message.isNotEmpty ? res.message : context.l10n.factorFailed,
       );
     } finally {
       if (mounted) setState(() => _twoFaSubmitting = false);
@@ -504,10 +544,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
   }
 
-  Future<void> _submitLoginKey() async {
-    if (_loginKeySubmitting) return;
+  Future<void> _submitLoginKey({bool hardware = false}) async {
+    if (_loginKeySubmitting || !_canLogin) return;
     final key = _loginKeyCtrl.text.trim();
-    if (key.isEmpty) {
+    if (!hardware && key.isEmpty) {
       setState(() => _loginKeyError = context.l10n.enterYourLoginKey);
       return;
     }
@@ -519,15 +559,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       final app = ref.read(appControllerProvider);
       final accountSvc = ref.read(accountServiceProvider);
-      final res = await accountSvc.loginWithKey(
-        loginKey: key,
-        identity: app.identity,
-      );
+      FocusScope.of(context).unfocus();
+      final res = hardware
+          ? await accountSvc.loginWithHardwareKey(
+              identity: app.identity,
+              active: () => mounted && _loginKeyVisible && _loginKeySubmitting,
+              choose: (choices) => mounted ? pickHardwareKey(context, choices) : Future.value(),
+            )
+          : await accountSvc.loginWithKey(loginKey: key, identity: app.identity);
       if (!mounted) return;
+      if (res.requiresTwoFa) {
+        setState(() => _loginKeyVisible = false);
+        _openTwoFaDialog(res.twoFaToken);
+        return;
+      }
       if (res.needsCaptcha && res.challenge != null) {
-        setState(() => _loginKeySubmitting = false);
-        await _runCaptcha(res.challenge!);
-        if (!mounted) return;
+        final verified = await _runCaptcha(res.challenge!);
+        if (!mounted || verified == null) return;
+        final token = (verified['two_fa_token'] ?? '').toString().trim();
+        if (token.isNotEmpty) {
+          setState(() => _loginKeyVisible = false);
+          _openTwoFaDialog(token);
+          return;
+        }
         if (accountSvc.isLoggedIn) {
           setState(() => _loginKeyVisible = false);
           Navigator.of(context).pop(true);
@@ -544,6 +598,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ? res.message
             : context.l10n.theLoginKeyIsInvalidOrWasRemoved,
       );
+    } on HardwareKeyCancelled {
+      return;
+    } on HardwareKeyMissing {
+      if (mounted) setState(() => _loginKeyError = context.l10n.hardwareKeyNoLocal);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _loginKeyError = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _loginKeyError = context.l10n.hardwareKeyFailed);
     } finally {
       if (mounted) setState(() => _loginKeySubmitting = false);
     }
@@ -1580,6 +1642,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (ref.read(accountServiceProvider).supportsDeviceKeys) ...[
+              MiuixTextButton(
+                context.l10n.hardwareKeySignIn,
+                enabled: !_loginKeySubmitting && _canLogin,
+                onPressed: () => _submitLoginKey(hardware: true),
+              ),
+              const SizedBox(height: 12),
+            ],
             MiuixText(
               context.l10n.enterALoginKeyYouCreatedEarlierToSignInQuickly,
               style: theme.textStyles.body2,
@@ -1674,7 +1744,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MiuixText(
-              context.l10n.thisAccountUses2faEnterThe6DigitCodeFromYourAuth,
+              _emailFactor.selected
+                  ? '${context.l10n.factorEmailSent} ${_emailFactor.destination}'
+                  : context.l10n.thisAccountUses2faEnterThe6DigitCodeFromYourAuth,
               style: theme.textStyles.body2,
               color: colors.onSurfaceVariantSummary,
             ),
@@ -1683,11 +1755,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               cornerRadius: OsmiumFieldDefaults.cornerRadius,
               insideMargin: OsmiumFieldDefaults.floatingMargin,
               controller: _twoFaCtrl,
-              label: context.l10n.str6DigitAuthenticatorCode,
+              label: _emailFactor.selected ? context.l10n.factorEmailCode : context.l10n.str6DigitAuthenticatorCode,
+              enabled: !_twoFaSubmitting,
               autofocus: true,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submitTwoFa(),
+            ),
+            if (_emailFactor.selected) const EmailCodeHint(),
+            const SizedBox(height: 10),
+            if (_emailFactor.destination != null) ...[
+              MiuixTextButton(
+                _emailFactor.selected ? context.l10n.factorPhoneUseCode : context.l10n.factorEmailExisting,
+                enabled: !_twoFaSubmitting,
+                onPressed: () {
+                  if (_twoFaSubmitting) return;
+                  _twoFaCtrl.clear();
+                  setState(() {
+                    _emailFactor.selected = !_emailFactor.selected;
+                    _twoFaError = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+            MiuixTextButton(
+              _emailFactor.seconds > 0
+                  ? '${context.l10n.factorEmailRetry} (${_emailFactor.seconds}s)'
+                  : _emailFactor.destination == null ? context.l10n.factorEmailSend : context.l10n.factorEmailRetry,
+              enabled: !_twoFaSubmitting && _emailFactor.seconds == 0,
+              onPressed: _sendTwoFaEmail,
             ),
             OsmiumAnimatedReveal(
               visible: _twoFaError != null,

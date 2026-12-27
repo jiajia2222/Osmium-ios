@@ -46,6 +46,7 @@ class SessionDebugLogProvider : FileProvider()
 class MainActivity : FlutterActivity() {
     private val sessionClipboard = SessionClipboard(this)
     private val messageNotifications = MessageNotifications(this)
+    private val deviceKey = DeviceKey(this)
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -55,7 +56,7 @@ class MainActivity : FlutterActivity() {
     private val inputBridge = InputCaptureBridge()
     private val sessionRefreshRate by lazy { SessionRefreshRate(window, inputBridge::emitDisplayRate) }
     private var keyboardCaptureResumed = false
-    private val avatarExecutor = Executors.newSingleThreadExecutor()
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var pointerCaptureActive = false
     private var pointerCaptureDesired = false
     private var captureTargetView: View? = null
@@ -258,6 +259,7 @@ class MainActivity : FlutterActivity() {
             "com.osmium.mobile/native"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "deviceKeyCreate", "deviceKeySign", "deviceKeyRemove" -> deviceKey.handle(call, result)
                 "clipboardRevision" -> result.success(sessionClipboard.revision())
                 "readLocalClipboardContent" -> sessionClipboard.read(call, result)
                 "writeRemoteClipboardContent" -> sessionClipboard.write(call, result)
@@ -306,6 +308,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "getDeviceBrandModel" -> {
                     result.success(resolveDeviceBrandModel())
+                }
+                "getNoBackupFilesDirectory" -> {
+                    backgroundExecutor.execute {
+                        val path = runCatching { noBackupFilesDir.absolutePath }.getOrNull()
+                        runOnUiThread { result.success(path) }
+                    }
                 }
                 "getDisplayMetrics" -> {
                     result.success(resolveDisplayMetrics())
@@ -431,7 +439,7 @@ class MainActivity : FlutterActivity() {
                     if (rawBytes == null || rawBytes.isEmpty()) {
                         result.success(null)
                     } else {
-                        avatarExecutor.execute {
+                        backgroundExecutor.execute {
                             val dataUri = compressAvatarToDataUri(rawBytes)
                             runOnUiThread { result.success(dataUri) }
                         }
@@ -727,12 +735,13 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        deviceKey.close()
         getSystemService(InputManager::class.java)?.unregisterInputDeviceListener(inputBridge)
         inputBridge.setPhysicalKeyboardFocused(false)
         ConnectionService.update(this, false, false)
         setLowLatencyWifiLock(false)
         lowLatencyWifiLock = null
-        avatarExecutor.shutdownNow()
+        backgroundExecutor.shutdownNow()
         sessionClipboard.close()
         surfaceBridge?.destroySurface()
         sessionRefreshRate.attachSurface(null)

@@ -62,7 +62,64 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
+  String get cloudProviderLabel;
+  String get cloudProviderLambda;
+  String get cloudProviderAnd;
+  String get cloudProviderAliyun;
+  String get hardwareKeyTitle;
+  String get hardwareKeyCreate;
+  String get hardwareKeySignIn;
+  String get hardwareKeyPick;
+  String get hardwareKeyLabel;
+  String get hardwareKeyCreateHelp;
+  String get hardwareKeyNoLocal;
+  String get hardwareKeyFailed;
+  String get hardwareKeyAdded;
+  String get hardwareKeyNameLimit;
+  String get factorPassword;
+  String get factorOtp;
+  String get factorFailed;
+  String get factorPhoneTitle;
+  String get factorPhoneDenied;
+  String get factorPhoneExpired;
+  String get factorPhoneDisable;
+  String get factorPhoneDisabled;
+  String get factorPhoneConfirm;
+  String get factorPhoneSeconds;
+  String get factorPhoneUseCode;
+  String get hardwareKeyCancel;
+  String get factorPhoneRequest;
+  String get factorPhoneEnter;
+  String get factorPhoneDevice;
+  String get factorPhoneAddress;
+  String get factorPhoneMethod;
+  String get factorPhoneCode;
+  String get factorPhoneApprove;
+  String get factorPhoneReject;
+  String get factorPhoneApproved;
+  String get factorPhoneAwaiting;
+  String get factorPhoneOther;
+  String get factorPhonePair;
+  String get factorPhoneReplace;
+  String get factorPhonePaired;
+  String get factorPhoneNotPaired;
+  String get factorPhonePairedElsewhere;
+  String get factorPhoneNeedsTotp;
+  String get factorTotpSetup;
+  String get factorTotpHelp;
+  String get factorTotpReady;
+  String get factorPasswordNeeded;
+  String get factorPhoneCheck;
+  String get factorPhoneNone;
+  String get factorPhoneWrong;
+  String get factorEmailSend;
+  String get factorEmailCode;
+  String get factorEmailSent;
+  String get factorEmailRetry;
+  String get factorEmailWrong;
+  String get factorEmailExisting;
   String get feedbackTitle;
+  String get feedbackSuggest;
   String get feedbackNew;
   String get feedbackMine;
   String get feedbackUpdate;
@@ -70,6 +127,7 @@ abstract class AppLocalizations {
   String get feedbackLatest;
   String get feedbackLocal;
   String get feedbackHint;
+  String get feedbackSizeExceeded;
   String get feedbackLegacy;
   String get feedbackHost;
   String get feedbackController;
@@ -3963,7 +4021,6 @@ abstract class AppLocalizations {
   /// No description provided for @aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr.
   ///
   /// In en, this message translates to:
-  /// **'A login key lets you sign in to Osmium without a password or two-step verification.'**
   String get aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr;
 
   /// No description provided for @noLoginKeysYet.

@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:osmium_network/apple_authorization.dart';
+import 'package:osmium_network/hardware_keys.dart';
+import 'package:osmium_mobile/services/account/account_service.dart';
+import 'package:osmium_mobile/ui/auth/factor_dialogs.dart';
+import 'package:osmium_mobile/ui/auth/phone_approvals.dart';
 import 'package:flutter/material.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
 import 'package:flutter/services.dart';
@@ -784,6 +788,36 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
     return '${dt.year}-${pad2(dt.month)}-${pad2(dt.day)}';
   }
 
+  bool _factorBusy = false;
+
+  Future<void> _manageSecurity({required bool phone}) async {
+    if (_factorBusy) return;
+    final service = ref.read(accountServiceProvider);
+    if (!service.supportsDeviceKeys || !service.isLoggedIn || service.session?.locked != false) return;
+    final identity = ref.read(appControllerProvider).identity;
+    final owner = service.session?.userId;
+    final l = context.l10n;
+    setState(() => _factorBusy = true);
+    try {
+      if (phone) {
+        await manageApprovalPhone(context, service, identity, ref.read(phoneApprovalsProvider));
+      } else {
+        await addHardwareKey(context, service, identity.deviceName);
+      }
+    } on HardwareKeyCancelled {
+      return;
+    } catch (error) {
+      if (!mounted || owner != service.session?.userId) return;
+      await showMiuixAlertDialog(
+        context: context,
+        title: phone ? l.factorPhoneTitle : l.hardwareKeyTitle,
+        message: error is FormatException ? error.message : phone ? l.factorFailed : l.hardwareKeyFailed,
+      );
+    } finally {
+      if (mounted) setState(() => _factorBusy = false);
+    }
+  }
+
   void _openLoginKeysDialog() {
     final app = ref.read(appControllerProvider);
     final acct = app.account;
@@ -1412,6 +1446,22 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
                                 enabled: !acct.locked,
                                 onTap: _openLoginKeysDialog,
                               ),
+                              if (app.accountService.supportsDeviceKeys) ...[
+                                const MobileDivider(indent: 52),
+                                MobileListTile(
+                                  icon: Icons.fingerprint_rounded,
+                                  title: context.l10n.hardwareKeyCreate,
+                                  enabled: !acct.locked && !_factorBusy,
+                                  onTap: () => _manageSecurity(phone: false),
+                                ),
+                                const MobileDivider(indent: 52),
+                                MobileListTile(
+                                  icon: Icons.phonelink_lock_rounded,
+                                  title: context.l10n.factorPhoneTitle,
+                                  enabled: !acct.locked && !_factorBusy,
+                                  onTap: () => _manageSecurity(phone: true),
+                                ),
+                              ],
                             ],
                           ),
                         ),

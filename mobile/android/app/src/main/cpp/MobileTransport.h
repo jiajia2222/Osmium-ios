@@ -75,6 +75,9 @@ namespace osmium::mobile
             int32_t& outTransportRoute,
             std::string& outActiveEndpoint);
 
+        // Read by the same worker immediately after the synchronous punch call.
+        const std::string& LastPunchTiming() const { return m_LastPunchTiming; }
+
         bool EnableRelay(
             const uint8_t sessionToken[16],
             const char* label);
@@ -200,7 +203,8 @@ namespace osmium::mobile
         bool DecryptFrame(const uint8_t* wire, size_t wireLen, std::vector<uint8_t>& outPlain, bool viaRelay);
         bool UnframePlaintext(const uint8_t* wire, size_t wireLen, std::vector<uint8_t>& outPlain, bool viaRelay);
         bool RecordReceivedSequence(uint64_t seq, bool viaRelay);
-        void SwitchMediaPath(int32_t route, bool resetPacketTotals = false);
+        void SwitchMediaPath(int32_t route, bool resetPacketTotals = false,
+                             relaypath::FirstDirectPacket* first = nullptr);
         bool SendRawEncrypted(proto::AppPacketType type, const void* appPayload, size_t len, bool forceRelay = false);
         void SendKcpSegments(const std::vector<std::vector<uint8_t>>& segments);
         bool HandleIncomingKcpSegment(const uint8_t* segData, size_t segLen, std::vector<uint8_t>& outPlain);
@@ -224,6 +228,7 @@ namespace osmium::mobile
         }
         bool IsLanPath() const;
         bool WaitForAlternateDirect(MobileTransport& probe, int32_t fromRoute);
+        bool FinishUpgrade(MobileTransport& probe, int32_t fromRoute, uint16_t round, bool confirmOnCandidate);
         bool ConfirmProbeOnRelay(uint16_t round, const uint8_t token[16]);
         void TickDirectPath();
         void ReturnToRelay(uint16_t epoch, bool stayOnRelay);
@@ -251,10 +256,14 @@ namespace osmium::mobile
         sockaddr_in m_StunKeepaliveAddr{};
         bool m_HasStunKeepaliveAddr = false;
         int32_t m_PunchAttemptCount = 0;
+        std::string m_LastPunchTiming;
+        int m_StunMs = -1;
+        int m_StunReplies = 0;
         natpunch::NatInfo m_LocalNat;
         bool m_HasPublicV6 = false;
         std::vector<uint32_t> m_LocalLanIps;
         std::vector<uint32_t> m_LocalPublicIps;
+        std::vector<in6_addr> m_AdvertisedV6; // one address per public endpoint, including fallback ports
         std::vector<natpunch::IPv6OnLinkNetwork> m_IPv6OnLinkNetworks;
         std::vector<int> m_ExtraSocks; // symmetric-NAT punch sockets, kept across attempts
         std::vector<BoundV6Socket> m_ExtraV6Socks; // per-IPv6 explicit source-bound punch sockets
@@ -290,6 +299,8 @@ namespace osmium::mobile
         std::atomic<uint16_t> m_RelayEpoch{0};
         bool m_QualityProbe = false;
         bool m_BackgroundProbe = false;
+        bool m_NoPunchReply = false;
+        relaypath::ProbeFeedback m_ProbeFeedback;
         std::atomic<bool> m_ProbeCancelled{false};
         std::atomic<bool> m_AutomaticRelayFallback{true};
         std::atomic<bool> m_VideoReassemblyStalled{false};
@@ -310,6 +321,7 @@ namespace osmium::mobile
 
         std::mutex m_SendMutex;
         std::mutex m_RecvCryptoMutex;
+        relaypath::FirstDirectPacket m_FirstDirect;
         Aes256GcmContext m_EncCtx;
         Aes256GcmContext m_DecCtx;
         uint8_t m_MasterKey[32]{};
@@ -366,7 +378,7 @@ namespace osmium::mobile
         bool m_ResumeDirectRequested = false;
         bool m_ResumeProbeNow = false;
         std::atomic<bool> m_UpgradeLoopRunning{false};
-        relaypath::RelayCycleBudget m_RelayCycles;
+        relaypath::RelayRetry m_RelayRetry;
         uint16_t m_LastHostProbeRound = 0;
         bool m_HostUpgradeRunning = false;
         std::string m_UpgradeStunHost;
