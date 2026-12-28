@@ -444,6 +444,8 @@
   "resumeInterruptedSession": "Resume interrupted connection",
   "reconnectingNetwork": "Connection lost. Reconnecting…",
   "waitForPairedLan": "Waiting for the paired device to return to the local network…",
+  "showNetworkQualityWarnings": "Show network quality warnings",
+  "dismissNetworkWarning": "Dismiss for this session",
   "weakNetworkNotice": "Unstable network. Video and input may be delayed.",
   "failureTitle": "{title} failed",
   "remotePowerRequiredBody": "{device} hasn't enabled remote power yet. Turn it on in Settings → Remote power on that PC, and make sure Wake-on-LAN is enabled in the BIOS.",

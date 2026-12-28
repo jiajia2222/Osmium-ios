@@ -2356,6 +2356,10 @@ abstract class AppLocalizations {
   /// **'Waiting for the paired device to return to the local network…'**
   String get waitForPairedLan;
 
+  String get showNetworkQualityWarnings;
+
+  String get dismissNetworkWarning;
+
   /// No description provided for @weakNetworkNotice.
   ///
   /// In en, this message translates to:

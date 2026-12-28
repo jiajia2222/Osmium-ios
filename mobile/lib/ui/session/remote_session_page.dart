@@ -120,6 +120,11 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       onDesktopWallpaperReceived: app.saveDeviceWallpaper,
     );
     _signals = SessionSignals(_session);
+    ref.listenManual(
+      appControllerProvider.select((app) => app.settings.connectionWarnings),
+      (_, enabled) => _signals.setConnectionWarnings(enabled),
+      fireImmediately: true,
+    );
     _sessionLifecycle = AppLifecycleListener(
       onInactive: () => _session.setSessionVisible(false),
       onHide: () => _session.setSessionVisible(false),

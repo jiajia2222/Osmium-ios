@@ -784,6 +784,13 @@ class AppearanceSettingsPage extends ConsumerWidget {
                                 update(s.copyWith(osdPositionLocked: locked)),
                           ),
                           const MobileDivider(),
+                          _SwitchRow(
+                            title: context.l10n.showNetworkQualityWarnings,
+                            value: s.connectionWarnings,
+                            onChanged: (value) =>
+                                update(s.copyWith(connectionWarnings: value)),
+                          ),
+                          const MobileDivider(),
                           MobileOptionTile<AppLanguage>(
                             title: context.l10n.settingsLanguage,
                             options: AppLanguage.values,

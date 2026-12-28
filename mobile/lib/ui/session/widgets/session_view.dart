@@ -1243,27 +1243,34 @@ class _ToastHost extends StatelessWidget {
   Widget _message(BuildContext context, String message, bool weak) {
     const warningColor = Color(0xFFFFD890);
     return Stack(
-      alignment: Alignment.centerRight,
       children: [
-        IgnorePointer(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: BackdropFilter(
-              filter: OsmiumGlass.filter(16),
-              child: Container(
-                constraints: weak ? const BoxConstraints(minHeight: 44) : null,
-                padding: EdgeInsets.fromLTRB(12, 6, weak ? 44 : 12, 6),
-                decoration: BoxDecoration(
-                  color: const Color(0x800E121B),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: OsmiumColors.sessionGlassBorder,
-                    width: 0.75,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: BackdropFilter(
+                filter: OsmiumGlass.filter(16),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0x800E121B),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: OsmiumColors.sessionGlassBorder,
+                      width: 0.75,
+                    ),
                   ),
                 ),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
+              ),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Semantics(
                     liveRegion: weak,
                     child: Text(
@@ -1280,21 +1287,25 @@ class _ToastHost extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-        if (weak)
-          Positioned(
-            right: 0,
-            child: Material(
-              type: MaterialType.transparency,
-              child: IconButton(
-                onPressed: signals.dismissWeakNetwork,
-                tooltip: context.l10n.actionClose,
-                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                icon: const Icon(Icons.close_rounded, color: warningColor, size: 19),
+            if (weak)
+              Flexible(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: TextButton(
+                    onPressed: signals.dismissWeakNetwork,
+                    style: TextButton.styleFrom(
+                      foregroundColor: warningColor,
+                      minimumSize: const Size(44, 44),
+                    ),
+                    child: Text(
+                      context.l10n.dismissNetworkWarning,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }
