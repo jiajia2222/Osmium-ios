@@ -317,6 +317,20 @@ class AuxTransferChannel {
 
   /// Sends one port mapping packet; the host accepts at most 16 KiB plus the
   /// five byte header and rejects anything smaller.
+  Future<bool> sendTerminalPacket(Uint8List packet) async {
+    if (_disposed || packet.length < 5 || packet.length > _maxPortPacketBytes) return false;
+    final completion = Completer<ClipboardReceipt>();
+    _startOutgoingTransfer(
+      type: AuxTransferType.portMapping,
+      totalBytes: packet.length,
+      itemCount: 1,
+      summary: 'port',
+      payload: packet,
+      completion: completion,
+    );
+    return await completion.future == ClipboardReceipt.synced;
+  }
+
   bool sendPortPacket(Uint8List packet) {
     if (_disposed || packet.length < 5 || packet.length > _maxPortPacketBytes) {
       return false;

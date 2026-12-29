@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:osmium_network/terminal_manager.dart';
+import 'package:osmium_mobile/ui/session/terminal_labels.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_miuix/miuix.dart';
 
@@ -560,6 +562,31 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           label: context.l10n.viewOnly,
           active: ctrl.viewOnly,
           onTap: ctrl.viewOnlyLocked ? null : ctrl.toggleViewOnly,
+        ),
+      ),
+      if (!ctrl.viewOnlyLocked)
+        SizedBox(
+          width: 72,
+          child: SessionQuickTile(
+            icon: Icons.terminal_rounded,
+            label: context.l10n.termTitle,
+            onTap: ctrl.terminalLink == null ? null : () {
+              final labels = terminalLabels(context);
+              widget.onClose();
+              unawaited(openTerminals(context, () => ctrl.terminalLink, labels));
+            },
+          ),
+        ),
+      SizedBox(
+        width: 72,
+        child: SessionQuickTile(
+          icon: Icons.draw_outlined,
+          label: context.l10n.inkMode,
+          active: ctrl.inkBoard.active,
+          onTap: () {
+            widget.onClose();
+            ctrl.inkBoard.start();
+          },
         ),
       ),
       SizedBox(

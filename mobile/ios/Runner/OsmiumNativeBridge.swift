@@ -24,6 +24,7 @@ final class OsmiumNativeBridge: NSObject, FlutterStreamHandler, FlutterSceneLife
         name: UIApplication.didBecomeActiveNotification, object: nil)
 
     let messenger = registrar.messenger()
+    OsmiumCrashDiagnostics.install(messenger)
     FlutterMethodChannel(name: "com.osmium.mobile/native", binaryMessenger: messenger)
       .setMethodCallHandler { [weak self] call, result in
         guard let self else { result(FlutterMethodNotImplemented); return }

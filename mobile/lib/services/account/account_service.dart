@@ -5,8 +5,10 @@ import 'package:dio/dio.dart';
 import 'package:osmium_legal/osmium_legal.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
 import 'package:osmium_network/apple_authorization.dart';
+import 'package:osmium_network/crash_reports.dart';
 import 'package:osmium_network/feedback.dart';
 import 'package:osmium_network/hardware_keys.dart';
+import 'package:osmium_network/steam_library.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
@@ -21,7 +23,7 @@ part 'account_factors.dart';
 
 typedef AccountRequestScope = ({String userId, String baseUrl});
 
-class AccountService implements FeedbackAccount {
+class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
   AccountService(
     this._secureStorage, {
     Dio? dio,
@@ -65,6 +67,7 @@ class AccountService implements FeedbackAccount {
     _apiBaseUrl = trimmed;
     _dio.options.baseUrl = trimmed;
     agreements.changeServer();
+    CrashReports.changed(this);
   }
 
   AccountSessionData? _session;
@@ -85,6 +88,57 @@ class AccountService implements FeedbackAccount {
       return null;
     }
     return user.userId;
+  }
+
+  @override
+  String? get steamUserId => isLoggedIn && session?.locked == false ? session?.userId : null;
+
+  @override
+  Future<Map<String, dynamic>> steamCall(
+    Map<String, dynamic> data, {
+    bool add = false,
+  }) async {
+    final uid = steamUserId;
+    if (uid == null) throw const FormatException('STEAM_DISABLED');
+    final response = await _sendAuthed(
+      'POST',
+      add ? '/api/account/quick-launch/apps' : '/api/account/quick-launch/steam',
+      scope: requestScope,
+      body: data,
+    );
+    if (uid != steamUserId) throw const FormatException('STEAM_DISABLED');
+    if (response.data case {'ok': true, 'data': final Map<String, dynamic> payload}) {
+      return payload;
+    }
+    final code = response.data is Map ? response.data['code'] : null;
+    throw FormatException(switch (code) {
+      4006 => 'STEAM_DEVICE_OFFLINE',
+      4018 => 'STEAM_DISABLED',
+      4021 => 'STEAM_UNSUPPORTED',
+      _ => add && response.statusCode == 409 ? 'STEAM_ALREADY_ADDED' : 'STEAM_UNAVAILABLE',
+    });
+  }
+
+  @override
+  Future<String?> issueCrashTicket(String owner, String digest) async {
+    final uid = feedbackUserId;
+    final active = requestScope;
+    if (uid == null || active == null) return null;
+    final response = await _sendAuthed(
+      'POST',
+      '/api/account/crash-ticket',
+      scope: active,
+      body: {
+        'platform': isHarmonyOS ? 'harmony' : Platform.isIOS ? 'ios' : 'android',
+        'owner': owner,
+        'digest': digest,
+      },
+    );
+    if (response.statusCode != 200 || uid != feedbackUserId) return null;
+    if (response.data case {'ok': true, 'data': {'ticket': String ticket}}) {
+      return ticket;
+    }
+    return null;
   }
 
   @override
@@ -119,6 +173,7 @@ class AccountService implements FeedbackAccount {
   /// refreshes it with [rotateLtoken] in the background.
   Future<AccountSessionData?> initialize() async {
     _session ??= await _secureStorage.loadAccountSession();
+    CrashReports.changed(this);
     _sessionController.add(_session);
     return _session;
   }
@@ -952,7 +1007,10 @@ class AccountService implements FeedbackAccount {
         data: body,
         options: Options(
           method: method,
-          followRedirects: factor || path == '/api/account/feedback-ticket' ? false : null,
+          followRedirects: factor || path == '/api/account/feedback-ticket' ||
+                  path == '/api/account/crash-ticket' || path.startsWith('/api/account/quick-launch/')
+              ? false
+              : null,
           headers: {
             ...?extraHeaders,
             'X-LToken': currentLtoken,
@@ -2796,17 +2854,20 @@ class AccountService implements FeedbackAccount {
 
   Future<void> _setSession(AccountSessionData sess) async {
     _session = sess;
+    CrashReports.changed(this);
     await _secureStorage.saveAccountSession(sess);
     _sessionController.add(_session);
   }
 
   Future<void> clearSession() async {
     _session = null;
+    CrashReports.changed(this);
     _sessionController.add(null);
     await _secureStorage.clearAccountSession();
   }
 
   void dispose() {
+    CrashReports.detach(this);
     agreements.dispose();
     _sessionController.close();
     _dio.close();

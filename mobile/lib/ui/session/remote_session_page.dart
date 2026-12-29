@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:osmium_network/terminal_manager.dart';
+import 'package:osmium_mobile/ui/session/terminal_labels.dart';
 
 import 'package:osmium_network/session_hint.dart';
 import 'dart:convert';
@@ -380,8 +382,18 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     super.dispose();
   }
 
+  bool _openedTerminal = false;
+
   void _onSessionEnded() {
     final req = widget.request;
+    if (!_openedTerminal && req.openTerminal && _session.terminalLink != null && !_closing) {
+      _openedTerminal = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_closing && _session.terminalLink != null) {
+          unawaited(openTerminals(context, () => _session.terminalLink, terminalLabels(context)));
+        }
+      });
+    }
     if (_hint == null && _session.hasReceivedFirstFrame && !req.extendedDisplay && !_closing) {
       _hint = SessionHint(req.targetDeviceId, _hintScope, _session.viewOnly, req.lanPeer)..begin();
     }

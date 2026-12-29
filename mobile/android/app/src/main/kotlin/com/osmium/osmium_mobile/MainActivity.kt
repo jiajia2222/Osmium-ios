@@ -45,6 +45,7 @@ class SessionDebugLogProvider : FileProvider()
 
 class MainActivity : FlutterActivity() {
     private val sessionClipboard = SessionClipboard(this)
+    private var crashDiagnostics: NativeCrashDiagnostics? = null
     private val messageNotifications = MessageNotifications(this)
     private val deviceKey = DeviceKey(this)
 
@@ -224,6 +225,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        crashDiagnostics = NativeCrashDiagnostics(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         vpnStatus = VpnStatusStream(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         surfaceBridge = VideoSurfaceBridge(
@@ -727,6 +729,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        crashDiagnostics?.close()
+        crashDiagnostics = null
         lanNetworks?.close()
         lanNetworks = null
         vpnStatus?.close()

@@ -864,6 +864,39 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
     }
   }
 
+  Future<void> _renameHardwareKey(LoginKeyItemDto item) async {
+    final service = ref.read(accountServiceProvider);
+    final owner = service.feedbackUserId;
+    if (owner == null || _deletingKeyIds.contains(item.id)) return;
+    final label = await showMiuixInputDialog(
+      context: context,
+      title: context.l10n.rename,
+      initialValue: item.name,
+      hintText: context.l10n.hardwareKeyLabel,
+      validator: (value) => value.trim().isEmpty || value.trim().length > 40
+          ? context.l10n.hardwareKeyNameLimit
+          : null,
+    );
+    if (!mounted || label == null || label.trim() == item.name ||
+        owner != service.feedbackUserId) {
+      return;
+    }
+    setState(() {
+      _deletingKeyIds.add(item.id);
+      _loginKeysError = null;
+    });
+    try {
+      await service.renameHardwareKey(item.id, label);
+      if (mounted && service.feedbackUserId == owner) await _reloadLoginKeys();
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _loginKeysError = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _loginKeysError = context.l10n.factorFailed);
+    } finally {
+      if (mounted) setState(() => _deletingKeyIds.remove(item.id));
+    }
+  }
+
   Future<void> _deleteLoginKey(String id) async {
     if (_deletingKeyIds.contains(id)) return;
     OsmiumHaptics.confirm();
@@ -2215,6 +2248,17 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
             ),
           ),
           const SizedBox(width: 8),
+          if (item.keyPrefix == 'Passkey' &&
+              ref.read(accountServiceProvider).supportsDeviceKeys && !deleting)
+            Tooltip(
+              message: context.l10n.rename,
+              child: MiuixIconButton(
+                minWidth: 38,
+                minHeight: 38,
+                onPressed: () => _renameHardwareKey(item),
+                child: Icon(Icons.edit_outlined, size: 19, color: colors.primary),
+              ),
+            ),
           MiuixTextButton(
             deleting ? '…' : context.l10n.remove,
             enabled: !deleting,

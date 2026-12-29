@@ -47,14 +47,14 @@ export class FeedbackWebView {
   private static saving = false
 
   static async choose(context: common.UIAbilityContext, multiple: boolean): Promise<string[]> {
-    const generation = this.generation
-    const previous = this.address
-    if (!this.pending || !previous.startsWith('https://feedback.osmium.org.cn/')) return []
+    const generation = FeedbackWebView.generation
+    const previous = FeedbackWebView.address
+    if (!FeedbackWebView.pending || !previous.startsWith('https://feedback.osmium.org.cn/')) return []
     const options = new picker.DocumentSelectOptions()
     options.maxSelectNumber = multiple ? 4 : 1
     try {
       const selected = await new picker.DocumentViewPicker(context).select(options)
-      if (this.generation === generation && this.address === previous) return selected
+      if (FeedbackWebView.generation === generation && FeedbackWebView.address === previous) return selected
     } catch (_) {
       return []
     }
@@ -63,8 +63,8 @@ export class FeedbackWebView {
 
   private static async part(controller: webview.WebviewController, generation: number,
     token: string, offset: string): Promise<string> {
-    if (this.generation !== generation || this.controller !== controller || !this.pending ||
-      !/^https:\/\/feedback\.osmium\.org\.cn\/d\/[1-9][0-9]{0,11}([?#]|$)/.test(this.address)) {
+    if (FeedbackWebView.generation !== generation || FeedbackWebView.controller !== controller || !FeedbackWebView.pending ||
+      !/^https:\/\/feedback\.osmium\.org\.cn\/d\/[1-9][0-9]{0,11}([?#]|$)/.test(FeedbackWebView.address)) {
       throw new Error('Closed')
     }
     const value = await controller.runJavaScript(
@@ -76,13 +76,13 @@ export class FeedbackWebView {
   }
 
   static async save(token: string, files: MobileFiles): Promise<void> {
-    const controller = this.controller
-    if (!controller || this.saving || typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return
-    const generation = this.generation
-    this.saving = true
+    const controller = FeedbackWebView.controller
+    if (!controller || FeedbackWebView.saving || typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return
+    const generation = FeedbackWebView.generation
+    FeedbackWebView.saving = true
     let result = "'fail'"
     try {
-      const encoded = await this.part(controller, generation, token, "'header'")
+      const encoded = await FeedbackWebView.part(controller, generation, token, "'header'")
       if (!encoded || encoded.length > 2048) return
       const codec = new util.Base64Helper()
       const decoded = util.TextDecoder.create('utf-8').decodeToString(codec.decodeSync(encoded))
@@ -92,32 +92,32 @@ export class FeedbackWebView {
         /[/\\:\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(header.name)) return
       const data = new Uint8Array(header.size)
       for (let offset = 0; offset < header.size; offset += 98304) {
-        const bytes = codec.decodeSync(await this.part(controller, generation, token, offset.toString()))
+        const bytes = codec.decodeSync(await FeedbackWebView.part(controller, generation, token, offset.toString()))
         if (bytes.byteLength !== Math.min(98304, header.size - offset)) return
         data.set(bytes, offset)
       }
-      if (await this.part(controller, generation, token, "'header'") !== encoded || generation !== this.generation) return
+      if (await FeedbackWebView.part(controller, generation, token, "'header'") !== encoded || generation !== FeedbackWebView.generation) return
       await files.save(header.name, data)
       result = "'finish'"
     } catch (_) {
       result = "'fail'"
     } finally {
-      await this.part(controller, generation, token, result).catch(() => '')
-      this.saving = false
+      await FeedbackWebView.part(controller, generation, token, result).catch(() => '')
+      FeedbackWebView.saving = false
     }
   }
 
   static open(ticket: string, target: string, payload: Uint8Array): Promise<boolean> {
-    if (this.pending || payload.length > 10000000 ||
+    if (FeedbackWebView.pending || payload.length > 10000000 ||
       (target !== 'report' && target !== 'mine' && target !== 'suggest') ||
       (target === 'suggest' && payload.length > 0) ||
       (ticket.length === 0 ? payload.length > 0 : !/^fb_[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(ticket))) {
       return Promise.resolve(false)
     }
-    this.generation++
-    this.ticket = ticket
-    this.target = target
-    this.payload = payload
+    FeedbackWebView.generation++
+    FeedbackWebView.ticket = ticket
+    FeedbackWebView.target = target
+    FeedbackWebView.payload = payload
     return new Promise<boolean>((resolve) => {
       FeedbackWebView.pending = resolve
       AppStorage.setOrCreate('osmiumFeedbackSuggest', target === 'suggest')
@@ -140,27 +140,27 @@ export class FeedbackWebView {
   }
 
   static pageStarted(address: string): void {
-    this.address = address
+    FeedbackWebView.address = address
     if (address.startsWith('https://feedback.osmium.org.cn/')) AppStorage.setOrCreate(popupKey, '')
   }
 
   static async pageFinished(address: string, controller: webview.WebviewController): Promise<void> {
-    if (!this.pending || this.intercept(address, true, false)) return
-    this.address = address
-    this.controller = controller
+    if (!FeedbackWebView.pending || FeedbackWebView.intercept(address, true, false)) return
+    FeedbackWebView.address = address
+    FeedbackWebView.controller = controller
     if (/^https:\/\/feedback\.osmium\.org\.cn\/d\/[1-9][0-9]{0,11}([?#]|$)/.test(address)) {
       await controller.runJavaScript("if (window === top && location.origin === 'https://feedback.osmium.org.cn')" +
         " window.OsmiumFileHost = { postMessage: token => window.OsmiumFeedbackHost.saveAttachment(token) };")
         .catch(() => '')
       return
     }
-    if (address !== entryUrl || !this.payload) return
-    const generation = this.generation
-    const payload = this.payload
-    const ticket = this.ticket
-    const target = this.target
-    this.payload = undefined
-    this.ticket = ''
+    if (address !== entryUrl || !FeedbackWebView.payload) return
+    const generation = FeedbackWebView.generation
+    const payload = FeedbackWebView.payload
+    const ticket = FeedbackWebView.ticket
+    const target = FeedbackWebView.target
+    FeedbackWebView.payload = undefined
+    FeedbackWebView.ticket = ''
     try {
       if (!ticket) {
         await controller.runJavaScript(guard + "window.osmiumFeedbackManual('" + target + "');")
@@ -169,25 +169,25 @@ export class FeedbackWebView {
       const step = 96 * 1024
       const codec = new util.Base64Helper()
       for (let start = 0; start < payload.length; start += step) {
-        if (this.generation !== generation || this.address !== entryUrl) return
+        if (FeedbackWebView.generation !== generation || FeedbackWebView.address !== entryUrl) return
         const data = codec.encodeToStringSync(payload.subarray(start, Math.min(start + step, payload.length)))
         await controller.runJavaScript(guard + "window.osmiumFeedbackChunk('" + data + "');")
       }
-      if (this.generation === generation && this.address === entryUrl) {
+      if (FeedbackWebView.generation === generation && FeedbackWebView.address === entryUrl) {
         await controller.runJavaScript(guard + "void window.osmiumFeedbackLogin('" + ticket + "','" + target + "');")
       }
     } catch (_) {
-      if (this.generation === generation) this.close(false)
+      if (FeedbackWebView.generation === generation) FeedbackWebView.close(false)
     }
   }
 
   static auth(message: string): void {
-    if (typeof message !== 'string' || message.length > 2048 || this.address !== manualUrl || !this.pending) return
+    if (typeof message !== 'string' || message.length > 2048 || FeedbackWebView.address !== manualUrl || !FeedbackWebView.pending) return
     if (message === 'close') {
       AppStorage.setOrCreate(popupKey, '')
       return
     }
-    if (AppStorage.get<string>(popupKey) || this.intercept(message, true, true)) return
+    if (AppStorage.get<string>(popupKey) || FeedbackWebView.intercept(message, true, true)) return
     if (/^https:\/\/api\.osmium\.org\.cn\/(captcha\/[a-z0-9_-]+|api\/auth\/oauth\/launch)(\?|$)/i.test(message)) {
       AppStorage.setOrCreate(popupKey, message)
     }
@@ -195,20 +195,20 @@ export class FeedbackWebView {
 
   static closePopup(): void {
     AppStorage.setOrCreate(popupKey, '')
-    this.controller?.runJavaScript("window.dispatchEvent(new Event('osmium-feedback-auth-closed'));").catch(() => {})
+    FeedbackWebView.controller?.runJavaScript("window.dispatchEvent(new Event('osmium-feedback-auth-closed'));").catch(() => {})
   }
 
   static close(ok: boolean = true): void {
-    this.generation++
-    this.address = ''
-    this.controller = undefined
-    this.ticket = ''
-    this.payload = undefined
+    FeedbackWebView.generation++
+    FeedbackWebView.address = ''
+    FeedbackWebView.controller = undefined
+    FeedbackWebView.ticket = ''
+    FeedbackWebView.payload = undefined
     AppStorage.setOrCreate(popupKey, '')
     AppStorage.setOrCreate(key, '')
     AppStorage.setOrCreate('osmiumFeedbackSuggest', false)
-    const complete = this.pending
-    this.pending = undefined
+    const complete = FeedbackWebView.pending
+    FeedbackWebView.pending = undefined
     complete?.(ok)
   }
 }

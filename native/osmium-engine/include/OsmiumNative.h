@@ -452,6 +452,7 @@ OSMIUM_API void Osmium_HostAllowPrivacyScreen(void* hostHandle, const wchar_t* w
 OSMIUM_API void Osmium_HostSetVirtualKeyboardPermission(void* hostHandle, int32_t allowed);
 typedef int32_t (*OsmiumHidMaestroCallback)(void* session, int32_t operation, int32_t first, int32_t second);
 OSMIUM_API void Osmium_HostConfigureInputDrivers(void* hostHandle, OsmiumHidMaestroCallback callback);
+OSMIUM_API void Osmium_LocalConsent(int32_t begin);
 OSMIUM_API int32_t Osmium_HostSendAuxData(void* hostHandle, const uint8_t* data, int32_t length);
 
 OSMIUM_API int32_t Osmium_StartClientEmbedded(

@@ -81,6 +81,14 @@ extension AccountFactors on AccountService {
   Future<Map<String, dynamic>> disablePhone(String code) =>
       _factorPost('2fa/phone/disable', {'code': code.trim()});
 
+  Future<void> renameHardwareKey(String id, String name) async {
+    final label = name.trim();
+    if (label.isEmpty || label.length > 40) {
+      throw FormatException(OsmiumI18n.current.hardwareKeyNameLimit);
+    }
+    await _factorPost('passkeys/rename', {'id': id, 'name': label});
+  }
+
   Future<void> registerHardwareKey({
     required String name,
     required String password,

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
+import 'package:osmium_mobile/ui/quick_launch/steam_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:osmium_network/crash_reports.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
@@ -223,6 +225,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             radius: 14,
                             child: Column(
                               children: [
+                                if (app.isLoggedIn)
+                                  MobileListTile(
+                                    title: context.l10n.steamSettings,
+                                    subtitle: context.l10n.steamPolicyHint,
+                                    onTap: () => openSteamModes(context, steamControls(context, app)),
+                                  ),
+                                MobileListTile(
+                                  title: context.l10n.crashReporting,
+                                  subtitle: context.l10n.crashReportingHint,
+                                  showChevron: false,
+                                  trailing: MobileSwitch(
+                                    value: CrashReports.enabled,
+                                    onChanged: (value) {
+                                      if (!CrashReports.setEnabled(value)) {
+                                        showMiuixToast(context, context.l10n.crashReportingFailed);
+                                      }
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                                const MobileDivider(),
                                 MobileListTile(
                                   title: context.l10n.sessionDebugMode,
                                   subtitle: context.l10n.sessionDebugModeHint,

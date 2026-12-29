@@ -1848,6 +1848,8 @@ class SignalingClient {
     required String appId,
     required String exePath,
     required String appName,
+    String? steamMode,
+    String? steamAction,
   }) {
     return sendJson({
       'type': 'quick_launch_start_req',
@@ -1856,6 +1858,8 @@ class SignalingClient {
       'appId': appId,
       'exePath': exePath,
       'appName': appName,
+      'steamMode': ?steamMode,
+      'steamAction': ?steamAction,
     });
   }
 

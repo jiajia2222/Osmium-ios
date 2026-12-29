@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:osmium_network/remote_ink.dart';
+import 'package:osmium_mobile/ui/session/ink_labels.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -582,6 +584,12 @@ class _SessionViewState extends State<SessionView> with WidgetsBindingObserver {
             ),
 
           // Docked dark charcoal control panel flush beside the primary rail
+          if (!phoneIme && !widget.touchEditing && !widget.portMappingOpen && !widget.panelOpen && phase == SessionPhase.streaming)
+            Positioned.fill(
+              right: isLandscape ? railExtent : 0,
+              bottom: isLandscape ? 0 : railExtent,
+              child: RemoteInkBar(board: widget.controller.inkBoard, labels: inkLabels(context)),
+            ),
           if (!phoneIme)
             RepaintBoundary(
               child: ControlPanelSheet(
