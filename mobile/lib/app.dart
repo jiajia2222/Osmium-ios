@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:osmium_network/crash_reports.dart';
 
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
@@ -26,12 +27,14 @@ class OsmiumApp extends ConsumerStatefulWidget {
 
 class _OsmiumAppState extends ConsumerState<OsmiumApp> {
   final _navigator = GlobalKey<NavigatorState>();
+  final _crashObserver = CrashNavigationObserver();
   late final _account = ref.read(accountServiceProvider);
   bool _accountCaptchaOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(_crashObserver);
     _account.solveAccountCaptcha = _solveAccountCaptcha;
     _account.mailDelivery.onRejected = _showMailRejection;
   }
@@ -49,6 +52,7 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_crashObserver);
     if (_account.mailDelivery.onRejected == _showMailRejection) {
       _account.mailDelivery.onRejected = null;
       _account.mailDelivery.cancel();
@@ -123,6 +127,7 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
 
     return MaterialApp(
       navigatorKey: _navigator,
+      navigatorObservers: [_crashObserver],
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       locale: _resolveLocale(language),

@@ -1022,6 +1022,7 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
       return AccountApiResult(
         ok: false,
         httpStatusCode: status,
+        code: parsed.code,
         message: parsed.message,
       );
     } catch (e) {
@@ -2375,8 +2376,52 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
     }
   }
 
+  AccountApiResult<List<AccountDeviceDto>> _deviceListResult(
+    Response<dynamic> response, {
+    bool mutation = false,
+  }) {
+    final status = response.statusCode ?? 0;
+    final body = response.data;
+    final envelope = body is Map<String, dynamic>
+        ? body
+        : const <String, dynamic>{};
+    final payload = envelope['data'];
+    final error = envelope['error'];
+    final rawCode = envelope['code'] ?? (error is Map ? error['code'] : null);
+    final code = rawCode == null ? 0 : int.tryParse(rawCode.toString());
+    final success = envelope['ok'] == true ||
+        (!mutation && !envelope.containsKey('ok') && error == null);
+    if (status == 200 && success && code == 0) {
+      final devices = AccountDeviceDto.tryParseList(
+        payload is Map ? payload['devices'] : envelope['devices'],
+        limit: mutation ? null : 100,
+      );
+      if (devices != null || mutation) {
+        return AccountApiResult(ok: true, httpStatusCode: status, data: devices);
+      }
+    }
+    final message = [
+      envelope['message'],
+      if (error is Map) error['message'] else error,
+      if (body is String && !body.trimLeft().startsWith(RegExp(r'[<{\[]')))
+        body,
+      if (code == null) rawCode,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).firstOrNull;
+    return AccountApiResult(
+      ok: false,
+      httpStatusCode: status,
+      code: code ?? 0,
+      message: message ?? _formatAccountError(
+        code ?? 0,
+        status,
+        OsmiumI18n.current.couldnTLoadTheDeviceList,
+      ),
+    );
+  }
+
   Future<AccountApiResult<List<AccountDeviceDto>>> fetchDevices() async {
-    if (!isLoggedIn) {
+    final scope = requestScope;
+    if (scope == null) {
       return AccountApiResult(
         ok: false,
         httpStatusCode: 401,
@@ -2384,29 +2429,19 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
       );
     }
     try {
-      final resp = await _sendAuthed('GET', '/api/account/devices');
-      final status = resp.statusCode ?? 0;
-      final body = resp.data;
-      if (status == 200 && body is Map<String, dynamic>) {
-        final rawList = (body['data'] is Map<String, dynamic>)
-            ? (body['data']['devices'] as List<dynamic>? ?? const [])
-            : (body['devices'] as List<dynamic>? ?? const []);
-        final devices = rawList
-            .whereType<Map<String, dynamic>>()
-            .take(100)
-            .map(AccountDeviceDto.fromJson)
-            .toList();
-        return AccountApiResult(
-          ok: true,
-          httpStatusCode: status,
-          data: devices,
-        );
+      if (currentLtoken.isEmpty) {
+        final auth = await rotateLtoken();
+        if (!auth.ok) {
+          return AccountApiResult(
+            ok: false,
+            httpStatusCode: auth.httpStatusCode,
+            code: auth.code,
+            message: auth.message,
+          );
+        }
       }
-      return AccountApiResult(
-        ok: false,
-        httpStatusCode: status,
-        message: OsmiumI18n.current.couldnTLoadTheDeviceList,
-      );
+      final resp = await _sendAuthed('GET', '/api/account/devices', scope: scope);
+      return _deviceListResult(resp);
     } catch (e) {
       return AccountApiResult(ok: false, httpStatusCode: 0, message: '$e');
     }
@@ -2540,20 +2575,7 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
           'custom_name': customName.trim(),
         },
       );
-      final parsed = _parseEnvelope<List<AccountDeviceDto>>(resp, (m) {
-        final rawList = m['devices'] as List<dynamic>? ?? const [];
-        return rawList
-            .whereType<Map<String, dynamic>>()
-            .map(AccountDeviceDto.fromJson)
-            .toList();
-      });
-      return AccountApiResult(
-        ok: parsed.ok,
-        httpStatusCode: parsed.httpStatusCode,
-        code: parsed.code,
-        message: parsed.message,
-        data: parsed.data,
-      );
+      return _deviceListResult(resp, mutation: true);
     } catch (e) {
       return AccountApiResult(ok: false, httpStatusCode: 0, message: '$e');
     }
@@ -2570,20 +2592,7 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
         scope: requestScope,
         body: {'device_id': normalizedId},
       );
-      final parsed = _parseEnvelope<List<AccountDeviceDto>>(resp, (m) {
-        final rawList = m['devices'] as List<dynamic>? ?? const [];
-        return rawList
-            .whereType<Map<String, dynamic>>()
-            .map(AccountDeviceDto.fromJson)
-            .toList();
-      });
-      return AccountApiResult(
-        ok: parsed.ok,
-        httpStatusCode: parsed.httpStatusCode,
-        code: parsed.code,
-        message: parsed.message,
-        data: parsed.data,
-      );
+      return _deviceListResult(resp, mutation: true);
     } catch (e) {
       return AccountApiResult(ok: false, httpStatusCode: 0, message: '$e');
     }

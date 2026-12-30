@@ -62,6 +62,19 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
+  String get remoteFloatWindow;
+  String get remoteFloatPermission;
+  String get remoteFloatPermissionHint;
+  String get remoteFloatOpenSettings;
+  String get remoteFloatDenied;
+  String get remoteFloatFailed;
+
+  String get sessionSignOut;
+  String get sessionSignOutConfirm;
+  String get sessionSignOutUnavailable;
+  String get sessionSignOutPending;
+  String get sessionSignOutHint;
+
   String get cloudProviderLabel;
   String get cloudProviderLambda;
   String get cloudProviderAnd;

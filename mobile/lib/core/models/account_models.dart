@@ -481,6 +481,22 @@ class AccountDeviceDto {
     return deviceId;
   }
 
+  static List<AccountDeviceDto>? tryParseList(Object? raw, {int? limit}) {
+    if (raw is! List) return null;
+    final devices = <AccountDeviceDto>[];
+    for (final item in limit == null ? raw : raw.take(limit)) {
+      if (item is! Map<String, dynamic>) return null;
+      final id = item['device_id'] ?? item['deviceId'];
+      if (id is! int && (id is! String || id.trim().isEmpty)) return null;
+      try {
+        devices.add(AccountDeviceDto.fromJson(item));
+      } on TypeError {
+        return null;
+      }
+    }
+    return devices;
+  }
+
   factory AccountDeviceDto.fromJson(Map<String, dynamic> json) {
     int parseTimestamp(dynamic raw) {
       if (raw is num) return raw.toInt();

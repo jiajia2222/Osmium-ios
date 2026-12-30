@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:osmium_network/agreement_webview.dart';
 import 'package:osmium_network/hardware_keys.dart';
 import 'package:osmium_network/login_email.dart';
 import 'package:osmium_mobile/services/account/account_service.dart';
@@ -15,6 +16,7 @@ import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/engine/harmony_platform.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
@@ -1347,7 +1349,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   const SizedBox(height: 12),
                                   AgreementPanel(
                                     gate: _agreements,
-                                    open: ref.read(platformBridgeProvider).openExternalUrl,
+                                    open: (document, title) => isHarmonyOS
+                                        ? HarmonyPlatform.openAgreementWebView(document, title)
+                                        : openAgreementWebView(context, document, title),
                                     color: brandColor,
                                     foreground: OsmiumColors.textPrimary(isDark),
                                     busy: _submitting || _oauthBusy || _sendingCode,

@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
@@ -24,9 +25,10 @@ Widget _feedbackView(WebViewController view) {
   return WebViewWidget(key: ObjectKey(view), controller: view);
 }
 
-Future<void> _enableFilePicker(WebViewController view) async {
+Future<void> _configurePortal(WebViewController view) async {
   final platform = view.platform;
   if (platform is! AndroidWebViewController) return;
+  await platform.setVerticalScrollBarEnabled(false);
   await platform.setOnShowFileSelector((request) async {
     final uri = Uri.tryParse(await view.currentUrl() ?? '');
     if (request.mode == FileSelectorMode.save ||
@@ -52,6 +54,18 @@ Future<void> _enableFilePicker(WebViewController view) async {
         .map((path) => Uri.file(path).toString())
         .toList();
   });
+}
+
+Future<void> _applyPageScrollbar(WebViewController view) async {
+  final platform = view.platform;
+  if (platform is! AndroidWebViewController) return;
+  try {
+    final script = await rootBundle.loadString('assets/feedback_scrollbar.js');
+    final applied = await view.runJavaScriptReturningResult(script);
+    await platform.setVerticalScrollBarEnabled(applied != true);
+  } on PlatformException {
+    return;
+  }
 }
 
 Future<bool> openFeedbackWebView(
@@ -82,7 +96,8 @@ Future<bool> openFeedbackWebView(
           return Material(
             child: FeedbackWebView(
               entry: entry,
-              configurePortal: _enableFilePicker,
+              configurePortal: _configurePortal,
+              onPortalPageFinished: _applyPageScrollbar,
               viewBuilder: _feedbackView,
               saveAttachment: (name, bytes) async {
                 await FilePicker.platform.saveFile(

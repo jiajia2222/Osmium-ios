@@ -34,7 +34,13 @@ Future<void> addQuickApp(
       )
       .toList();
   if (devices.isEmpty) {
-    showMiuixToast(context, context.l10n.quickAppNoDevices);
+    showMiuixToast(
+      context,
+      app.deviceListError ??
+          (app.hasDeviceList
+              ? context.l10n.quickAppNoDevices
+              : context.l10n.loading),
+    );
     return;
   }
   final selected = devices.length == 1
