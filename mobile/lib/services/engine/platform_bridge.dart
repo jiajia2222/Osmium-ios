@@ -136,6 +136,17 @@ class NativeGamepadEvent extends NativeInputEvent {
 class PlatformBridge {
   static const _methodChannel = MethodChannel('com.osmium.mobile/native');
 
+  static Future<void> setFeedbackVisible(bool visible) async {
+    if (!Platform.isAndroid || isHarmonyOS) return;
+    try {
+      await _methodChannel.invokeMethod<void>('setFeedbackVisible', {'visible': visible});
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
   Future<void> dismissMessageNotification(int id) =>
       _methodChannel.invokeMethod<void>('dismissMessageNotification', {'id': id});
 

@@ -722,15 +722,17 @@ class SignalingClient {
       return;
     }
     final changed = _ltoken != next;
+    if (next.isEmpty || (_authenticatedUserId != null &&
+        _authenticatedUserId != deviceListOwner?.call()?.userId)) {
+      _accountAuthenticated = false;
+      _authenticatedUserId = null;
+    }
     _ltoken = next;
     if (changed && _registrationError == OsmiumErrorCode.forbidden) {
       _clearRejections();
       retryNow();
     }
     if (_registered) {
-      if (next.isEmpty) {
-        _accountAuthenticated = false;
-      }
       _registeredLtoken = next;
       sendJson({'type': 'auth_update', 'ltoken': next});
     }
@@ -1108,8 +1110,11 @@ class SignalingClient {
             sendJson({'type': 'session_confirm', 'sessionId': sid});
           }
         }
-        _accountAuthenticated = root['accountAuthenticated'] == true;
         _authenticatedUserId = root['userId']?.toString();
+        _accountAuthenticated = _ltoken.isNotEmpty &&
+            root['accountAuthenticated'] == true &&
+            (_authenticatedUserId == null || deviceListOwner == null ||
+                _authenticatedUserId == deviceListOwner!()?.userId);
         _failures = 0;
         _registerTimer?.cancel();
         if (root['stunHost'] is String &&
@@ -1133,8 +1138,11 @@ class SignalingClient {
         break;
 
       case 'auth_updated':
-        _accountAuthenticated = root['accountAuthenticated'] == true;
         _authenticatedUserId = root['userId']?.toString();
+        _accountAuthenticated = _ltoken.isNotEmpty &&
+            root['accountAuthenticated'] == true &&
+            (_authenticatedUserId == null || deviceListOwner == null ||
+                _authenticatedUserId == deviceListOwner!()?.userId);
         _accountAuthCtrl.add(_accountAuthenticated);
         break;
 
@@ -1408,6 +1416,16 @@ class SignalingClient {
 
       case 'quick_launch_apps_sync':
         _quickLaunchSyncCtrl.add(null);
+        break;
+
+      case 'quick_launch_browse_res':
+        _quickLaunchBrowseResCtrl.add(QuickLaunchBrowseResult.fromJson(root));
+        break;
+
+      case 'quick_launch_validate_res':
+        _quickLaunchValidateResCtrl.add(
+          QuickLaunchValidateResult.fromJson(root),
+        );
         break;
 
       case 'quick_launch_start_res':
@@ -1875,6 +1893,44 @@ class SignalingClient {
     });
   }
 
+  final _quickLaunchBrowseResCtrl =
+      StreamController<QuickLaunchBrowseResult>.broadcast();
+  final _quickLaunchValidateResCtrl =
+      StreamController<QuickLaunchValidateResult>.broadcast();
+
+  Stream<QuickLaunchBrowseResult> get quickLaunchBrowseResponseStream =>
+      _quickLaunchBrowseResCtrl.stream;
+  Stream<QuickLaunchValidateResult> get quickLaunchValidateResponseStream =>
+      _quickLaunchValidateResCtrl.stream;
+
+  bool sendQuickLaunchBrowseRequest({
+    required String requestId,
+    required String targetDeviceId,
+    required String path,
+  }) {
+    if (!isAccountAuthenticated) return false;
+    return sendJson({
+      'type': 'quick_launch_browse_req',
+      'requestId': requestId,
+      'targetDeviceId': DeviceIdentity.normalizeDeviceId(targetDeviceId),
+      'path': path,
+    });
+  }
+
+  bool sendQuickLaunchValidateRequest({
+    required String requestId,
+    required String targetDeviceId,
+    required String path,
+  }) {
+    if (!isAccountAuthenticated) return false;
+    return sendJson({
+      'type': 'quick_launch_validate_req',
+      'requestId': requestId,
+      'targetDeviceId': DeviceIdentity.normalizeDeviceId(targetDeviceId),
+      'path': path,
+    });
+  }
+
   void dispose() {
     stop();
     for (final commit in _relaySwitchCommits.values) {
@@ -1898,6 +1954,8 @@ class SignalingClient {
     _unreachableCtrl.close();
     _quickLaunchSyncCtrl.close();
     _quickLaunchStartResCtrl.close();
+    _quickLaunchBrowseResCtrl.close();
+    _quickLaunchValidateResCtrl.close();
     _extendedDisplayInviteCtrl.close();
     _deviceIdReassignedCtrl.close();
     _accountAuthCtrl.close();

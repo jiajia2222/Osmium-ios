@@ -12,6 +12,7 @@ import 'package:osmium_mobile/state/app_background.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/ui/shell/home_shell.dart';
+import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 import 'package:osmium_mobile/ui/widgets/osmium_page_transitions.dart';
 
 class OsmiumApp extends ConsumerStatefulWidget {
@@ -32,10 +33,26 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
   void initState() {
     super.initState();
     _account.solveAccountCaptcha = _solveAccountCaptcha;
+    _account.mailDelivery.onRejected = _showMailRejection;
+  }
+
+  void _showMailRejection() {
+    final overlay = _navigator.currentState?.overlay;
+    if (!mounted || overlay == null || !overlay.mounted) return;
+    showMiuixToast(
+      overlay.context,
+      overlay.context.l10n.mailRejected,
+      duration: const Duration(seconds: 6),
+      targetOverlay: overlay,
+    );
   }
 
   @override
   void dispose() {
+    if (_account.mailDelivery.onRejected == _showMailRejection) {
+      _account.mailDelivery.onRejected = null;
+      _account.mailDelivery.cancel();
+    }
     if (_account.solveAccountCaptcha == _solveAccountCaptcha) {
       _account.solveAccountCaptcha = null;
     }

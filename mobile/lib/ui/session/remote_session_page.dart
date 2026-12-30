@@ -1,6 +1,5 @@
 import 'dart:async';
-import 'package:osmium_network/terminal_manager.dart';
-import 'package:osmium_mobile/ui/session/terminal_labels.dart';
+import 'package:osmium_mobile/ui/session/mobile_terminal.dart';
 
 import 'package:osmium_network/session_hint.dart';
 import 'dart:convert';
@@ -390,7 +389,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       _openedTerminal = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_closing && _session.terminalLink != null) {
-          unawaited(openTerminals(context, () => _session.terminalLink, terminalLabels(context)));
+          unawaited(openMobileTerminal(context, _session));
         }
       });
     }

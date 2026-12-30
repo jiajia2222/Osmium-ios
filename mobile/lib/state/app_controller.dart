@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:osmium_network/account_vault.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -109,6 +111,7 @@ class AppController extends ChangeNotifier {
   List<QuickLaunchAppDto> get quickLaunchApps => _quickLaunchApps;
 
   int _accountGeneration = 0;
+  int get accountGeneration => _accountGeneration;
 
   DeviceListOwner? get _deviceListOwner {
     final userId = accountService.session?.userId;
@@ -649,6 +652,14 @@ class AppController extends ChangeNotifier {
         : next.copyWith(signalingServerOverride: normalizedOverride);
     final serverChanged =
         effective.signalingServerUrl != _settings.signalingServerUrl;
+    if (serverChanged && accountService.session != null) {
+      final detached = await accountService.accounts.change(
+        deviceId: _identity.deviceId,
+        allowed: () => true,
+      );
+      if (detached != AccountChange.done) return;
+      signaling.updateAuthToken('');
+    }
     _settings = effective;
     LanSocket.setBypassLocalProxy(effective.bypassLocalProxy);
     if (serverChanged) {
@@ -674,6 +685,19 @@ class AppController extends ChangeNotifier {
     if (accountService.isLoggedIn && _identity.deviceId.isNotEmpty) {
       unawaited(accountService.renameDevice(_identity.deviceId, trimmed));
     }
+  }
+
+  bool get canChangeAccount => !_remoteSessionActive;
+
+  Future<AccountChange> changeAccount({String? userId, bool Function()? allowed}) {
+    final deviceId = _identity.deviceId;
+    return accountService.accounts.change(
+      userId: userId,
+      deviceId: deviceId,
+      allowed: () => deviceId == _identity.deviceId &&
+          canChangeAccount &&
+          (allowed?.call() ?? true),
+    );
   }
 
   void _resetAccountLists() {
@@ -761,6 +785,8 @@ class AppController extends ChangeNotifier {
         return OsmiumI18n.current.steamInvalidClient;
       case 'STEAM_RESTART_REQUIRED':
         return OsmiumI18n.current.steamRestart;
+      case 'STEAM_OFFLINE_UNAVAILABLE':
+        return OsmiumI18n.current.steamOfflineUnavailable;
       case 'STEAM_MODE_REQUIRED':
         return OsmiumI18n.current.steamChoose;
       case 'DIRECTORY_NOT_FOUND':

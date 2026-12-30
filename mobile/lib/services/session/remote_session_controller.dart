@@ -702,6 +702,32 @@ class RemoteSessionController extends ChangeNotifier {
   int get orientationMode => _orientationMode;
   int _streamOrientationMode = 0;
   bool _layoutEditorLandscape = false;
+  bool _terminalVisible = false;
+  bool _resumeKeyboard = false;
+  bool _resumePointer = false;
+
+  bool enterTerminal() {
+    if (_terminalVisible || terminalLink == null || _disposed) return false;
+    _terminalVisible = true;
+    _resumeKeyboard = _physicalKeyboardActive;
+    _resumePointer = _pointerCaptureActive;
+    setPhysicalKeyboardActive(false);
+    if (_resumePointer) unawaited(platformBridge.setPointerCapture(false));
+    unawaited(platformBridge.setOrientationLock(1));
+    return true;
+  }
+
+  void leaveTerminal() {
+    if (!_terminalVisible) return;
+    _terminalVisible = false;
+    if (_disposed || _cancelling || _phase != SessionPhase.streaming) return;
+    unawaited(_applyStreamOrientation(_streamOrientationMode));
+    if (_resumeKeyboard) setPhysicalKeyboardActive(true);
+    if (_resumePointer && !viewOnlyLocked && !_hostStatus.requiresSecureDesktopInput) {
+      unawaited(platformBridge.setPointerCapture(true));
+    }
+  }
+
 
   AuxTransferProgressEvent? _lastTransferProgress;
   AuxTransferProgressEvent? get lastTransferProgress => _lastTransferProgress;
@@ -3983,7 +4009,7 @@ class RemoteSessionController extends ChangeNotifier {
   }
 
   void setPhysicalKeyboardActive(bool active) {
-    if (active && viewOnlyLocked) return;
+    if (active && (viewOnlyLocked || _terminalVisible)) return;
     if (_physicalKeyboardActive == active) return;
     _physicalKeyboardActive = active;
     if (!active) {
@@ -4669,7 +4695,7 @@ class RemoteSessionController extends ChangeNotifier {
 
   Future<void> _applyStreamOrientation(int mode) {
     _streamOrientationMode = mode;
-    return platformBridge.setOrientationLock(_layoutEditorLandscape ? 2 : mode);
+    return platformBridge.setOrientationLock(_terminalVisible ? 1 : (_layoutEditorLandscape ? 2 : mode));
   }
 
   Future<void> setLayoutEditorLandscape(bool landscape) async {
