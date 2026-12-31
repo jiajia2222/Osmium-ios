@@ -11,6 +11,11 @@ namespace osmium::video
         int width;
         int height;
         int fps;
+
+        constexpr int LimitFps(int requested) const
+        {
+            return fps > 0 ? (std::min)(requested, fps) : requested;
+        }
     };
 
     inline constexpr WanVideoProfile kWanVideoProfiles[] = {
