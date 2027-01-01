@@ -12,6 +12,9 @@ enum ControlMode {
 
 enum CursorSizeMode { host, controller }
 
+/// How an Apple keyboard's Command key reaches the Windows host.
+enum CommandKeyMapping { ctrl, win }
+
 enum OsdLevel { off, compact, standard, detailed }
 enum NetworkOsdSize { small, medium, large }
 
@@ -96,6 +99,7 @@ class OsmiumSettings {
     this.pinchZoomEnabled = true,
     this.autoShowIme = false,
     this.altCapsLockAsAltTab = false,
+    this.commandKeyMapping = CommandKeyMapping.ctrl,
     this.enableHaptics = true,
     this.desiredWidth = 1920,
     this.desiredHeight = 1080,
@@ -160,6 +164,7 @@ class OsmiumSettings {
   final bool pinchZoomEnabled;
   final bool autoShowIme;
   final bool altCapsLockAsAltTab;
+  final CommandKeyMapping commandKeyMapping;
   final bool enableHaptics;
   final int desiredWidth;
   final int desiredHeight;
@@ -312,6 +317,7 @@ class OsmiumSettings {
     bool? pinchZoomEnabled,
     bool? autoShowIme,
     bool? altCapsLockAsAltTab,
+    CommandKeyMapping? commandKeyMapping,
     bool? enableHaptics,
     int? desiredWidth,
     int? desiredHeight,
@@ -377,6 +383,7 @@ class OsmiumSettings {
       autoShowIme: autoShowIme ?? this.autoShowIme,
       altCapsLockAsAltTab:
           altCapsLockAsAltTab ?? this.altCapsLockAsAltTab,
+      commandKeyMapping: commandKeyMapping ?? this.commandKeyMapping,
       enableHaptics: enableHaptics ?? this.enableHaptics,
       desiredWidth: desiredWidth ?? this.desiredWidth,
       desiredHeight: desiredHeight ?? this.desiredHeight,
@@ -446,6 +453,7 @@ class OsmiumSettings {
     'pinchZoomEnabled': pinchZoomEnabled,
     'autoShowIme': autoShowIme,
     'altCapsLockAsAltTab': altCapsLockAsAltTab,
+    'commandKeyMapping': commandKeyMapping.index,
     'enableHaptics': enableHaptics,
     'desiredWidth': desiredWidth,
     'desiredHeight': desiredHeight,
@@ -606,6 +614,11 @@ class OsmiumSettings {
       pinchZoomEnabled: json['pinchZoomEnabled'] != false,
       autoShowIme: json['autoShowIme'] == true,
       altCapsLockAsAltTab: json['altCapsLockAsAltTab'] == true,
+      commandKeyMapping: enumAt(
+        CommandKeyMapping.values,
+        json['commandKeyMapping'],
+        CommandKeyMapping.ctrl,
+      ),
       enableHaptics: json['enableHaptics'] != false,
       desiredWidth: (json['desiredWidth'] as num?)?.toInt() ?? 1920,
       desiredHeight: (json['desiredHeight'] as num?)?.toInt() ?? 1080,

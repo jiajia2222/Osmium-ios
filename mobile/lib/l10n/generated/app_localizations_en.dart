@@ -1702,6 +1702,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open Accessibility settings';
 
   @override
+  String get commandKeyMapping => 'Command key mapping';
+
+  @override
   String get altCapsLockAsAltTab => 'Map Alt+CapsLock to Alt+Tab';
 
   @override

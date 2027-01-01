@@ -545,6 +545,7 @@
   "iosPhysicalKeyboardShortcutsHint": "External keyboard input goes to the remote device while the session is in focus. iOS handles its reserved shortcuts.",
   "physicalKeyboardShortcutsEnabled": "On",
   "physicalKeyboardAccessibilityUnavailable": "Could not open Accessibility settings",
+  "commandKeyMapping": "Command key mapping",
   "altCapsLockAsAltTab": "Map Alt+CapsLock to Alt+Tab",
   "altCapsLockAsAltTabHint": "Send Alt+CapsLock as remote Alt+Tab on a physical keyboard when the system intercepts Alt+Tab.",
   "captureExternalMouse": "Capture external mouse",

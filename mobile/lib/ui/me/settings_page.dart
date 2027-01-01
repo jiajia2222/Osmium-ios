@@ -401,6 +401,21 @@ class ControlSettingsPage extends ConsumerWidget {
                               subtitle: isHarmonyOS ? context.l10n.harmonyKeyboardHint : context.l10n.iosPhysicalKeyboardShortcutsHint,
                               showChevron: false,
                             ),
+                          if (Platform.isIOS) ...[
+                            const MobileDivider(),
+                            MobileOptionTile<CommandKeyMapping>(
+                              title: context.l10n.commandKeyMapping,
+                              options: CommandKeyMapping.values,
+                              value: s.commandKeyMapping,
+                              labelFor: (mapping) =>
+                                  mapping == CommandKeyMapping.ctrl
+                                  ? 'Ctrl'
+                                  : 'Windows',
+                              onSelected: (mapping) => update(
+                                s.copyWith(commandKeyMapping: mapping),
+                              ),
+                            ),
+                          ],
                           const MobileDivider(),
                           _SwitchRow(
                             title: context.l10n.altCapsLockAsAltTab,

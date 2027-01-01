@@ -1681,6 +1681,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get physicalKeyboardAccessibilityUnavailable => '无法打开系统无障碍设置';
 
   @override
+  String get commandKeyMapping => 'Command键映射';
+
+  @override
   String get altCapsLockAsAltTab => 'Alt+CapsLock映射为Alt+Tab';
 
   @override

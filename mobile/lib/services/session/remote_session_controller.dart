@@ -4127,6 +4127,19 @@ class RemoteSessionController extends ChangeNotifier {
       key.vk == WinKeys.rAlt.vk ||
       key.vk == WinKeys.alt.vk;
 
+  /// Control becomes Win when Command takes over Ctrl, as on the Mac client,
+  /// so neither modifier is lost.
+  WinKeySpec _mapCommandKey(WinKeySpec key) {
+    if (!Platform.isIOS || _settings.commandKeyMapping != CommandKeyMapping.ctrl) {
+      return key;
+    }
+    if (key.vk == WinKeys.lWin.vk) return WinKeys.lCtrl;
+    if (key.vk == WinKeys.rWin.vk) return WinKeys.rCtrl;
+    if (key.vk == WinKeys.lCtrl.vk) return WinKeys.lWin;
+    if (key.vk == WinKeys.rCtrl.vk) return WinKeys.rWin;
+    return key;
+  }
+
   void _releasePhysicalKeys() {
     for (final key in _pressedPhysicalKeys.values.toSet()) {
       sendKey(key, false);
@@ -4147,7 +4160,7 @@ class RemoteSessionController extends ChangeNotifier {
                   key.vk == WinKeys.capsLock.vk &&
                   _pressedPhysicalKeys.values.any(_isPhysicalAlt)
               ? WinKeys.tab
-              : key);
+              : _mapCommandKey(key));
       _pressedPhysicalKeys[identity] = resolved;
       sendKey(resolved, true);
     } else {

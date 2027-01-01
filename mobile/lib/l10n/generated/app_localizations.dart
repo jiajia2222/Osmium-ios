@@ -1940,6 +1940,12 @@ abstract class AppLocalizations {
   /// **'Could not open Accessibility settings'**
   String get physicalKeyboardAccessibilityUnavailable;
 
+  /// No description provided for @commandKeyMapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Command key mapping'**
+  String get commandKeyMapping;
+
   /// No description provided for @altCapsLockAsAltTab.
   ///
   /// In en, this message translates to:
