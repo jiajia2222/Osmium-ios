@@ -10,6 +10,7 @@ import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/services/engine/harmony_platform.dart';
 import 'package:osmium_mobile/services/storage/crash_log.dart';
+import 'package:osmium_mobile/services/storage/settings_repository.dart';
 import 'package:osmium_mobile/services/storage/secure_storage_service.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/shell/mobile_launch_screen.dart';
@@ -44,6 +45,8 @@ Future<void> main() async {
         onTimeout: () => (session: null, signedOut: false),
       );
 
+  final chooseServer = savedAccount.session == null &&
+      await SettingsRepository().needsInitialServer();
   if (savedAccount.signedOut) {
     final homeReady = Completer<void>();
     runApp(
@@ -51,6 +54,7 @@ Future<void> main() async {
         app: platformReady.then(
           (_) => _createApp(
             savedAccount.session,
+            chooseServer: chooseServer,
             onHomeReady: () {
               if (!homeReady.isCompleted) homeReady.complete();
             },
@@ -61,7 +65,7 @@ Future<void> main() async {
     );
   } else {
     await platformReady;
-    runApp(_createApp(savedAccount.session));
+    runApp(_createApp(savedAccount.session, chooseServer: chooseServer));
   }
 }
 
@@ -76,9 +80,9 @@ Future<void> _initializePlatform() async {
   }
 }
 
-Widget _createApp(AccountSessionData? session, {VoidCallback? onHomeReady}) {
+Widget _createApp(AccountSessionData? session, {required bool chooseServer, VoidCallback? onHomeReady}) {
   return ProviderScope(
     overrides: [savedAccountSessionProvider.overrideWithValue(session)],
-    child: OsmiumApp(onHomeReady: onHomeReady),
+    child: OsmiumApp(onHomeReady: onHomeReady, chooseServer: chooseServer),
   );
 }

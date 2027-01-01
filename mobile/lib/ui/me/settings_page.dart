@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:osmium_network/crash_reports.dart';
 
-import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_network/official_servers.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
@@ -16,7 +16,7 @@ import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/ui/shared/app_background.dart';
 import 'package:osmium_mobile/services/engine/platform_bridge.dart';
-import 'package:osmium_mobile/services/signaling/signaling_client.dart';
+import 'package:osmium_mobile/ui/me/server_selection_page.dart';
 import 'package:osmium_mobile/state/app_background.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/login_page.dart';
@@ -45,35 +45,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ref.read(appControllerProvider).updateSettings(next);
   }
 
-  Future<void> _editServerAddress(String currentOverride) async {
-    final saved = await showMiuixInputDialog(
-      context: context,
-      title: context.l10n.serverAddress,
-      summary: context.l10n.serverAddressHint(
-        OsmiumConstants.defaultSignalingUrl,
-      ),
-      initialValue: currentOverride,
-      hintText: OsmiumConstants.defaultSignalingUrl,
-      keyboardType: TextInputType.url,
-      extraActionLabel: currentOverride.isNotEmpty
-          ? context.l10n.restoreTheDefaultServer
-          : null,
-      extraActionResult: '',
-      validator: (raw) => SignalingClient.isValidServerOverride(raw)
-          ? null
-          : context.l10n.enterAValidServerAddressOrLeaveItEmptyForTheOffi,
-    );
-    if (saved != null && mounted) {
-      OsmiumHaptics.confirm();
-      final app = ref.read(appControllerProvider);
-      await app.updateSettings(
-        app.settings.copyWith(
-          signalingServerOverride: SignalingClient.normalizeServerOverride(
-            saved,
-          ),
-        ),
-      );
-    }
+  Future<void> _editServerAddress() async {
+    OsmiumHaptics.selection();
+    await ServerSelectionPage.open(context);
   }
 
   Future<void> _confirmSignOut() async {
@@ -172,16 +146,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                   ),
                                   TextSpan(
                                     text: isZh
-                                        ? ' 配置服务器地址'
+                                        ? '配置服务器地址'
                                         : 'Server address',
                                     style: TextStyle(
                                       color: OsmiumColors.brand(isDark),
                                       fontWeight: FontWeight.w500,
                                     ),
                                     recognizer: TapGestureRecognizer()
-                                      ..onTap = () => _editServerAddress(
-                                        s.signalingServerOverride,
-                                      ),
+                                      ..onTap = _editServerAddress,
                                   ),
                                 ],
                               ),
@@ -203,14 +175,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 ),
                                 const MobileDivider(),
                                 MobileListTile(
-                                  title: context.l10n.serverAddress,
-                                  trailingText:
-                                      s.signalingServerOverride.isEmpty
-                                      ? context.l10n.defaultOfficialServer
-                                      : s.signalingServerOverride,
-                                  onTap: () => _editServerAddress(
-                                    s.signalingServerOverride,
-                                  ),
+                                  title: context.l10n.serverPlanChange,
+                                  trailingText: switch (OfficialServers.official(s.signalingServerUrl)) {
+                                    OfficialServers.optimized => context.l10n.serverPlanOptimized,
+                                    OfficialServers.international => context.l10n.serverPlanInternational,
+                                    _ => s.signalingServerOverride,
+                                  },
+                                  onTap: _editServerAddress,
                                 ),
                                 const MobileDivider(),
                                 MobileListTile(

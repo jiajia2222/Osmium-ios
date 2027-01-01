@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:osmium_network/official_servers.dart';
+import 'package:osmium_network/server_trust.dart';
+import 'package:osmium_network/server_probe.dart';
 import 'package:osmium_network/https_channel.dart';
 import 'package:osmium_network/mainland_p2p_monitor.dart';
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
@@ -10,6 +13,7 @@ import 'package:osmium_mobile/core/models/account_models.dart';
 import 'package:osmium_mobile/core/models/device_identity.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/services/signaling/reconnect_window.dart';
+import 'package:osmium_network/relay_diagnostics.dart';
 import 'package:osmium_network/relay_probe.dart';
 import 'package:osmium_network/route_ipv4.dart';
 import 'package:osmium_network/socket_timeout.dart';
@@ -307,6 +311,9 @@ class SignalingClient {
   bool _awaitingPong = false;
   int _socketEpoch = 0;
   int _reconnectAttempt = 0;
+  ServerFailure? _certificateIssue;
+  ServerFailure? get certificateIssue => _certificateIssue;
+
   int _failures = 0;
   int _lastSignalingRttMs = 0;
   DateTime _lastPingSentAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -421,11 +428,9 @@ class SignalingClient {
     final trimmed = raw?.trim() ?? '';
     if (trimmed.isEmpty) return '';
     final normalized = normalizeServerUrl(trimmed);
-    if (normalized.toLowerCase() ==
-        OsmiumConstants.defaultSignalingUrl.toLowerCase()) {
-      return '';
-    }
-    return normalized;
+    final official = OfficialServers.official(normalized);
+    if (official == OfficialServers.optimized) return '';
+    return official ?? normalized;
   }
 
   static bool isValidServerOverride(String? raw) {
@@ -434,7 +439,7 @@ class SignalingClient {
     final normalized = normalizeServerUrl(trimmed);
     final uri = Uri.tryParse(normalized);
     return uri != null &&
-        uri.isScheme('https') && uri.userInfo.isEmpty && !uri.hasQuery &&
+        OfficialServers.allowedOrigin(uri) && !uri.hasQuery &&
         uri.host.isNotEmpty &&
         !uri.hasFragment;
   }
@@ -445,6 +450,7 @@ class SignalingClient {
   void updateServerUrl(String? raw) {
     final next = normalizeServerUrl(raw);
     if (next == _serverUrl) return;
+    if (!OfficialServers.sameService(_serverUrl, next)) throw StateError('New device identity required');
     _serverUrl = next;
     reconnectWindow.clear();
     _clearRejections();
@@ -459,6 +465,7 @@ class SignalingClient {
     _accountAuthenticated = false;
     _awaitingPong = false;
     _reconnectAttempt = 0;
+    _certificateIssue = null;
     _failures = 0;
     _heartbeatTimer?.cancel();
     _reconnectTimer?.cancel();
@@ -484,6 +491,10 @@ class SignalingClient {
     }
     _deviceId = DeviceIdentity.normalizeDeviceId(deviceId);
     _deviceSecret = deviceSecret.trim();
+    _pendingFallbackDeviceSecret = '';
+    _registeredLtoken = '';
+    _instanceId = DeviceIdentity.generateDeviceSecret().substring(0, 24);
+    _installationInstance = false;
     if (instanceId != null && RegExp(r'^[a-zA-Z0-9_-]{24}$').hasMatch(instanceId)) {
       _instanceId = instanceId;
       _installationInstance = true;
@@ -493,6 +504,7 @@ class SignalingClient {
     _running = true;
     _connectionError = null;
     _reconnectAttempt = 0;
+    _certificateIssue = null;
     _failures = 0;
     _connect();
   }
@@ -537,6 +549,7 @@ class SignalingClient {
   void retryNow() {
     if (!_running || _connecting || _registrationError != null) return;
     _reconnectAttempt = 0;
+    _certificateIssue = null;
     _failures = 0;
     if (_state != SignalingConnectionState.disconnected) return;
     _connect();
@@ -697,6 +710,11 @@ class SignalingClient {
 
   void stop() {
     _running = false;
+    _deviceSecret = '';
+    _pendingFallbackDeviceSecret = '';
+    _registeredLtoken = '';
+    _ltoken = '';
+    _outgoing = Future.value();
     reconnectWindow.clear();
     _clearRejections();
     _stageTimer?.cancel();
@@ -778,6 +796,8 @@ class SignalingClient {
     _setState(SignalingConnectionState.connecting);
 
     try {
+      await ServerTrust.check(_serverUrl);
+      if (!_running || epoch != _socketEpoch) return;
       _stageClock..reset()..start();
       final opening = _opening = _Opening(_dial, _serverUrl);
       _notifyChecks(poll ? 'poll_open' : 'dial');
@@ -933,9 +953,15 @@ class SignalingClient {
       _reconnectTimer = Timer(const Duration(milliseconds: 250), _connect);
       return;
     }
+    if (error != null) _certificateIssue = ServerProbe.certificateIssue(error);
     _failures++;
     if (_failures >= offlineFailureThreshold) {
-      _connectionError = error?.toString() ?? OsmiumI18n.current.serverUnreachableTitle;
+      _connectionError = switch (_certificateIssue) {
+        ServerFailure.cert => OsmiumI18n.current.serverPlanCertHelp,
+        ServerFailure.hostMismatch => OsmiumI18n.current.serverPlanMismatchHelp,
+        ServerFailure.tls => OsmiumI18n.current.serverPlanUnsafe,
+        _ => error?.toString() ?? OsmiumI18n.current.serverUnreachableTitle,
+      };
     }
     if (_failures == offlineFailureThreshold) _unreachableCtrl.add(null);
     _reconnectAttempt++;
@@ -943,6 +969,13 @@ class SignalingClient {
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), _connect);
   }
+
+  late final relayDiagnostics = RelayDiagnosticChannel(
+    socket: () => _registered ? _ws : null,
+    authenticated: () => isAccountAuthenticated,
+    send: sendJson,
+    caps: _relayTransportCaps,
+  );
 
   bool _relayPathProbeRunning = false;
   int _nextRelayPathProbeAt = 0;
@@ -988,11 +1021,28 @@ class SignalingClient {
     }
   }
 
+  Future<void> _outgoing = Future.value();
+
   bool sendJson(Map<String, dynamic> payload) {
     final ws = _ws;
     if (ws == null || ws.readyState != HttpsChannel.open) return false;
     try {
-      ws.add(jsonEncode(_routeIpv4?.attach(payload) ?? payload));
+      final data = Map<String, dynamic>.of(_routeIpv4?.attach(payload) ?? payload);
+      final epoch = _socketEpoch;
+      final server = _serverUrl;
+      final token = data['ltoken'];
+      if (token is String && token.isNotEmpty && token != _ltoken) return false;
+      _outgoing = _outgoing.then((_) async {
+        if (epoch != _socketEpoch || ws != _ws) return;
+        if (token is String && token.isNotEmpty) {
+          final uri = Uri.parse(server).replace(path: '/api/signal/${data['type']}');
+          data['deviceProof'] = await ServerTrust.proof('POST', uri, token);
+          if (epoch != _socketEpoch || ws != _ws || token != _ltoken) return;
+        }
+        ws.add(jsonEncode(data));
+      }).catchError((Object _) {
+        if (epoch == _socketEpoch && ws == _ws) unawaited(ws.close());
+      });
       return true;
     } catch (_) {
       return false;
@@ -1137,6 +1187,7 @@ class SignalingClient {
             root['accountAuthenticated'] == true &&
             (_authenticatedUserId == null || deviceListOwner == null ||
                 _authenticatedUserId == deviceListOwner!()?.userId);
+        _certificateIssue = null;
         _failures = 0;
         _registerTimer?.cancel();
         if (root['stunHost'] is String &&
@@ -1280,6 +1331,9 @@ class SignalingClient {
         }
         break;
 
+      case 'relay_diagnostics':
+        relayDiagnostics.receive(root);
+        break;
       case 'relay_path_probe':
         unawaited(_replyRelayPathProbe(root));
         break;

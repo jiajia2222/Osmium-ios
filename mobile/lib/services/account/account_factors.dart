@@ -2,7 +2,7 @@ part of 'account_service.dart';
 
 extension AccountFactors on AccountService {
   bool get supportsDeviceKeys =>
-      apiBaseUrl == OsmiumConstants.defaultApiBaseUrl;
+      OfficialServers.isOfficial(apiBaseUrl);
 
   String _factorMessage(AccountApiResult<dynamic> result) =>
       _formatAccountError(

@@ -46,6 +46,7 @@ add_library(osmium_ios_engine STATIC
     "${MOBILE}/MobileTransport.cpp"
     "${MOBILE}/VideoReassembler.cpp"
     "${MOBILE}/AndroidAudioEngine.cpp"
+    "${MOBILE}/EndpointPing.cpp"
     "${MOBILE}/OsmiumMobileApi.cpp"
 )
 set_source_files_properties("${APPLE}/AppleVideoDecoder.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

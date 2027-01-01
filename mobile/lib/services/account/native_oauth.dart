@@ -23,7 +23,7 @@ extension NativeOAuth on AccountService {
     }
     if (!Platform.isAndroid ||
         session.provider != 'google' ||
-        base != OsmiumConstants.defaultApiBaseUrl ||
+        !OfficialServers.isOfficial(base) ||
         session.googleNonce.isEmpty) {
       return NativeOAuthResult.browser;
     }

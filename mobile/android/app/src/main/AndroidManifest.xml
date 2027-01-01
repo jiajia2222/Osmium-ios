@@ -54,6 +54,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="osmium" android:host="qr-login" />
                 <data android:scheme="osmium" android:host="oauth-done" />
+                <data android:scheme="osmium" android:host="login" />
             </intent-filter>
         </activity>
         <service

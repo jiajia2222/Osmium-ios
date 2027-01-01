@@ -1,3 +1,4 @@
+import 'package:osmium_network/official_servers.dart';
 import 'package:dio/dio.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
@@ -41,7 +42,7 @@ class MobileUpdateService {
     while (effectiveBase.endsWith('/')) {
       effectiveBase = effectiveBase.substring(0, effectiveBase.length - 1);
     }
-    if (effectiveBase.isEmpty) {
+    if (!OfficialServers.isOfficial(effectiveBase)) {
       effectiveBase = OsmiumConstants.defaultApiBaseUrl;
     }
     final response = await _client.get<Map<String, dynamic>>(

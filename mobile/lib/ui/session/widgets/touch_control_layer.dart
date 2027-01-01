@@ -15,6 +15,7 @@ import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/services/session/touch_input_router.dart';
+import 'package:osmium_mobile/ui/session/widgets/pointer_gestures.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_display_slide.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
 import 'package:osmium_mobile/ui/session/widgets/virtual_keyboard_overlay.dart'
@@ -256,6 +257,14 @@ class TouchControlLayerState extends State<TouchControlLayer>
   double _scrollAccumX = 0.0;
   int _physicalMouseButtons = 0;
 
+  final ClickAligner _clicks = ClickAligner();
+  late final TapDrag _trackpadDrag = TapDrag(
+    onEnd: () => _input.release(_trackpadDragOwner),
+  );
+  final Object _trackpadDragOwner = Object();
+  late final ScrollInertia _inertia;
+  late TrackpadPinch _pinch = TrackpadPinch(send: widget.controller.sendTouch);
+
   // Subtle tap feedback ripples, animated by one ticker + repaint notifier.
   final List<_TapRipple> _ripples = [];
   late final _RippleRepaint _rippleRepaint;
@@ -305,6 +314,7 @@ class TouchControlLayerState extends State<TouchControlLayer>
     WidgetsBinding.instance.addObserver(this);
     _rippleRepaint = _RippleRepaint();
     _rippleTicker = createTicker(_onRippleTick);
+    _inertia = ScrollInertia(this, onScroll: _trackpadScroll);
     _loupe = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 180),
@@ -319,6 +329,7 @@ class TouchControlLayerState extends State<TouchControlLayer>
     widget.signals.video.addListener(_onVideoChanged);
     widget.signals.hostStatus.addListener(_handleHostDesktopChanged);
     widget.signals.revision.addListener(_checkPhysicalMouse);
+    widget.controller.trackpadContact.addListener(_onTrackpadContact);
     widget.keyboardCover?.addListener(_followKeyboard);
   }
 
@@ -343,6 +354,9 @@ class TouchControlLayerState extends State<TouchControlLayer>
       _setLoupe(false);
     }
     if (controllerChanged) {
+      oldWidget.controller.trackpadContact.removeListener(_onTrackpadContact);
+      widget.controller.trackpadContact.addListener(_onTrackpadContact);
+      _pinch = TrackpadPinch(send: widget.controller.sendTouch);
       _input.releaseAll();
       _input = _createInputRouter(widget.controller);
     }
@@ -405,6 +419,10 @@ class TouchControlLayerState extends State<TouchControlLayer>
     _cancelSingleFingerPending();
     _resetSingle();
     _cancelDockPresses();
+    _trackpadDrag.end();
+    _clicks.reset();
+    _inertia.stop();
+    _pinch.stop();
     _syncPhysicalMouseButtons(0);
     _fineMoveFadeTimer?.cancel();
     _isFineMoving = false;
@@ -418,10 +436,12 @@ class TouchControlLayerState extends State<TouchControlLayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.trackpadContact.removeListener(_onTrackpadContact);
     _cancelGestures(widget.controller);
     _input.releaseAll();
     _zoomBadgeTimer?.cancel();
     _rippleTicker.dispose();
+    _inertia.dispose();
     _rippleRepaint.dispose();
     widget.signals.textFocus.removeListener(_updateLift);
     widget.signals.video.removeListener(_onVideoChanged);
@@ -825,8 +845,62 @@ class TouchControlLayerState extends State<TouchControlLayer>
   static bool _isPhysicalMouse(PointerEvent e) =>
       e.kind == PointerDeviceKind.mouse || e.kind == PointerDeviceKind.trackpad;
 
+  /// Whether one point on screen spans more than one host pixel.
+  bool _isHostFinerThanView(Size viewport) {
+    final width = _computeVideoRect(viewport).width;
+    return width > 0 && widget.signals.hostStatus.value.nativeWidth > width;
+  }
+
+  void _onTrackpadContact() {
+    if (!_acceptsPointerEvents || widget.controller.viewOnly || widget.controller.pointerCaptureActive) return;
+    _inertia.interrupt();
+    _trackpadDrag.rest(widget.controller.trackpadContact.value);
+  }
+
+  void _physicalMouseDown(PointerDownEvent e, Size viewport) {
+    _trackpadDrag.press(e.timeStamp);
+    final buttons = e.buttons != 0
+        ? e.buttons
+        : (_physicalMouseButtons | kPrimaryMouseButton);
+    if (buttons == kPrimaryMouseButton && _isHostFinerThanView(viewport)) {
+      final norm = _viewportToNorm(e.localPosition, _computeVideoRect(viewport));
+      _sendPointer(_clicks.press(e.localPosition, norm, e.timeStamp));
+    } else {
+      _clicks.reset();
+      _pointAt(e.localPosition, viewport);
+    }
+    _syncPhysicalMouseButtons(buttons);
+  }
+
+  void _physicalMouseUp(PointerUpEvent e, Size viewport) {
+    if (!_clicks.holds(e.localPosition)) _pointAt(e.localPosition, viewport);
+    _clicks.release();
+    // Android has tap-and-drag of its own.
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        _physicalMouseButtons == kPrimaryMouseButton) {
+      _trackpadDrag.release(e.localPosition, _cursorNorm.value, e.timeStamp);
+    }
+    // iPadOS can still report the button that was just let go.
+    _syncPhysicalMouseButtons(0);
+  }
+
+  void _startTrackpadDrag(Offset pos) {
+    _clicks.reset();
+    // Windows would take a second press on the same spot for a double click.
+    // Moving it up or down keeps the column a text selection starts from.
+    final height = math.max(1, widget.signals.hostStatus.value.nativeHeight);
+    final tap = _trackpadDrag.tap;
+    final shift = (pos.dy < tap.pos.dy ? -6 : 6) / height;
+    _sendPointer(Offset(tap.norm.dx, (tap.norm.dy + shift).clamp(0.0, 1.0)));
+    _input.setMouseButton(_trackpadDragOwner, _leftButton);
+  }
+
   void _checkPhysicalMouse() {
     if (widget.controller.viewOnly || widget.controller.pointerCaptureActive) {
+      _trackpadDrag.end();
+      _inertia.stop();
+      _pinch.stop();
+      _clicks.reset();
       _syncPhysicalMouseButtons(0);
     }
   }
@@ -860,11 +934,17 @@ class TouchControlLayerState extends State<TouchControlLayer>
         widget.controller.pointerCaptureActive) {
       return;
     }
+    _inertia.interrupt();
+    final drag = _trackpadDrag.move(e.localPosition, e.timeStamp);
+    if (drag == TapDragMove.waiting) return;
+    if (drag == TapDragMove.start) _startTrackpadDrag(e.localPosition);
     _pointAt(e.localPosition, viewport);
-    _syncPhysicalMouseButtons(e.buttons);
+    if (drag == TapDragMove.none) _syncPhysicalMouseButtons(e.buttons);
   }
 
   void _onPointerSignal(PointerSignalEvent e) {
+    // A finger touched the trackpad again.
+    if (e is PointerScrollInertiaCancelEvent) _inertia.stop();
     if (!_acceptsPointerEvents ||
         e is! PointerScrollEvent ||
         widget.controller.pointerCaptureActive) {
@@ -882,17 +962,66 @@ class TouchControlLayerState extends State<TouchControlLayer>
     );
   }
 
+  // iPadOS reports trackpad and Magic Mouse scrolling as a pan gesture;
+  // [_onPointerSignal] only sees notched wheels.
+  void _onPointerPanZoomUpdate(PointerPanZoomUpdateEvent e, Size viewport) {
+    if (!_acceptsPointerEvents || widget.controller.viewOnly || widget.controller.pointerCaptureActive) return;
+    final status = widget.controller.hostStatus;
+    if ((_pinch.active || e.scale != 1) &&
+        _remoteContacts.isEmpty &&
+        _touchPointer == null &&
+        status.touchInput &&
+        !status.requiresSecureDesktopInput) {
+      final rect = _computeVideoRect(viewport);
+      if (!rect.isEmpty) {
+        _trackpadDrag.end();
+        _clicks.reset();
+        _pinch.update(
+          e.pointer,
+          e.scale,
+          center: _cursorNorm.value,
+          reach: math.min(0.25, 80 / rect.width),
+        );
+      }
+    }
+    if (e.panDelta == Offset.zero && !_pinch.active) return;
+    _trackpadDrag.end();
+    widget.onUserInteraction();
+    // Fingers drift while pinching; that is not a scroll.
+    if (_pinch.active) {
+      _inertia.stop();
+      return;
+    }
+    _inertia.track(e.pointer, e.pan, e.timeStamp);
+    _trackpadScroll(e.panDelta);
+  }
+
+  void _onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
+    final pinched = _pinch.active;
+    _pinch.end(e.pointer);
+    if (_acceptsPointerEvents && !widget.controller.viewOnly &&
+        !widget.controller.pointerCaptureActive && !pinched) {
+      _inertia.release(e.pointer);
+    } else {
+      _inertia.stop();
+    }
+  }
+
+  void _trackpadScroll(Offset delta) => widget.controller.sendExternalMouseWheel(
+    dx: -delta.dx * _trackpadWheelUnitsPerPixel,
+    dy: delta.dy * _trackpadWheelUnitsPerPixel,
+  );
+
   void _onPointerDown(PointerDownEvent e, Size viewport) {
     if (!_acceptsPointerEvents) return;
+    _inertia.stop();
+    _pinch.stop();
     widget.onUserInteraction();
     if (_isPhysicalMouse(e)) {
       if (widget.controller.pointerCaptureActive) return;
       _forgetTap();
       _discardPrecisionTap();
-      _pointAt(e.localPosition, viewport);
-      _syncPhysicalMouseButtons(
-        e.buttons != 0 ? e.buttons : (_physicalMouseButtons | kPrimaryMouseButton),
-      );
+      _physicalMouseDown(e, viewport);
       return;
     }
     final nativeTouch =
@@ -1026,7 +1155,7 @@ class TouchControlLayerState extends State<TouchControlLayer>
     if (!_acceptsPointerEvents) return;
     if (_isPhysicalMouse(e)) {
       if (widget.controller.pointerCaptureActive) return;
-      _pointAt(e.localPosition, viewport);
+      if (!_clicks.holds(e.localPosition)) _pointAt(e.localPosition, viewport);
       _syncPhysicalMouseButtons(e.buttons);
       return;
     }
@@ -1160,8 +1289,7 @@ class TouchControlLayerState extends State<TouchControlLayer>
     if (!_acceptsPointerEvents) return;
     if (_isPhysicalMouse(e)) {
       if (widget.controller.pointerCaptureActive) return;
-      _pointAt(e.localPosition, viewport);
-      _syncPhysicalMouseButtons(e.buttons);
+      _physicalMouseUp(e, viewport);
       return;
     }
     if (_remoteContacts.containsKey(e.pointer)) {
@@ -1229,6 +1357,8 @@ class TouchControlLayerState extends State<TouchControlLayer>
   void _onPointerCancel(PointerCancelEvent e, Size viewport) {
     if (!_acceptsPointerEvents) return;
     if (_isPhysicalMouse(e)) {
+      _trackpadDrag.end();
+      _clicks.reset();
       if (!widget.controller.pointerCaptureActive) _syncPhysicalMouseButtons(0);
       return;
     }
@@ -1305,7 +1435,12 @@ class TouchControlLayerState extends State<TouchControlLayer>
   }
 
   void _handleHostDesktopChanged() {
-    if (!widget.signals.hostStatus.value.requiresSecureDesktopInput) return;
+    final status = widget.signals.hostStatus.value;
+    if (!status.touchInput || status.requiresSecureDesktopInput) _pinch.stop();
+    if (!status.requiresSecureDesktopInput) return;
+    _inertia.stop();
+    _trackpadDrag.end();
+    _clicks.reset();
     _cancelRemoteContacts();
     if (_touchPointer != null) {
       _activePointers.remove(_touchPointer);
@@ -1801,6 +1936,9 @@ class TouchControlLayerState extends State<TouchControlLayer>
                   onPointerCancel: (e) => _onPointerCancel(e, viewport),
                   onPointerHover: (e) => _onPointerHover(e, viewport),
                   onPointerSignal: _onPointerSignal,
+                  onPointerPanZoomStart: (_) => _inertia.stop(),
+                  onPointerPanZoomUpdate: (e) => _onPointerPanZoomUpdate(e, viewport),
+                  onPointerPanZoomEnd: _onPointerPanZoomEnd,
                   child: const SizedBox.expand(),
                 ),
               ),

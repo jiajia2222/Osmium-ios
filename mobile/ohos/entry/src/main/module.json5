@@ -38,7 +38,8 @@
             "entities": ["entity.system.browsable"],
             "uris": [
               { "scheme": "osmium", "host": "qr-login" },
-              { "scheme": "osmium", "host": "oauth-done" }
+              { "scheme": "osmium", "host": "oauth-done" },
+              { "scheme": "osmium", "host": "login" }
             ]
           }
         ]

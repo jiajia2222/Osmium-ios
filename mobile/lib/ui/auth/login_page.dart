@@ -27,7 +27,9 @@ import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.initialLoginTicket});
+
+  final LoginTicket? initialLoginTicket;
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -62,6 +64,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   bool _loginKeySubmitting = false;
   bool _obscureLoginKey = true;
   String? _loginKeyError;
+  bool _loginTicketStarted = false;
+  String? _loginTicketConfirmedServer;
 
   bool _twoFaVisible = false;
   bool _twoFaSubmitting = false;
@@ -114,7 +118,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   void _onFieldChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      if (widget.initialLoginTicket != null &&
+          !_loginTicketStarted &&
+          _canLogin) {
+        unawaited(_submitLoginTicket());
+      }
+    }
   }
 
   @override
@@ -126,6 +137,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     _passwordCtrl.addListener(_onFieldChanged);
     _codeCtrl.addListener(_onFieldChanged);
     unawaited(_checkAuthAvailability());
+    if (widget.initialLoginTicket != null) unawaited(_submitLoginTicket());
   }
 
   @override
@@ -164,7 +176,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final account = ref.read(accountServiceProvider);
     var res = await account.fetchOAuthProviders();
     if (!mounted) return;
-    if (isHarmonyOS && !res.ok && res.httpStatusCode == 0) {
+    if (isHarmonyOS && !res.ok && res.httpStatusCode == 0 &&
+        res.code != OsmiumErrorCode.certificateValidationFailed) {
       await Future<void>.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
       res = await account.fetchOAuthProviders();
@@ -184,6 +197,122 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _authApiFailed = true;
         _oauthProviders = const OAuthProvidersData();
       });
+      if (res.httpStatusCode == 0 && ModalRoute.of(context)?.isCurrent == true) {
+        final certificate = res.code == OsmiumErrorCode.certificateValidationFailed;
+        await showMiuixAlertDialog(
+          context: context,
+          title: certificate ? context.l10n.serverPlanCert : context.l10n.serverUnreachableTitle,
+          message: certificate ? res.message : context.l10n.serverPlanNetworkHelp,
+        );
+      }
+    }
+  }
+
+  Future<void> _submitLoginTicket() async {
+    if (_loginTicketStarted) return;
+    final ticket = widget.initialLoginTicket;
+    if (ticket == null) return;
+    _loginTicketStarted = true;
+
+    // Agreement discovery and consent are asynchronous on first launch.  A
+    // ticket remains queued in secure storage when this page cannot submit.
+    for (var i = 0; i < 150; i++) {
+      if (!mounted) return;
+      if (_canLogin) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted || !_canLogin) {
+      _loginTicketStarted = false;
+      return;
+    }
+    final app = ref.read(appControllerProvider);
+    final accountSvc = ref.read(accountServiceProvider);
+    final server = accountSvc.apiBaseUrl;
+    if (_loginTicketConfirmedServer != server) {
+      final confirmed = await showMiuixConfirmDialog(
+        context: context,
+        title: context.l10n.confirmSignIn,
+        message: accountSvc.apiBaseUrl,
+        confirmLabel: context.l10n.actionConfirm,
+        cancelLabel: context.l10n.actionCancel,
+      );
+      if (!mounted) return;
+      if (confirmed != true) {
+        await accountSvc.discardLoginTicket(ticket);
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
+      if (accountSvc.apiBaseUrl != server || accountSvc.isLoggedIn) {
+        await accountSvc.discardLoginTicket(ticket);
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
+      _loginTicketConfirmedServer = server;
+    }
+    setState(() {
+      _loginKeySubmitting = true;
+      _error = null;
+    });
+    try {
+      final res = await accountSvc.processLoginTicket(
+        ticket: ticket,
+        identity: app.identity,
+      );
+      if (!mounted) return;
+      if (res.requiresTwoFa) {
+        _openTwoFaDialog(res.twoFaToken);
+        return;
+      }
+      if (res.needsCaptcha && res.challenge != null) {
+        final verified = await _runCaptcha(res.challenge!);
+        if (!mounted || verified == null) return;
+        final twoFaToken = (verified['two_fa_token'] ?? '').toString().trim();
+        if (twoFaToken.isNotEmpty) {
+          _openTwoFaDialog(twoFaToken);
+        } else if (accountSvc.isLoggedIn) {
+          await accountSvc.consumeLoginTicket(ticket);
+          if (mounted) Navigator.of(context).pop(true);
+        }
+        return;
+      }
+      if (res.ok && accountSvc.isLoggedIn) {
+        Navigator.of(context).pop(true);
+        return;
+      }
+      final normalized = res.message.toUpperCase();
+      final terminal = res.message == 'unsupported_ticket_exchange' ||
+          res.message == 'invalid_login_ticket' ||
+          res.message == 'login_ticket_expired_or_consumed' ||
+          res.message == 'ticket_expired' ||
+          res.message == 'forbidden' ||
+          res.code == OsmiumErrorCode.ticketExpired ||
+          res.code == OsmiumErrorCode.forbidden ||
+          res.code == OsmiumErrorCode.invalidInput ||
+          res.httpStatusCode == 400 ||
+          res.httpStatusCode == 401 ||
+          res.httpStatusCode == 403 ||
+          res.httpStatusCode == 410 ||
+          normalized.contains('TICKET_EXPIRED') ||
+          normalized.contains('TICKET_REPLAY') ||
+          normalized.contains('FORBIDDEN');
+      if (terminal) {
+        // processLoginTicket consumed the one-time ticket; return true so the
+        // queue owner drains the next pending ticket immediately.
+        Navigator.of(context).pop(true);
+        return;
+      }
+      if (res.message == 'agreements_required') {
+        _loginTicketStarted = false;
+      } else {
+        _loginTicketStarted = false;
+      }
+      setState(() {
+        _error = res.message.isNotEmpty
+            ? res.message
+            : context.l10n.signInFailed;
+      });
+    } finally {
+      if (mounted) setState(() => _loginKeySubmitting = false);
     }
   }
 
@@ -492,9 +621,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       );
       if (!mounted) return;
       if (res.needsCaptcha && res.challenge != null) {
-        await _runCaptcha(res.challenge!);
+        final verified = await _runCaptcha(res.challenge!);
         if (!mounted) return;
+        final nextToken = (verified?['two_fa_token'] ?? '').toString().trim();
+        if (nextToken.isNotEmpty) {
+          _openTwoFaDialog(nextToken);
+          return;
+        }
         if (accountSvc.isLoggedIn) {
+          if (widget.initialLoginTicket != null) {
+            await accountSvc.consumeLoginTicket(widget.initialLoginTicket!);
+          }
+          if (!mounted) return;
           setState(() => _twoFaVisible = false);
           Navigator.of(context).pop(true);
         } else {
@@ -503,6 +641,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         return;
       }
       if (res.ok && accountSvc.isLoggedIn) {
+        if (widget.initialLoginTicket != null) {
+          await accountSvc.consumeLoginTicket(widget.initialLoginTicket!);
+        }
+        if (!mounted) return;
         setState(() => _twoFaVisible = false);
         Navigator.of(context).pop(true);
         return;
@@ -1098,15 +1240,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _canLogin && !_submitting && !_oauthBusy && _hasRequiredInput;
     final canTapCta = _canLogin && !_submitting && !_oauthBusy;
 
-    return MiuixScaffold(
-      content: (_) {
-        return ColoredBox(
-          color: OsmiumColors.pageBg(isDark),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
+    return PopScope(
+      canPop: !_loginKeySubmitting && !_twoFaSubmitting && !_submitting,
+      child: MiuixScaffold(
+        content: (_) {
+          return ColoredBox(
+            color: OsmiumColors.pageBg(isDark),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
                   final topHeroGap = (constraints.maxHeight * 0.15).clamp(
                     52.0,
                     128.0,
@@ -1310,9 +1454,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           children: [
                                             Expanded(
                                               child: MiuixText(
-                                                context
-                                                    .l10n
-                                                    .canTReachTheServerRightNowSoSigningInIsnTPossibl,
+                                                context.l10n.canTReachTheServerRightNowSoSigningInIsnTPossibl,
                                                 style: theme.textStyles.body2,
                                                 color: OsmiumColors.dangerFg(
                                                   isDark,
@@ -1583,7 +1725,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   top: pad.top + 6,
                   left: 8,
                   child: MiuixIconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () {
+                      if (_loginKeySubmitting || _twoFaSubmitting || _submitting) return;
+                      Navigator.of(context).pop();
+                    },
                     minWidth: 40,
                     minHeight: 40,
                     child: Icon(
@@ -1655,13 +1800,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ],
                 ),
               ),
-              _buildLoginKeyDialog(context),
-              _buildTwoFaDialog(context),
-              _buildRecoveryDialog(context),
-            ],
-          ),
-        );
-      },
+                _buildLoginKeyDialog(context),
+                _buildTwoFaDialog(context),
+                _buildRecoveryDialog(context),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 

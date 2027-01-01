@@ -13,6 +13,18 @@ export class NetworkObserver {
     this.events = new Events(bus, 'com.osmium.mobile/vpn_status', () => this.start(), () => this.stop())
   }
 
+  async transport(): Promise<string> {
+    const network = await connection.getDefaultNet()
+    if (network.netId <= 0) return 'none'
+    const capabilities = await connection.getNetCapabilities(network)
+    const types = capabilities.bearerTypes
+    if (types.includes(connection.NetBearType.BEARER_WIFI)) return 'wifi'
+    if (types.includes(connection.NetBearType.BEARER_CELLULAR)) return 'mobile'
+    if (types.includes(connection.NetBearType.BEARER_ETHERNET)) return 'ethernet'
+    if (types.includes(connection.NetBearType.BEARER_VPN)) return 'vpn'
+    return 'other'
+  }
+
   private start(): void {
     this.stop()
     const watcher = connection.createNetConnection()

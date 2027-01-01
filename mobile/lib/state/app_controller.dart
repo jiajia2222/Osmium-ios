@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:osmium_network/official_servers.dart';
+import 'package:osmium_network/server_trust.dart';
 import 'package:osmium_network/account_vault.dart';
 import 'dart:io';
 
@@ -175,12 +177,15 @@ class AppController extends ChangeNotifier {
   Future<void> initialize() async {
     if (_initialized) return;
 
+    _settings = await settingsRepo.loadSettings();
+    final suffix = ServerTrust.suffix(_settings.signalingServerUrl);
+    settingsRepo.useServer(_settings.signalingServerUrl);
+    wallpaperStore.serverSuffix = suffix;
     final instanceId = settingsRepo.loadSignalingInstanceId();
     final hardwareName = await platformBridge?.getDeviceBrandModel();
     _identity = await settingsRepo.loadOrCreateIdentity(
-      defaultDeviceName: hardwareName,
+      defaultDeviceName: suffix.isEmpty ? hardwareName : 'Osmium Mobile',
     );
-    _settings = await settingsRepo.loadSettings();
     LanSocket.setBypassLocalProxy(_settings.bypassLocalProxy);
     final normalizedOverride = SignalingClient.normalizeServerOverride(
       _settings.signalingServerOverride,
@@ -196,7 +201,7 @@ class AppController extends ChangeNotifier {
     _history = await settingsRepo.loadHistory();
     _sessionProfiles = await settingsRepo.loadSessionProfiles();
     _deviceWallpapers = Map.unmodifiable(await wallpaperStore.loadAll());
-    _account = await accountService.initialize();
+    _account = await accountService.initialize(deviceId: _identity.deviceId);
     final signalingInstanceId = await instanceId;
 
     _sigStateSub = signaling.stateStream.listen((state) {
@@ -228,7 +233,7 @@ class AppController extends ChangeNotifier {
     });
 
     _sigUnreachableSub = signaling.unreachableStream.listen((_) {
-      if (_signalingEverConnected || !_unreachableAlertArmed) return;
+      if (!_unreachableAlertArmed || (_signalingEverConnected && signaling.certificateIssue == null)) return;
       _unreachableAlertArmed = false;
       _serverUnreachableCtrl.add(null);
     });
@@ -251,6 +256,7 @@ class AppController extends ChangeNotifier {
     });
 
     _acctSub = accountService.sessionStream.listen((session) {
+      if (!identical(session, accountService.session)) return;
       final prevUserId = _account?.userId;
       final prevLtoken = _account?.ltoken;
       _account = session;
@@ -647,7 +653,71 @@ class AppController extends ChangeNotifier {
     await settingsRepo.saveSessionProfiles(_sessionProfiles);
   }
 
+  bool _switchingServer = false;
+
+  Future<void> _switchDomain(OsmiumSettings next) async {
+    if (!canChangeAccount || _switchingServer) return;
+    _switchingServer = true;
+    final previous = _settings;
+    try {
+      final address = next.signalingServerUrl;
+      final suffix = ServerTrust.suffix(address);
+      await ServerTrust.check(address);
+      final prepared = SettingsRepository()..useServer(address);
+      final identity = await prepared.loadOrCreateIdentity(
+        defaultDeviceName: suffix.isEmpty ? await platformBridge?.getDeviceBrandModel() : 'Osmium Mobile',
+      );
+      final history = await prepared.loadHistory();
+      final profiles = await prepared.loadSessionProfiles();
+      final wallpapers = DeviceWallpaperStore()..serverSuffix = suffix;
+      final images = await wallpapers.loadAll();
+      final instance = await prepared.loadSignalingInstanceId();
+      if (!canChangeAccount || previous != _settings) return;
+      final detached = await accountService.accounts.change(
+        resumeOnReturn: true,
+        deviceId: _identity.deviceId,
+        allowed: () => canChangeAccount && previous == _settings,
+      );
+      if (detached != AccountChange.done || accountService.session != null || !canChangeAccount) return;
+      signaling.stop();
+      try {
+        await settingsRepo.saveSettings(next);
+      } catch (_) {
+        signaling.start(
+          serverUrl: previous.signalingServerUrl, deviceId: _identity.deviceId,
+          deviceName: _identity.deviceName, deviceSecret: _identity.deviceSecret,
+        );
+        rethrow;
+      }
+      _identity = identity;
+      _settings = next;
+      _account = null;
+      settingsRepo.useServer(address);
+      wallpaperStore.serverSuffix = suffix;
+      _history = history;
+      _sessionProfiles = profiles;
+      _deviceWallpapers = Map.unmodifiable(images);
+      _resetAccountLists();
+      accountService.setApiBaseUrl(SignalingClient.apiBaseUrlFromSignaling(address));
+      _signalingEverConnected = false;
+      _unreachableAlertArmed = true;
+      LanSocket.setBypassLocalProxy(next.bypassLocalProxy);
+      signaling.start(
+        serverUrl: address,
+        instanceId: instance,
+        deviceId: identity.deviceId, deviceName: identity.deviceName,
+        deviceSecret: identity.deviceSecret,
+      );
+      unawaited(accountService.accounts.resume(identity.deviceId));
+      notifyListeners();
+
+    } finally {
+      _switchingServer = false;
+    }
+  }
+
   Future<void> updateSettings(OsmiumSettings next) async {
+    if (_switchingServer) return;
     final normalizedOverride = SignalingClient.normalizeServerOverride(
       next.signalingServerOverride,
     );
@@ -656,24 +726,25 @@ class AppController extends ChangeNotifier {
         : next.copyWith(signalingServerOverride: normalizedOverride);
     final serverChanged =
         effective.signalingServerUrl != _settings.signalingServerUrl;
-    if (serverChanged && accountService.session != null) {
-      final detached = await accountService.accounts.change(
-        deviceId: _identity.deviceId,
-        allowed: () => true,
-      );
-      if (detached != AccountChange.done) return;
-      signaling.updateAuthToken('');
+    final switchingOfficial = serverChanged &&
+        OfficialServers.isOfficial(_settings.signalingServerUrl) &&
+        OfficialServers.isOfficial(effective.signalingServerUrl);
+    if (serverChanged && !canChangeAccount) return;
+    if (serverChanged && !switchingOfficial) {
+      await _switchDomain(effective);
+      return;
     }
     _settings = effective;
     LanSocket.setBypassLocalProxy(effective.bypassLocalProxy);
     if (serverChanged) {
-      _resetAccountLists();
+      if (!switchingOfficial) _resetAccountLists();
       accountService.setApiBaseUrl(
         SignalingClient.apiBaseUrlFromSignaling(effective.signalingServerUrl),
       );
       _signalingEverConnected = false;
       _unreachableAlertArmed = true;
       signaling.updateServerUrl(effective.signalingServerUrl);
+      if (switchingOfficial) signaling.updateAuthToken(accountService.currentLtoken);
     }
     notifyListeners();
     await settingsRepo.saveSettings(effective);
@@ -1241,10 +1312,13 @@ class AppController extends ChangeNotifier {
         newDeviceSecret.trim() != _identity.deviceSecret;
     if (normalized == _identity.deviceId && !secretChanged) return;
 
+    if (_switchingServer) return;
+    final source = _identity;
     await settingsRepo.saveAssignedDeviceIdentity(
       deviceId: normalized,
       deviceSecret: secretChanged ? newDeviceSecret.trim() : null,
     );
+    if (source != _identity || _switchingServer) return;
     _identity = _identity.copyWith(
       deviceId: normalized,
       deviceSecret: secretChanged ? newDeviceSecret.trim() : null,

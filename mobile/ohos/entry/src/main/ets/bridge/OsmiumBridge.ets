@@ -27,7 +27,8 @@ export class OsmiumBridge {
   private links: Events
   private network: NetworkObserver
   private playback: RemotePlayback
-  private initialLink?: string
+  private pendingLinks: string[] = []
+  private readonly maxPendingLinks: number = 8
 
   private context: common.UIAbilityContext
 
@@ -41,7 +42,7 @@ export class OsmiumBridge {
     this.input = new Events(bus, 'com.osmium.mobile/input_events', () => this.controls.start(),
       () => this.controls.close())
     this.controls = new SessionInput(this.input)
-    this.links = new Events(bus, 'com.osmium.mobile/deep_links')
+    this.links = new Events(bus, 'com.osmium.mobile/deep_links', () => this.flushLinks())
     this.network = new NetworkObserver(bus)
     this.playback = new RemotePlayback(context, this.input)
     this.calls = [
@@ -60,9 +61,68 @@ export class OsmiumBridge {
   }
 
   onLink(link?: string): void {
-    if (!link || link.length > 4096 || !/^osmium:\/\/(qr-login|oauth-done)(?:[/?#]|$)/i.test(link)) return
+    if (!link || link.length > 4096 ||
+      !/^osmium:\/\/(qr-login|oauth-done|login)(?:[/?#]|$)/i.test(link) ||
+      (/^osmium:\/\/login/i.test(link) && !this.safeLoginLink(link)) ||
+      this.hasForbiddenParameter(link)) return
     if (this.links.listening) this.links.send(link)
-    else this.initialLink = link
+    else {
+      if (this.pendingLinks.length >= this.maxPendingLinks) this.pendingLinks.shift()
+      this.pendingLinks.push(link)
+    }
+  }
+
+  private hasForbiddenParameter(link: string): boolean {
+    const query = link.indexOf('?')
+    if (query < 0) return false
+    const forbidden = new Set(['key', 'login_key', 'loginkey', 'totp', 'otp', 'two_fa_token', 'twofatoken'])
+    const raw = link.substring(query + 1).split('#')[0]
+    for (const pair of raw.split('&')) {
+      const separator = pair.indexOf('=')
+      if (separator <= 0) continue
+      let name = pair.substring(0, separator)
+      try {
+        name = decodeURIComponent(name.replace(/\+/g, '%2B'))
+      } catch (_) {
+        return true
+      }
+      if (forbidden.has(name.toLowerCase())) return true
+    }
+    return false
+  }
+
+  private flushLinks(): void {
+    while (this.links.listening && this.pendingLinks.length > 0) {
+      const link = this.pendingLinks.shift()
+      if (link) this.links.send(link)
+    }
+  }
+
+  private safeLoginLink(link: string): boolean {
+    const match = link.match(/^osmium:\/\/login\?([^#]+)$/i)
+    if (!match) return false
+    const pairs = match[1].split('&')
+    if (pairs.length !== 2) return false
+    const names: string[] = []
+    let allValid = true
+    for (const pair of pairs) {
+      const index = pair.indexOf('=')
+      if (index <= 0 || index >= pair.length - 1) {
+        allValid = false
+        break
+      }
+      try {
+        const name = decodeURIComponent(pair.substring(0, index).replace(/\+/g, '%2B'))
+        const value = decodeURIComponent(pair.substring(index + 1).replace(/\+/g, '%2B'))
+        if (!value) allValid = false
+        names.push(name.toLowerCase())
+      } catch (_) {
+        allValid = false
+        break
+      }
+    }
+    if (!allValid) return false
+    return names.sort().join('&') === 'state&ticket'
   }
 
   backgroundChanged(value: boolean): void {
@@ -80,11 +140,10 @@ export class OsmiumBridge {
       }
       case 'getDisplayMetrics':
       case 'getDisplayPixelSize': return VideoSurface.metrics()
+      case 'getNetworkTransport': return this.network.transport()
       case 'getDeviceBrandModel': return deviceInfo.brand + ' ' + deviceInfo.productModel
       case 'getInitialDeepLink': {
-        const link = this.initialLink
-        this.initialLink = undefined
-        return link ?? null
+        return this.pendingLinks.length > 0 ? this.pendingLinks.shift() : null
       }
       case 'keepAwake': {
         const main = await window.getLastWindow(this.context)

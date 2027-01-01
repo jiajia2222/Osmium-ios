@@ -143,6 +143,7 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_BindLanDatagram(int32_t fd, uint32_t loca
 OSMIUM_MOBILE_API int32_t OsmiumMobile_OpenLanTcp(uint32_t local, uint32_t peer, uint16_t port,
                                                 int32_t timeoutMs, const char* path);
 #endif
+OSMIUM_MOBILE_API int32_t OsmiumMobile_Ping(const uint8_t* peer, int32_t length, uint64_t nonce, int32_t timeoutMs);
 OSMIUM_MOBILE_API int32_t OsmiumMobile_GenerateLanIdentity(uint8_t* output, int32_t capacity);
 OSMIUM_MOBILE_API int32_t OsmiumMobile_CheckLanCertificate(const uint8_t* der, int32_t length);
 OSMIUM_MOBILE_API void* OsmiumMobile_CreateLanTransport(uint32_t address, uint16_t* port);

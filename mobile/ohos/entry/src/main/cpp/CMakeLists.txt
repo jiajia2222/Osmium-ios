@@ -33,6 +33,7 @@ add_library(osmium_mobile_engine SHARED
     "${CLIENT}/MobileLan.cpp"
     "${CLIENT}/MobileLanRoute.cpp"
     "${CLIENT}/VideoReassembler.cpp"
+    "${CLIENT}/EndpointPing.cpp"
     "${CLIENT}/OsmiumMobileApi.cpp")
 target_compile_definitions(osmium_mobile_engine PRIVATE OSMIUM_OHOS_CLIENT=1)
 target_include_directories(osmium_mobile_engine PRIVATE . compat "${CLIENT}" "${REPO}/native/osmium-engine/include")

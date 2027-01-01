@@ -7,6 +7,429 @@ import 'app_localizations.dart';
 
 /// The translations for Chinese (`zh`).
 class AppLocalizationsZh extends AppLocalizations {
+  @override
+  String get serverPlanCert => "证书不受信任";
+
+  @override
+  String get serverPlanHostMismatch => "证书域名不匹配";
+
+  @override
+  String get serverPlanCertHelp => "无法验证服务器证书（错误码-5）。校园网、单位网络或公共WiFi可能更换了证书。请先登录网络，检查系统时间和代理设置，或换用可信网络。";
+
+  @override
+  String get serverPlanMismatchHelp => "服务器证书与域名不符（错误码-5）。校园网等网络的登录页可能拦截了连接。请先登录网络，检查DNS和代理设置，或换用可信网络。";
+
+  @override
+  String get serverPlanPortalHelp => "请先在系统网络设置中登录当前网络，再重试。";
+
+  @override
+  String get serverPlanNetworkHelp => "无法连接服务器。请重试或切换线路。";
+
+  @override
+  String get serverPlanTryAgain => "重试";
+
+  @override
+  String get serverPlanRestricted => "当前网络可能受限";
+
+  @override
+  String get serverPlanRestrictedBody => "当前网络可能无法使用国际加速。请先登录网络，或向网络管理员咨询。";
+
+  @override
+  String get serverPlanUnsafe => "无法确认连接是否安全。请检查系统时间和证书设置，或换用可信网络。";
+
+  @override
+  String get serverPlanVerify => "无法验证服务器响应";
+
+  @override
+  String get serverPlanRegionMismatch => "IPv4和IPv6的网络出口位于不同地区。";
+
+  @override
+  String get serverPlanLimited => "受限网络模式";
+
+  @override
+  String get serverPlanRules => "复制直连域名";
+
+  @override
+  String get serverPlanClosed => "关闭";
+
+  @override
+  String get serverPlanUnknownDelay => "暂无数据";
+
+  @override
+  String get networkTestOpen => "开始诊断";
+
+  @override
+  String get networkTestTesting => "正在诊断网络";
+
+  @override
+  String get networkTestComplete => "诊断完成";
+
+  @override
+  String get networkTestRelaysRunning => "正在测试中转节点";
+
+  @override
+  String get networkTestChecks => "诊断项目";
+
+  @override
+  String get networkTestRetry => "重新诊断";
+
+  @override
+  String get networkTestCopy => "复制日志";
+
+  @override
+  String get networkTestCopied => "已复制";
+
+  @override
+  String get networkTestCopyFailed => "复制失败，请选择日志手动复制。";
+
+  @override
+  String get networkTestExpandAll => "全部展开";
+
+  @override
+  String get networkTestCollapseAll => "全部收起";
+
+  @override
+  String get networkTestExpand => "展开日志";
+
+  @override
+  String get networkTestCollapse => "收起日志";
+
+  @override
+  String get networkTestProblems => "部分项目存在异常";
+
+  @override
+  String get networkTestHelp => "请展开未通过的项目查看详情，检查网络或代理设置后重试。";
+
+  @override
+  String get networkTestRelayHelp => "部分中转节点连接不稳定。展开节点可查看详情。";
+
+  @override
+  String get networkTestAccess => "网络访问与权限";
+
+  @override
+  String get networkTestSignal => "信号强度";
+
+  @override
+  String get networkTestDns => "DNS解析";
+
+  @override
+  String get networkTestSecurity => "安全连接";
+
+  @override
+  String get networkTestMainlandLatency => "大陆加速 - 延迟";
+
+  @override
+  String get networkTestInternationalLatency => "国际加速 - 延迟";
+
+  @override
+  String get networkTestMainlandHealth => "大陆加速 - 服务状态";
+
+  @override
+  String get networkTestInternationalHealth => "国际加速 - 服务状态";
+
+  @override
+  String get networkTestRelays => "候选中转节点";
+
+  @override
+  String get networkTestAllRelays => "全球中转节点";
+
+  @override
+  String get networkTestRunGlobal => "测试全球节点";
+
+  @override
+  String get networkTestRunCandidates => "仅测试候选节点";
+
+  @override
+  String get networkTestCandidate => "候选";
+
+  @override
+  String get networkTestStop => "停止测试";
+
+  @override
+  String get networkTestStopped => "已停止";
+
+  @override
+  String get networkTestConnected => "已连接";
+
+  @override
+  String get networkTestOffline => "未联网";
+
+  @override
+  String get networkTestPortal => "需网络认证";
+
+  @override
+  String get networkTestDenied => "无网络权限";
+
+  @override
+  String get networkTestUnknown => "系统未提供";
+
+  @override
+  String get networkTestUnknownRegion => "地区未知";
+
+  @override
+  String get networkTestWired => "不适用";
+
+  @override
+  String get networkTestPassed => "正常";
+
+  @override
+  String get networkTestPartial => "部分通过";
+
+  @override
+  String get networkTestFailed => "失败";
+
+  @override
+  String get networkTestCertificate => "证书异常 (-5)";
+
+  @override
+  String get networkTestAvailable => "可用";
+
+  @override
+  String get networkTestUnavailable => "不可用";
+
+  @override
+  String get networkTestNoReport => "未收到状态";
+
+  @override
+  String get networkTestRunning => "测试中";
+
+  @override
+  String get networkTestDisconnected => "未连接服务器";
+
+  @override
+  String get networkTestLogin => "请先登录";
+
+  @override
+  String get networkTestBusy => "请稍后重试";
+
+  @override
+  String get networkTestTimeout => "超时";
+
+  @override
+  String get networkTestNoNodes => "暂无可测试的节点";
+
+  @override
+  String get networkTestNodeOffline => "离线";
+
+  @override
+  String get networkTestIneligible => "暂不可测";
+
+  @override
+  String get networkTestPaused => "已暂停";
+
+  @override
+  String get networkTestLatency => "ms";
+
+  @override
+  String get networkTestDbm => "dBm";
+
+  @override
+  String get networkTestBars => "格";
+
+  @override
+  String get networkTestReachable => "可达";
+
+  @override
+  String get networkTestLoginHelp => "请先登录，再测试全球节点。";
+
+  @override
+  String get networkTestDisconnectedHelp => "无法获取中转节点。请在连接服务器后重试。";
+
+  @override
+  String get networkTestTestingLog => "Waiting for results...";
+
+  @override
+  String get serverPlanTitle => "选择服务线路";
+
+  @override
+  String get serverPlanSubtitle => "两条线路共用同一个账号和设备列表，可在设置中切换。";
+
+  @override
+  String get serverPlanOptimized => "大陆加速";
+
+  @override
+  String get serverPlanInternational => "国际加速";
+
+  @override
+  String get serverPlanOptimizedDetail => "全球可用，针对中国大陆、香港和澳门优化。";
+
+  @override
+  String get serverPlanInternationalDetail => "针对台湾等亚太地区、美国西部和欧洲优化。";
+
+  @override
+  String get serverPlanSelect => "使用此线路";
+
+  @override
+  String get serverPlanCurrent => "正在使用";
+
+  @override
+  String get serverPlanChange => "切换线路";
+
+  @override
+  String get serverPlanCustom => "自定义地址";
+
+  @override
+  String get serverPlanCustomTitle => "自定义服务器";
+
+  @override
+  String get serverPlanPrivateWarning => "此服务器由第三方运营。请使用独立账号登录，不要使用官方账号的密码。";
+
+  @override
+  String get serverPlanIdentityError => "无法确认服务器身份。请检查地址和系统时间，或联系管理员确认服务器版本和密钥。";
+
+  @override
+  String get serverPlanOpenVerification => "在浏览器中完成人机验证";
+
+  @override
+  String get serverPlanUseHttps => "使用HTTPS";
+
+  @override
+  String get serverPlanHttpWarning => "HTTP不会加密登录信息。网络中的其他人可能读取或篡改密码、验证码和设备信息。仅在可信网络中使用，切勿使用官方账号密码。";
+
+  @override
+  String get serverPlanCustomHint => "请输入自建服务器的域名或地址，可指定端口。";
+
+  @override
+  String get serverPlanInvalidAddress => "请检查服务器地址和端口。官方服务器仅支持HTTPS。";
+
+  @override
+  String get serverPlanTcpPing => "TCPing";
+
+  @override
+  String get serverPlanPing => "Ping";
+
+  @override
+  String get serverPlanEdgeRegion => "CDN接入地区";
+
+  @override
+  String get serverPlanMetricUnavailable => "不可用";
+
+  @override
+  String get serverPlanResponse => "API响应";
+
+  @override
+  String get serverPlanChecking => "正在比较线路";
+
+  @override
+  String get serverPlanCheckingShort => "连接中";
+
+  @override
+  String get serverPlanRetry => "重新比较";
+
+  @override
+  String get serverPlanDetails => "网络诊断";
+
+  @override
+  String get serverPlanHide => "收起诊断";
+
+  @override
+  String get serverPlanCopy => "复制结果";
+
+  @override
+  String get serverPlanCopied => "已复制";
+
+  @override
+  String get serverPlanSamples => "成功请求";
+
+  @override
+  String get serverPlanFirst => "首次响应";
+
+  @override
+  String get serverPlanLocal => "当前网络地区";
+
+  @override
+  String get serverPlanGateway => "线路出口地区";
+
+  @override
+  String get serverPlanMainland => "中国大陆";
+
+  @override
+  String get serverPlanHongKongMacau => "香港或澳门";
+
+  @override
+  String get serverPlanTaiwan => "台湾";
+
+  @override
+  String get serverPlanOther => "其他地区";
+
+  @override
+  String get serverPlanUnknown => "未知";
+
+  @override
+  String get serverPlanDns => "域名解析失败";
+
+  @override
+  String get serverPlanTimeout => "连接超时";
+
+  @override
+  String get serverPlanTls => "证书或安全连接异常";
+
+  @override
+  String get serverPlanRedirect => "网络可能需要登录";
+
+  @override
+  String get serverPlanDenied => "请求受限";
+
+  @override
+  String get serverPlanService => "服务暂不可用";
+
+  @override
+  String get serverPlanNetwork => "连接失败";
+
+  @override
+  String get serverPlanInvalid => "响应异常";
+
+  @override
+  String get serverPlanOffline => "两条线路都无法连接。可以重试，也可以先保存选择。";
+
+  @override
+  String get serverPlanSplit => "两条线路的出口地区不同，可能与代理分流有关。";
+
+  @override
+  String get serverPlanWarnIntl => "仍要使用国际加速吗？";
+
+  @override
+  String get serverPlanWarnIntlBody => "在中国大陆使用国际加速时，登录可能较慢，连接也可能不稳定。";
+
+  @override
+  String get serverPlanWarnProxy => "连接可能绕行";
+
+  @override
+  String get serverPlanWarnProxyBody => "这条线路可能经境外绕行。如果你使用了分流代理，请将api.osmium.org.cn设为直连后重试。";
+
+  @override
+  String get serverPlanWarnSlow => "这条线路响应较慢";
+
+  @override
+  String get serverPlanWarnSlowBody => "登录或加载设备列表可能需要更长时间。";
+
+  @override
+  String get serverPlanWarnUnavailable => "暂时无法连接";
+
+  @override
+  String get serverPlanWarnUnavailableBody => "可切换线路，也可以先保存选择，稍后重试。";
+
+  @override
+  String get serverPlanProceed => "继续使用";
+
+  @override
+  String get serverPlanBack => "返回选择";
+
+  @override
+  String get serverPlanCancel => "取消";
+
+  @override
+  String get serverPlanSaveError => "无法保存线路设置，请重试。";
+
+  @override
+  String get serverPlanBusy => "请先结束远控，再切换线路。";
+
+  @override
+  String get serverPlanSummary => "服务线路";
+
+  @override
+  String get serverPlanMs => "毫秒";
+
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
@@ -31,7 +454,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionSignOut => "结束后注销系统账户";
 
   @override
-  String get sessionSignOutConfirm => "本次和以后每次远控这台电脑结束时，将请求退出被控电脑的系统账户，打开的程序会关闭。请先保存工作。你可以随时关闭此开关。";
+  String get sessionSignOutConfirm => "从本次起，每次结束远控时都会尝试注销这台电脑的系统账号。打开的程序将关闭，未保存的内容可能丢失。是否开启？";
 
   @override
   String get sessionSignOutUnavailable => "当前连接不支持结束后注销";
@@ -43,22 +466,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionSignOutHint => "仅对这台电脑生效，注销时会关闭打开的程序。";
 
   @override
-  String get factorEmailSend => '发送邮箱验证码';
+  String get factorEmailSend => "获取邮箱验证码";
 
   @override
   String get factorEmailCode => '邮箱验证码';
 
   @override
-  String get factorEmailSent => '请输入发送至以下邮箱的6位验证码';
+  String get factorEmailSent => "请输入以下邮箱对应的6位验证码";
 
   @override
-  String get factorEmailRetry => '重新发送邮箱验证码';
+  String get factorEmailRetry => "重新获取邮箱验证码";
 
   @override
   String get factorEmailWrong => '邮箱验证码无效或已过期。';
 
   @override
-  String get factorEmailExisting => '使用已收到的邮箱验证码';
+  String get factorEmailExisting => "使用已有的邮箱验证码";
 
   @override
   String get factorPhoneRequest => '确认是你本人登录吗？';
@@ -148,7 +571,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hardwareKeyLabel => '密钥名称';
 
   @override
-  String get hardwareKeyCreateHelp => '验证登录密码后，按照系统提示在此设备上创建密钥。私钥保留在安全硬件中。';
+  String get hardwareKeyCreateHelp => "输入登录密码后，按系统提示在这台设备上创建密钥。";
 
   @override
   String get hardwareKeyNoLocal => '此设备还没有可用密钥。请先用其他方式登录，在账号与安全中添加硬件密钥。';
@@ -280,7 +703,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termIdleTime => '终端闲置时长';
 
   @override
-  String get termIdleInfo => '断开后自动结束终端的等待时间。可设为1至10080分钟，默认1440分钟。';
+  String get termIdleInfo => "断开后，终端闲置多久自动关闭？可设为1至10080分钟，默认1440分钟。";
 
   @override
   String get termMinutes => '分钟';
@@ -355,7 +778,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termQuick => '常用按键';
 
   @override
-  String get termAuth => "允许在本次加密远控中管理终端。断开后进程保留至闲置超时，只有身份已核实的同账号连接可免重复确认。";
+  String get termAuth => "允许对方管理这台电脑的终端吗？断开后，终端会继续运行，直到闲置超时。只有通过身份验证的同账号设备再次连接时才可免确认。";
 
   @override
   String get termLocalInfo => '管理当前电脑保留的终端。主动终止会结束其中运行的任务。';
@@ -394,7 +817,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termSession => '终端会话';
 
   @override
-  String get termLocalOnly => '仅在本机操作可管理被控终端。';
+  String get termLocalOnly => "请在这台电脑上管理终端。";
 
   @override
   String get inkMode => '标注';
@@ -466,7 +889,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get steamSwitch => '选择账号并启动';
 
   @override
-  String get steamGuest => '会先在目标电脑打开Steam账户选择器，需要时重启空闲的Steam。临时登录请只使用可信电脑，在Steam中选择添加账号，取消记住我，再用Steam手机应用扫码。结束前请在Steam里退出此账号，断开远控不会注销Steam。';
+  String get steamGuest => "将在目标电脑上打开Steam账号选择器，必要时会重启空闲的Steam。仅在可信电脑上临时登录。选择“添加账号”，取消勾选“记住我”，再用Steam手机应用扫码。断开远控不会退出Steam账号，请在结束前手动退出。";
 
   @override
   String get steamLibrary => 'Steam游戏库';
@@ -574,13 +997,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickAppNew => "添加应用";
 
   @override
-  String get quickAppHint => "在同账号的在线电脑上选择程序。长按已添加的图标可以删除快捷方式。";
+  String get quickAppHint => "选择同账号下的在线电脑即可添加程序。长按图标可删除快捷方式。";
 
   @override
   String get quickAppPickDevice => "选择目标电脑";
 
   @override
-  String get quickAppNoDevices => "没有可用的电脑，请在同账号的电脑上开启快捷启动并保持在线。";
+  String get quickAppNoDevices => "请在电脑上登录同一账号，开启快捷启动并保持在线。";
 
   @override
   String get quickAppBrowser => "选择启动程序";
@@ -838,7 +1261,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackLocal => '本地远控日志（最多6条，合计10MB）';
 
   @override
-  String get feedbackHint => '选中会话的完整日志会一并上传，仅移除公网IP，保留内网IP。仅你和管理员可见，可在反馈页预览后附到新帖或原帖。';
+  String get feedbackHint => "继续后将上传所选会话的完整日志，仅你和管理员可见。日志会隐藏公网IP，保留内网IP和其他内容。你可以在反馈页预览日志，再附到新帖或已有帖子。";
 
   @override
   String get feedbackSizeExceeded => '所选日志合计超过10MB，请减少选择后重试。';
@@ -856,10 +1279,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackEmpty => '本机还没有可用的远控日志，可直接填写反馈。';
 
   @override
-  String get feedbackManual => '请在应用内反馈页使用Osmium账户登录。若要附上本地日志，需先在客户端登录官方服务。';
+  String get feedbackManual => "可在反馈页登录Osmium账号。如需附上本地日志，请先在应用中登录官方服务器。";
 
   @override
-  String get feedbackOpenFailed => '无法打开反馈页面，请重试。也可以在应用内手动登录，不附带日志。';
+  String get feedbackOpenFailed => "无法打开反馈页。请重试，或手动登录后提交不含日志的反馈。";
 
   @override
   String get feedbackWeb => '手动登录';
@@ -878,7 +1301,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inputModeHelp =>
-      '日常操作推荐标准模式，无需额外驱动。部分应用不响应时，可尝试HID驱动模式（HIDMaestro）或USB兼容模式（USBIP-WIN2）。驱动模式需电脑端允许并安装对应驱动。';
+      "标准模式无需安装驱动。如果应用不响应，请尝试HID驱动模式（HIDMaestro）或USB兼容模式（USBIP-WIN2）。请先在被控电脑上允许并安装对应驱动。";
 
   @override
   String get layoutShareEmail => '邮件分享';
@@ -1354,7 +1777,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onYourPcOpenQuickLaunchPickAComputerWithTheFeatu =>
-      '请在电脑端「快速启动」页面中选择已开启该功能的计算机并添加程序，添加后将自动同步到这里。';
+      "选择已开启快捷启动的在线电脑，添加想要启动的程序。";
 
   @override
   String get refreshList => '刷新列表';
@@ -1443,7 +1866,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get couldnTStartTheSecurityCheck => '安全验证发起失败';
 
   @override
-  String get theServerReturnedAnInvalidConfirmationToken => '服务端返回的确认凭据无效';
+  String get theServerReturnedAnInvalidConfirmationToken => "无法确认登录，请重新扫码。";
 
   @override
   String get signInConfirmationFailed => '确认登录失败';
@@ -1819,7 +2242,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputDriverNotAllowed => '请在被控端设置中开启“允许使用虚拟键鼠驱动”，然后重新连接。';
 
   @override
-  String get inputDriverRestricted => '当前桌面无法使用驱动，正在使用用户态输入。';
+  String get inputDriverRestricted => "当前桌面不支持驱动输入，已切换到标准模式。";
 
   @override
   String get inputDriverMissing => '被控端未安装USBIP-WIN2。';
@@ -1828,7 +2251,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputDriverPreparing => '正在连接虚拟键盘和鼠标…';
 
   @override
-  String get inputDriverUnavailable => '驱动连接失败，已切回用户态。可重新选择驱动重试。';
+  String get inputDriverUnavailable => "无法连接驱动，已切换到标准模式。重新选择驱动即可重试。";
 
   @override
   String get sendClipboard => '发送剪贴板';
@@ -1871,7 +2294,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lockPinManual => '未能确认自动解锁，请手动登录并检查PIN设置。';
 
   @override
-  String get lockPinNotReady => '未检测到PIN登录框。请确认被控端已启用系统输入服务并选择PIN登录。';
+  String get lockPinNotReady => "请在被控电脑上选择PIN登录，并确认系统输入服务已启用。";
 
   @override
   String get lockPinStorageError => '无法访问本机加密存储，请检查PIN设置。';
@@ -2065,7 +2488,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toProtectYourDevicesBindAnEmailAndSetASignInPass =>
-      '为了保障设备安全，请先在「我的」中绑定邮箱并设置登录密码，完成后即可使用远程开关机功能。';
+      "在“我的”中绑定邮箱并设置登录密码后，即可使用远程开关机。";
 
   @override
   String get remotePowerIsOff => '远程电源未开启';
@@ -2238,7 +2661,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get couldnTSend => '发送失败';
 
   @override
-  String get sendCode => '发送验证码';
+  String get sendCode => "获取验证码";
 
   @override
   String get password => '密码';
@@ -2362,7 +2785,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emailAddress => '邮箱地址';
 
   @override
-  String get resend => '重发';
+  String get resend => "重新获取";
 
   @override
   String get reopen => '重新打开';
@@ -2408,7 +2831,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String codeSentTo(Object email) {
-    return '验证码已发送至 $email';
+    return "请输入$email对应的6位验证码。";
   }
 
   @override
@@ -2587,7 +3010,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sessionAutomaticRelayFallbackHint =>
-      '自动模式下，公网直连持续高延迟、丢包或断流时可切换中转。局域网和手动选路不受影响。';
+      "自动选路时，如果公网直连持续延迟过高、丢包或断流，将切换到中转。局域网和手动指定的线路保持不变。";
 
   @override
   String get sessionLanDirectOnlyHint => '局域网不可用';
@@ -2863,7 +3286,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emailCode => '邮箱验证码';
 
   @override
-  String get emailCodeSpamHint => '若未收到验证码邮件，请检查垃圾箱。';
+  String get emailCodeSpamHint => "选择收码验证后，若未收到邮件，请检查垃圾箱。";
 
   @override
   String get signInPassword8128Characters => '登录密码（8-128位）';
@@ -3387,7 +3810,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toProtectYourDevicesBindAnEmailAndSetASignInPass2 =>
-      '为了保障设备安全，请先在「我的」中绑定邮箱并设置登录密码，完成后即可使用远程开关机功能';
+      "在“我的”中绑定邮箱并设置登录密码后，即可使用远程开关机。";
 
   @override
   String get onlyDevicesSignedInToTheSameAccountCanControlThe =>
@@ -3468,11 +3891,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get failedToLoadTheNativeEngineLibraryOnlyAndroidDev =>
-      '原生引擎库加载失败，仅支持Android设备运行';
+      "无法加载远控组件。请重新打开Osmium后再试。";
 
   @override
   String get notConnectedToSignalingCheckYourNetworkAndTryAga =>
-      '信令服务未连接，请检查网络后重试';
+      "无法连接服务器，请检查网络后重试。";
 
   @override
   String get contactingTheHost => '正在联络目标主机';
@@ -3481,7 +3904,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keyGenerationFailed => '密钥生成失败';
 
   @override
-  String get signalingDisconnectedPleaseTryAgain => '信令连接已断开，请重试';
+  String get signalingDisconnectedPleaseTryAgain => "与服务器的连接已断开，请重试。";
 
   @override
   String get connectionTimedOutMakeSureTheTargetDeviceIsOnlin =>
@@ -3525,7 +3948,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get streamAuthenticationFailed => '流媒体鉴权失败';
 
   @override
-  String get failedToInitializeTheVideoCanvas => '视频渲染画布初始化失败';
+  String get failedToInitializeTheVideoCanvas => "无法显示远程画面，请重新连接。";
 
   @override
   String get failedToStartTheDecoder => '解码会话启动失败';
@@ -3593,7 +4016,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '目标目录中未找到有效的可执行二进制文件';
 
   @override
-  String get theAppExitedBeforeAWindowAppeared => '程序启动后已提前退出，未检测到前台窗口';
+  String get theAppExitedBeforeAWindowAppeared => "程序在窗口打开前已退出。";
 
   @override
   String get timedOutWaitingForTheAppWindowCheckTheTargetPc =>
@@ -3630,14 +4053,14 @@ class AppLocalizationsZh extends AppLocalizations {
       '启动失败，请检查网络与目标计算机状态后重试';
 
   @override
-  String get notConnectedToSignalingYetTryAgainShortly => '尚未连接到信令服务器，请稍候重试';
+  String get notConnectedToSignalingYetTryAgainShortly => "暂时无法连接服务器，请稍后重试。";
 
   @override
   String get checksPassedLaunchingTheAppAndWaitingForItsWindo =>
       '校验通过，正在启动程序并等待窗口抵达前台…';
 
   @override
-  String get signalingIsnTAvailableTryAgainShortly => '信令连接不可用，请稍后重试';
+  String get signalingIsnTAvailableTryAgainShortly => "暂时无法连接服务器，请稍后重试。";
 
   @override
   String get theAppWindowIsReadyStartingRemoteControl => '程序窗口已抵达前台，正在启动远程控制…';
@@ -3943,7 +4366,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutExchangeUpdated => '模板已更新。';
 
   @override
-  String get layoutExchangeUpdateRejected => '更新未通过敏感词审核，原版本已保留。';
+  String get layoutExchangeUpdateRejected => "更新未通过审核。请检查文字后重新提交，原版本已保留。";
 
   @override
   String get layoutExchangeTemplateEmpty => '请至少添加一个模板按键。';
@@ -4012,7 +4435,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutExchangeDeleted => '公共方案已删除。';
 
   @override
-  String get layoutExchangeShareSubmitted => '已提交分享请求。收件人可在键位工坊的收件箱查看，无需等待邮件。';
+  String get layoutExchangeShareSubmitted => "已发送。对方可在键位工坊的收件箱中查看。";
 
   @override
   String get layoutExchangeShareLimit => '今日分享次数已用完，请明天再试。';

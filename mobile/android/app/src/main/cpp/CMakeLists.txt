@@ -37,6 +37,7 @@ add_library(osmium_mobile_engine SHARED
     VideoReassembler.cpp
     AndroidVideoDecoder.cpp
     AndroidAudioEngine.cpp
+    EndpointPing.cpp
     OsmiumMobileApi.cpp
 )
 

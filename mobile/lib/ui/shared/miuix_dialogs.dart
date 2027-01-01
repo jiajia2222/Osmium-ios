@@ -211,6 +211,7 @@ Future<String?> showMiuixInputDialog({
   TextInputType? keyboardType,
   bool obscureText = false,
   String? Function(String value)? validator,
+  Widget Function(TextEditingController)? accessory,
 }) {
   return showMiuixModalDialog<String>(
     context: context,
@@ -226,6 +227,7 @@ Future<String?> showMiuixInputDialog({
       keyboardType: keyboardType,
       obscureText: obscureText,
       validator: validator,
+      accessory: accessory,
     ),
   );
 }
@@ -241,6 +243,7 @@ class _MiuixInputDialogContent extends StatefulWidget {
     required this.keyboardType,
     required this.obscureText,
     required this.validator,
+    required this.accessory,
   });
 
   final String initialValue;
@@ -252,6 +255,7 @@ class _MiuixInputDialogContent extends StatefulWidget {
   final TextInputType? keyboardType;
   final bool obscureText;
   final String? Function(String value)? validator;
+  final Widget Function(TextEditingController)? accessory;
 
   @override
   State<_MiuixInputDialogContent> createState() =>
@@ -309,6 +313,7 @@ class _MiuixInputDialogContentState extends State<_MiuixInputDialogContent> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
         ),
+        if (widget.accessory != null) widget.accessory!(_controller),
         if (_errorText case final error?) ...[
           const SizedBox(height: 8),
           MiuixText(

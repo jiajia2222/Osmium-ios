@@ -10,7 +10,7 @@ const guard = "if (window === top && location.href === '" + entryUrl + "') "
 const key = 'osmiumFeedbackUrl'
 const popupKey = 'osmiumFeedbackPopupUrl'
 const authHosts = new Set<string>([
-  'api.osmium.org.cn', 'accounts.google.com', 'github.com', 'login.microsoftonline.com',
+  'api.osmium.org.cn', 'api.osmiumremote.org', 'accounts.google.com', 'github.com', 'login.microsoftonline.com',
   'login.live.com', 'appleid.apple.com', 'account.apple.com', 'graph.qq.com',
   'open.weixin.qq.com', 'xui.ptlogin2.qq.com'
 ])

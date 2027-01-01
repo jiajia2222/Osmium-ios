@@ -703,6 +703,9 @@ class RemoteSessionController extends ChangeNotifier {
   final _pendingMouseClicks = <int, Timer>{};
   bool get pointerCaptureActive => _pointerCaptureActive;
 
+  /// When a resting finger was last reported on the trackpad (iPadOS).
+  final ValueNotifier<Duration> trackpadContact = ValueNotifier(Duration.zero);
+
   (int, int)? _lastMouseMode;
 
   bool get canChooseCursorSize =>
@@ -3185,7 +3188,7 @@ class RemoteSessionController extends ChangeNotifier {
               }
               if (superChanged || _settings.frameRateSource != StreamDisplaySource.fixed ||
                   _settings.resolutionSource == StreamDisplaySource.host) {
-                _sendVideoParams(onRelay: _isVideoOnRelay);
+                _sendVideoParams(onRelay: _isVideoOnRelay, displayChanged: superChanged);
               }
               if (sizeChanged ||
                   bitrateChanged ||
@@ -3616,6 +3619,9 @@ class RemoteSessionController extends ChangeNotifier {
             isDown: isDown,
           );
         }
+        break;
+      case NativeTrackpadContactEvent(:final time):
+        if (!_disposed && !_cancelling && !_viewOnly) trackpadContact.value = time;
         break;
       case NativePointerWheelEvent(:final dx, :final dy):
         sendExternalMouseWheel(dx: dx, dy: dy);
@@ -4209,6 +4215,19 @@ class RemoteSessionController extends ChangeNotifier {
     engine.sendUnicodeText(_sessionHandle, text);
   }
 
+  /// iOS decodes one frame at a time, so a 240 Hz host outruns it and frames
+  /// queue up behind the pointer. Frames past the panel's maximum rate are never
+  /// shown anyway. Android reports the current mode, not the maximum.
+  @visibleForTesting
+  static int streamFps(
+    int wanted, {
+    required int displayHz,
+    required bool capToDisplay,
+  }) => (capToDisplay && displayHz > 0 ? min(wanted, displayHz) : wanted).clamp(
+    OsmiumConstants.minStreamFps,
+    OsmiumConstants.maxStreamFps,
+  );
+
   OsmiumSettings _resolveVideoSettings() {
     final extended = _extendedDisplaySpec;
     final settings = _settings.forStreamSession(
@@ -4219,7 +4238,11 @@ class RemoteSessionController extends ChangeNotifier {
       return settings.copyWith(
         desiredWidth: display.width,
         desiredHeight: display.height,
-        desiredFps: display.refreshRate,
+        desiredFps: streamFps(
+          display.refreshRate,
+          displayHz: _controllerDisplay.refreshRate,
+          capToDisplay: Platform.isIOS,
+        ),
         enableHdr: !usesAndroidVideoPolicy && settings.enableHdr,
       );
     }
@@ -4241,13 +4264,18 @@ class RemoteSessionController extends ChangeNotifier {
         (settings.desiredWidth, settings.desiredHeight),
       StreamDisplaySource.controller => (local.width, local.height),
     };
-    final fps = switch (settings.frameRateSource) {
+    final wantedFps = switch (settings.frameRateSource) {
       StreamDisplaySource.host =>
         hostHz > 0 ? hostHz : (extended?.refreshRate ?? 60),
       StreamDisplaySource.fixed => settings.desiredFps,
       StreamDisplaySource.controller =>
         hostHz > 0 ? min(local.refreshRate, hostHz) : local.refreshRate,
-    }.clamp(OsmiumConstants.minStreamFps, OsmiumConstants.maxStreamFps);
+    };
+    final fps = streamFps(
+      wantedFps,
+      displayHz: local.refreshRate,
+      capToDisplay: Platform.isIOS,
+    );
     final nativeBudget = settings.autoBitrate && width == 0 && height == 0;
     return settings.copyWith(
       desiredWidth: width,
@@ -4311,21 +4339,26 @@ class RemoteSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _sendVideoParams({required bool onRelay, bool keepSizeAndFps = false}) {
+  void _sendVideoParams({
+    required bool onRelay,
+    bool keepSizeAndFps = false,
+    bool displayChanged = false,
+  }) {
     final session = _sessionHandle;
     if (session == null) return;
     final params = _videoParams(_resolveVideoSettings());
     final previous = _lastVideoParams;
     if (!keepSizeAndFps) {
-      if (params == previous) return;
+      if (params == previous && !displayChanged) return;
       _lastVideoParams = params;
     }
-    final preserve = keepSizeAndFps || _hostStatus.sessionVirtualDisplay?.exclusive == true;
+    final exclusive = _hostStatus.sessionVirtualDisplay?.exclusive == true;
+    final preserve = keepSizeAndFps || exclusive;
     engine.updateVideoParams(
       session,
       width: preserve ? -1 : params.width,
       height: preserve ? -1 : params.height,
-      fps: preserve ? 0 : params.fps,
+      fps: keepSizeAndFps || (exclusive && !Platform.isIOS) ? 0 : params.fps,
       bitrateKbps: onRelay
           ? params.bitrateKbps.clamp(
               1,
@@ -5227,6 +5260,7 @@ class RemoteSessionController extends ChangeNotifier {
     inkBoard.dispose();
     _disposed = true;
     _displaySwitch.dispose();
+    trackpadContact.dispose();
     unawaited(_defaultNetwork?.cancel());
     disconnect(notifySignaling: true, resetState: false);
     super.dispose();

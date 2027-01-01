@@ -85,6 +85,14 @@ class NativePointerButtonEvent extends NativeInputEvent {
   final bool isDown;
 }
 
+/// A finger is resting on the trackpad (iPadOS).
+class NativeTrackpadContactEvent extends NativeInputEvent {
+  const NativeTrackpadContactEvent(this.time);
+
+  /// On the clock of [PointerEvent.timeStamp].
+  final Duration time;
+}
+
 class NativePointerWheelEvent extends NativeInputEvent {
   const NativePointerWheelEvent(this.dx, this.dy);
   final double dx;
@@ -478,6 +486,11 @@ class PlatformBridge {
           (raw['button'] as num?)?.toInt() ?? 1,
           raw['isDown'] == true,
         );
+      case 'trackpad_contact':
+        final time = raw['time'];
+        return time is int
+            ? NativeTrackpadContactEvent(Duration(microseconds: time))
+            : null;
       case 'pointer_wheel':
         return NativePointerWheelEvent(
           (raw['dx'] as num?)?.toDouble() ?? 0,

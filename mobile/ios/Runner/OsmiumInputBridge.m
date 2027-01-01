@@ -9,7 +9,31 @@
 @property (nonatomic) BOOL requestsPointerLock;
 @end
 
-@implementation OsmiumViewController
+static NSNotificationName const OsmiumTrackpadContactNotification = @"OsmiumTrackpadContact";
+
+@implementation OsmiumViewController {
+    CGPoint _hoverLocation;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self.view addGestureRecognizer:[[UIHoverGestureRecognizer alloc]
+        initWithTarget:self action:@selector(trackpadHover:)]];
+}
+
+// While a finger rests on the trackpad, iPadOS keeps repeating the pointer's
+// position; the events stop when it lifts. Flutter drops hovers that do not move.
+- (void)trackpadHover:(UIHoverGestureRecognizer *)hover {
+    CGPoint location = [hover locationInView:self.view];
+    BOOL still = hover.state == UIGestureRecognizerStateChanged
+        && CGPointEqualToPoint(location, _hoverLocation);
+    _hoverLocation = location;
+    if (still) {
+        [NSNotificationCenter.defaultCenter postNotificationName:OsmiumTrackpadContactNotification object:self
+            userInfo:@{@"time": @((int64_t)(NSProcessInfo.processInfo.systemUptime * 1e6))}];
+    }
+}
+
 - (BOOL)prefersPointerLocked {
     return self.requestsPointerLock;
 }
@@ -46,6 +70,8 @@
                 GCControllerDidConnectNotification, GCControllerDidDisconnectNotification]) {
             [center addObserver:self selector:@selector(devicesChanged:) name:name object:nil];
         }
+        [center addObserver:self selector:@selector(trackpadContactChanged:)
+                      name:OsmiumTrackpadContactNotification object:nil];
         [center addObserver:self selector:@selector(pointerLockChanged:)
                       name:UIPointerLockStateDidChangeNotification object:nil];
     }
@@ -93,6 +119,12 @@
         if (!bridge || bridge->_keyboard.keyboardInput != source || !bridge->_eventSink) return;
         bridge->_eventSink(@{@"kind": @"physical_hid_key", @"usage": @(keyCode), @"isDown": @(pressed)});
     };
+}
+
+- (void)trackpadContactChanged:(NSNotification *)notification {
+    if (_eventSink && _foreground) {
+        _eventSink(@{@"kind": @"trackpad_contact", @"time": notification.userInfo[@"time"]});
+    }
 }
 
 - (void)devicesChanged:(NSNotification *)notification {

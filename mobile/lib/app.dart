@@ -13,11 +13,14 @@ import 'package:osmium_mobile/state/app_background.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/captcha_webview_page.dart';
 import 'package:osmium_mobile/ui/shell/home_shell.dart';
+import 'package:osmium_mobile/ui/me/server_selection_page.dart';
 import 'package:osmium_mobile/ui/shared/miuix_dialogs.dart';
 import 'package:osmium_mobile/ui/widgets/osmium_page_transitions.dart';
 
 class OsmiumApp extends ConsumerStatefulWidget {
-  const OsmiumApp({super.key, this.onHomeReady});
+  const OsmiumApp({super.key, this.onHomeReady, this.chooseServer = false});
+
+  final bool chooseServer;
 
   final VoidCallback? onHomeReady;
 
@@ -30,11 +33,17 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
   final _crashObserver = CrashNavigationObserver();
   late final _account = ref.read(accountServiceProvider);
   bool _accountCaptchaOpen = false;
+  bool _serverChosen = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(_crashObserver);
+    if (widget.chooseServer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onHomeReady?.call();
+      });
+    }
     _account.solveAccountCaptcha = _solveAccountCaptcha;
     _account.mailDelivery.onRejected = _showMailRejection;
   }
@@ -221,7 +230,9 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
           ),
         );
       },
-      home: HomeShell(onReady: widget.onHomeReady),
+      home: widget.chooseServer && !_serverChosen
+          ? ServerSelectionPage(onSelected: () => setState(() => _serverChosen = true))
+          : HomeShell(onReady: widget.chooseServer ? null : widget.onHomeReady),
     );
   }
 }

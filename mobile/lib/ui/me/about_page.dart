@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:osmium_network/cloud_providers.dart';
 import 'package:osmium_network/error_reference.dart';
 import 'package:osmium_mobile/ui/me/error_reference_page.dart';
+import 'package:osmium_mobile/ui/me/network_diagnostics_page.dart';
 
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
@@ -128,6 +129,12 @@ class _AboutPageState extends State<AboutPage> {
                     MobileCard(
                       child: Column(
                         children: [
+                          MobileListTile(
+                            title: l10n.serverPlanDetails,
+                            icon: Icons.network_check_rounded,
+                            onTap: () => NetworkDiagnosticsPage.open(context),
+                          ),
+                          const MobileDivider(),
                           MobileListTile(
                             title: l10n.errorCodeReference,
                             icon: Icons.manage_search_rounded,

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
@@ -1393,11 +1394,15 @@ class _AssistIconPainter extends CustomPainter {
       oldDelegate.selected != selected || oldDelegate.color != color;
 }
 
+/// On iOS the host's frame rate is used only up to what the panel can show.
 String streamDisplayOptionLabel<T extends Object>(
   BuildContext context,
   StreamDisplayOption<T> option,
   String Function(T) fixedLabel,
 ) => switch (option.source) {
+  StreamDisplaySource.host
+      when T == int && defaultTargetPlatform == TargetPlatform.iOS =>
+    context.l10n.auto,
   StreamDisplaySource.host => context.l10n.followHostDisplay,
   StreamDisplaySource.controller => context.l10n.followControllerDisplay,
   StreamDisplaySource.fixed => fixedLabel(option.fixedValue!),

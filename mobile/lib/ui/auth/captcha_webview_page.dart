@@ -12,6 +12,7 @@ import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/services/account/account_service.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/services/engine/harmony_platform.dart';
+import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 
 /// Displays the server-issued Captcha page and polls until verification completes.
 class CaptchaWebViewPage extends StatefulWidget {
@@ -36,6 +37,9 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   final _pollCancellation = CancelToken();
   late final WebViewController _webController;
   late final Uri _captchaUri;
+  bool _invalidDestination = false;
+  bool get _plain => _captchaUri.scheme == 'http';
+  bool get _current => !_invalidDestination && widget.accountService.apiBaseUrl == _captchaUri.origin;
   late final DateTime _deadline;
   Timer? _pollTimer;
   bool _loading = true;
@@ -48,12 +52,29 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   @override
   void initState() {
     super.initState();
-    _captchaUri = widget.accountService.resolveUri(widget.challenge.captchaUrl);
+    final base = Uri.parse(widget.accountService.apiBaseUrl);
+    final target = base.resolve(widget.challenge.captchaUrl);
+    if (target.userInfo.isNotEmpty || target.hasFragment ||
+        target.scheme != base.scheme || target.origin != base.origin ||
+        target.path != '/captcha/${widget.challenge.challengeId}') {
+      _invalidDestination = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+    }
+    _captchaUri = target;
+    if (_invalidDestination) return;
     final expiresIn = widget.challenge.expiresIn;
     _deadline = DateTime.now().add(
       Duration(seconds: (expiresIn > 0 ? expiresIn : 300) + 30),
     );
 
+    if (_plain) {
+      _loading = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openPlain());
+      unawaited(_pollOnce());
+      return;
+    }
     if (isHarmonyOS) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showHarmonyChallenge());
       unawaited(_pollOnce());
@@ -86,6 +107,13 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
     unawaited(_pollOnce());
   }
 
+  Future<void> _openPlain() async {
+    if (!mounted || _completed || !_current || !_plain) return;
+    if (!await PlatformBridge().openExternalUrl(_captchaUri.toString()) && mounted && !_completed) {
+      _fail(context.l10n.couldnTOpenTheBrowserCheckYourDefaultBrowserSett);
+    }
+  }
+
   Future<void> _showHarmonyChallenge() async {
     if (!mounted || _completed) return;
     try {
@@ -114,12 +142,9 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
   }
 
   bool _isAllowedNavigation(Uri uri) {
-    if (uri.scheme != 'https' && uri.scheme != _captchaUri.scheme) {
-      return false;
-    }
-    if (uri.host == _captchaUri.host && uri.port == _captchaUri.port) {
-      return true;
-    }
+    if (!_current || uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
+    if (uri.origin == _captchaUri.origin) return true;
+    if (uri.port != 443) return false;
     final host = uri.host.toLowerCase();
     return host == 'geetest.com' ||
         host.endsWith('.geetest.com') ||
@@ -148,7 +173,7 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
 
   Future<void> _pollOnce() async {
     if (_polling || _completed || !mounted) return;
-    if (DateTime.now().isAfter(_deadline)) {
+    if (!_current || DateTime.now().isAfter(_deadline)) {
       _fail(context.l10n.verificationExpiredPleaseTryAgain);
       return;
     }
@@ -214,7 +239,8 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
         actions: [
           IconButton(
             icon: Icon(Icons.refresh_rounded, color: colors.onSurface),
-            onPressed: isHarmonyOS ? _showHarmonyChallenge : () => _webController.reload(),
+            onPressed: _invalidDestination ? null : _plain ? _openPlain
+                : isHarmonyOS ? _showHarmonyChallenge : () => _webController.reload(),
           ),
         ],
       ),
@@ -223,7 +249,10 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
           padding: contentPadding,
           child: Stack(
             children: [
-              if (!isHarmonyOS) WebViewWidget(controller: _webController),
+              if (_plain && !_invalidDestination)
+                Center(child: MiuixTextButton(context.l10n.serverPlanOpenVerification, onPressed: _openPlain))
+              else if (!isHarmonyOS && !_invalidDestination)
+                WebViewWidget(controller: _webController),
               Positioned(
                 top: 0,
                 left: 0,

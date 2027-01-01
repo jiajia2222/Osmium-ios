@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:osmium_network/official_servers.dart';
 import 'package:osmium_message_center/osmium_message_center.dart';
+import 'package:osmium_network/account_session.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 
 export 'package:osmium_network/quick_launch.dart';
+export 'package:osmium_network/account_session.dart';
 
 /// Decodes a server-returned `data:image/(jpeg|png|webp);base64,...` URI into
 /// raw image bytes. Returns `null` when absent or malformed.
@@ -95,6 +98,30 @@ class AccountSessionData {
   final String? assignedDeviceId;
   final String serviceUrl;
 
+  /// Common account/session representation shared with the desktop client.
+  AccountSessionSnapshot get snapshot => AccountSessionSnapshot(
+    userId: userId,
+    email: email,
+    recoveryEmail: recoveryEmail,
+    hasRecoveryEmail: hasRecoveryEmail,
+    username: username,
+    stoken: stoken,
+    stokenExpiresAtUnix: stokenExpiresAtUnix,
+    ltoken: ltoken,
+    ltokenExpiresAtUnix: ltokenExpiresAtUnix,
+    accountStatus: accountStatus,
+    locked: locked,
+    hasEmail: hasEmail,
+    hasPassword: hasPassword,
+    twoFaEnabled: twoFaEnabled,
+    assignedDeviceId: assignedDeviceId,
+    serviceUrl: serviceUrl,
+  );
+
+  RedactedAccountStatus get redactedStatus => snapshot.redactedStatus;
+  AccountSessionSnapshot toSnapshot() => snapshot;
+  Map<String, dynamic> get redactedJson => redactedStatus.toJson();
+
   bool get isProfileComplete => hasEmail && hasPassword;
 
   bool get isStokenValid {
@@ -161,27 +188,32 @@ class AccountSessionData {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-    'user_id': userId,
-    'email': email,
-    'recovery_email': recoveryEmail,
-    'has_recovery_email': hasRecoveryEmail,
-    'username': username,
-    'avatar_data': avatarData,
-    'avatar_review': avatarReview.toJson(),
-    'stoken': stoken,
-    'stoken_expires_at': stokenExpiresAtUnix,
-    if (serviceUrl.isNotEmpty) '_account_service': serviceUrl,
-    'ltoken': ltoken,
-    'ltoken_expires_at': ltokenExpiresAtUnix,
-    'account_status': accountStatus,
-    'locked': locked,
-    'has_email': hasEmail,
-    'has_password': hasPassword,
-    'two_fa_enabled': twoFaEnabled,
-    if (assignedDeviceId != null && assignedDeviceId!.isNotEmpty)
-      'device_id': assignedDeviceId,
-  };
+  Map<String, dynamic> toJson({bool includeSecrets = false}) {
+    if (!includeSecrets) return redactedStatus.toJson();
+    return {
+      'user_id': userId,
+      'email': email,
+      'recovery_email': recoveryEmail,
+      'has_recovery_email': hasRecoveryEmail,
+      'username': username,
+      'avatar_data': avatarData,
+      'avatar_review': avatarReview.toJson(),
+      'stoken': stoken,
+      'stoken_expires_at': stokenExpiresAtUnix,
+      if (serviceUrl.isNotEmpty) '_account_service': serviceUrl,
+      'ltoken': ltoken,
+      'ltoken_expires_at': ltokenExpiresAtUnix,
+      'account_status': accountStatus,
+      'locked': locked,
+      'has_email': hasEmail,
+      'has_password': hasPassword,
+      'two_fa_enabled': twoFaEnabled,
+      if (assignedDeviceId != null && assignedDeviceId!.isNotEmpty)
+        'device_id': assignedDeviceId,
+    };
+  }
+
+  Map<String, dynamic> toSecureJson() => toJson(includeSecrets: true);
 
   factory AccountSessionData.fromStoredJson(Map<String, dynamic> json) {
     final hasEmail = json['has_email'] != false;
@@ -761,9 +793,10 @@ class QrParsedRequest {
       expectedBaseUrl ?? OsmiumConstants.defaultApiBaseUrl,
     );
     if (uri == null || !uri.hasScheme || !uri.hasAuthority) return null;
-    if (uri.scheme.toLowerCase() != base.scheme.toLowerCase()) return null;
-    if (uri.host.toLowerCase() != base.host.toLowerCase()) return null;
-    if (_effectivePort(uri) != _effectivePort(base)) return null;
+    if (!OfficialServers.sameQrOrigin(uri, base) ||
+        uri.queryParametersAll.values.any((items) => items.length != 1)) {
+      return null;
+    }
     final normalizedPath = uri.path.replaceFirst(RegExp(r'/+$'), '');
     if (normalizedPath != '/qr/login') return null;
 
@@ -823,11 +856,6 @@ class QrParsedRequest {
       extNonce: extNonce,
       extSig: extSig,
     );
-  }
-
-  static int _effectivePort(Uri uri) {
-    if (uri.hasPort) return uri.port;
-    return uri.scheme.toLowerCase() == 'https' ? 443 : 80;
   }
 
   static Map<String, String>? _validateBaseParams(Map<String, String> q) {
