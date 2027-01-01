@@ -98,7 +98,11 @@
   "serverPlanTcpPing": "TCPing",
   "serverPlanPing": "Ping",
   "serverPlanEdgeRegion": "CDN region",
-  "serverPlanMetricUnavailable": "Unavailable",
+  "serverPlanEdgeCandidate": "CDN candidate",
+  "serverPlanEdgeIndirect": "No public node address on this route",
+  "serverPlanEdgeUnverified": "Could not verify the CDN node. Try again.",
+  "serverPlanPingNoReply": "No reply",
+  "serverPlanMetricUnavailable": "No sample",
   "serverPlanResponse": "API latency",
   "serverPlanChecking": "Comparing routes",
   "serverPlanCheckingShort": "Connecting",
@@ -470,8 +474,6 @@
   "actionCopy": "Copy",
   "settingsLanguage": "Language",
   "languageSystem": "Follow system",
-  "languageChinese": "简体中文",
-  "languageEnglish": "English",
   "serverUnreachableTitle": "Can't reach the server",
   "touchLayoutTitle": "Touch keys",
   "showButtons": "Show buttons",
@@ -651,7 +653,22 @@
   "extDisplayReconnecting": "Applying display settings...",
   "extDisplayLaunchTitle": "Wireless extended display",
   "extDisplayLaunchBody": "Connect this device as a wireless extended display for {device}.\n\nOutput: {width} × {height} @ {refreshRate}Hz",
-  "@extDisplayLaunchBody": {"placeholders":{"device":{"type":"String"},"width":{"type":"int"},"height":{"type":"int"},"refreshRate":{"type":"int"}}},
+  "@extDisplayLaunchBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "refreshRate": {
+        "type": "int"
+      }
+    }
+  },
   "extDisplayConnectNow": "Connect",
   "extDisplaySpecSummary": "Virtual display",
   "restart": "Restart",
@@ -717,8 +734,12 @@
   "windowsFpsLimitNotice": "The requested frame rate of {requested} FPS exceeds the Windows host limit of {limit} FPS.",
   "@windowsFpsLimitNotice": {
     "placeholders": {
-      "requested": {"type": "int"},
-      "limit": {"type": "int"}
+      "requested": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
     }
   },
   "unlock500MbpsCap": "Unlock 500 Mbps cap",
@@ -1007,17 +1028,41 @@
   "networkOsd": "Network status OSD",
   "osdSignalProtocol": "Signal {protocol}",
   "osdRelayProtocol": "Relay {protocol}",
-  "@osdSignalProtocol": {"placeholders": {"protocol": {"type": "String"}}},
-  "@osdRelayProtocol": {"placeholders": {"protocol": {"type": "String"}}},
+  "@osdSignalProtocol": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "@osdRelayProtocol": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
   "networkOsdTitle": "Network status",
   "networkOsdSize": "Network OSD size",
   "networkOsdSmall": "Small",
   "networkOsdMedium": "Medium",
   "networkOsdLarge": "Large",
   "networkOsdBitrate": "Bitrate {value} Mbps",
-  "@networkOsdBitrate": {"placeholders": {"value": {"type": "String"}}},
+  "@networkOsdBitrate": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "networkOsdLoss": "Loss {value}%",
-  "@networkOsdLoss": {"placeholders": {"value": {"type": "String"}}},
+  "@networkOsdLoss": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "viewDetailedStats": "View detailed stats",
   "statNetworkLatency": "Network latency",
   "statFrameLatency": "Frame latency",
@@ -1043,7 +1088,13 @@
   "statRouteP2pDirect": "UDP P2P Direct",
   "statRouteRelay": "Cloud Relay",
   "statRouteRelayWithLocation": "Cloud Relay ({location})",
-  "@statRouteRelayWithLocation": {"placeholders": {"location": {"type": "String"}}},
+  "@statRouteRelayWithLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "compact2": "Compact",
   "standard2": "Standard",
   "detailed2": "Detailed",
@@ -1377,13 +1428,25 @@
   "touchLayoutConfirmDelete": "Delete this layout?",
   "touchLayoutSaved": "Layout saved.",
   "touchLayoutDeleted": "Layout deleted.",
-  "@touchLayoutLimit": {"placeholders":{"limit":{"type":"int"}}},
+  "@touchLayoutLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "touchEditorBlank": "New blank layout",
   "touchEditorCopyAndEdit": "Make a copy and edit",
   "touchEditorDiscard": "Discard unsaved edits?",
   "touchEditorDiscardAction": "Discard",
   "touchEditorNameLength": "Enter a name with 1 to {max} characters.",
-  "@touchEditorNameLength": {"placeholders":{"max":{"type":"int"}}},
+  "@touchEditorNameLength": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "touchToolbarMove": "Drag toolbar",
   "touchToolbarExpand": "Expand toolbar",
   "touchToolbarCollapse": "Collapse toolbar",
@@ -1432,10 +1495,34 @@
   "layoutExchangeAllGames": "All games",
   "layoutExchangeSearch": "Search by name or ID",
   "layoutExchangeIdentifier": "ID: {id}",
-  "@layoutExchangeIdentifier": {"placeholders":{"id":{"type":"String"}}},
+  "@layoutExchangeIdentifier": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "layoutExchangeEngagement": "{uses} users - {shares} accepted shares",
-  "@layoutExchangeEngagement": {"placeholders":{"uses":{"type":"int"},"shares":{"type":"int"}}},
-  "@touchLayoutsCount": {"placeholders":{"count":{"type":"int"},"limit":{"type":"int"}}},
+  "@layoutExchangeEngagement": {
+    "placeholders": {
+      "uses": {
+        "type": "int"
+      },
+      "shares": {
+        "type": "int"
+      }
+    }
+  },
+  "@touchLayoutsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "@portMappingSummary": {
     "placeholders": {
       "localPort": {
@@ -1575,7 +1662,13 @@
   "avatarReviewRejectedBody": "Your previous avatar is unchanged. Choose a clear, still image that meets the community guidelines and upload it in your account settings.",
   "layoutShareMessageTitle": "New key layout shared with you",
   "layoutShareMessageBody": "This user shared the key layout “{name}” with you.",
-  "@layoutShareMessageBody": {"placeholders":{"name":{"type":"String"}}},
+  "@layoutShareMessageBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "layoutShareGuide": "Go to Me - Key Layouts - Inbox. Open the layout, review its controls and tap Accept layout within 30 days of sharing.",
   "layoutShareAccepted": "You accepted this layout. You can find it in My layouts.",
   "layoutShareSender": "Sender",
@@ -1647,5 +1740,123 @@
   "lanStorage": "Unable to read or save pairing information on this device.",
   "lanMedia": "Could not establish an encrypted media connection on the LAN.",
   "lanTimeout": "The LAN connection timed out. Try again.",
-  "vpnConnectionWarning": "A VPN is active and may affect the speed and stability of P2P and relay connections. Consider turning it off temporarily during remote sessions."
+  "vpnConnectionWarning": "A VPN is active and may affect the speed and stability of P2P and relay connections. Consider turning it off temporarily during remote sessions.",
+  "uiSigninExisting": "Already have an account? Sign in",
+  "uiSyncLoginIntro": "Sign in to Osmium\nto sync your devices and remote control settings",
+  "uiRecentEmpty": "No recent connections",
+  "uiPartnerConnect": "Control a partner’s device",
+  "uiPartnerIntro": "Enter the other device’s ID and access password to start remote control.",
+  "uiPartnerId": "Partner’s device ID",
+  "uiEnterPartnerId": "Enter the device ID",
+  "uiAccessOptional": "Access password (not needed for devices on your account)",
+  "uiEnterAccess": "Enter the access password",
+  "uiAvailableHosts": "Devices you can control",
+  "uiMissingDevice": "Device not found or removed",
+  "uiAccessDesktop": "Open desktop",
+  "uiHostUnsupported": "Host mode unavailable",
+  "uiDesktopOnly": "Phones and web clients can’t accept remote control. Choose a computer instead.",
+  "uiHostDisabled": "Remote control is disabled",
+  "uiHostPermission": "On the other device, allow remote control in Osmium under Settings > Security.",
+  "uiDeviceUnavailable": "Device is offline",
+  "uiWakeHint": "Make sure the computer is on and signed in to Osmium, or select Wake remotely.",
+  "uiExtendDisplay": "Extend display",
+  "uiDeviceCode": "Device code",
+  "uiViewMode": "View only",
+  "uiCopyCode": "Copy device ID",
+  "uiRemoveDevice": "Remove “{name}” from your account?",
+  "@uiRemoveDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiMoreTools": "More tools",
+  "uiMyAccount": "My account",
+  "uiNotSignedIn": "Not signed in",
+  "uiLoginOsmium": "Sign in to Osmium",
+  "uiSignInSync": "Sign in to sync your devices",
+  "uiLayoutWorkshop": "Key layouts",
+  "uiManage": "Manage",
+  "uiChangeName": "Rename",
+  "uiAccountSecurity": "Account and security",
+  "uiSettings": "Settings",
+  "uiEncryptHelp": "End-to-end encryption protects audio, video, keyboard and mouse input during remote sessions. To use a private server, select",
+  "uiConfigureAddress": "Set server address",
+  "uiOffline": "Offline",
+  "uiControlled": "In use",
+  "uiOnline": "Online",
+  "uiPrivacyScreen": "Privacy screen on - {name}",
+  "@uiPrivacyScreen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiEncrypted": "End-to-end encrypted - {name}",
+  "@uiEncrypted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiUnencrypted": "No end-to-end encryption - {name}",
+  "@uiUnencrypted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiRotate": "Rotate screen",
+  "uiEnableMapping": "Enable key mapping",
+  "uiPinchTip": "Pinch to zoom and swipe with two fingers to scroll.",
+  "uiVirtualMouse": "Virtual mouse",
+  "uiFileTransfer": "File transfer",
+  "uiSwitchedLayout": "Switched to “{name}”",
+  "@uiSwitchedLayout": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiLayouts": "Control layouts",
+  "uiBuiltIn": "Built-in",
+  "uiMine": "My layouts",
+  "uiSearch": "Search",
+  "uiImportLayout": "Import",
+  "uiNewLayout": "New",
+  "uiLayoutSearch": "Search layouts",
+  "uiNoMatch": "No matching layouts",
+  "uiEmptyLayouts": "No custom layouts. Select New or Import in the top right.",
+  "uiCombo": "Key combination mode",
+  "uiDirectFailed": "Direct connection failed",
+  "uiPunchFailed": "P2P hole punching failed",
+  "uiDirectPunchFailed": "Direct and P2P connections failed",
+  "uiRelayTimeout": "Cloud relay connection timed out",
+  "uiRelayFailed": "Cloud relay connection failed",
+  "uiAllFailed": "Connection failed ({direct}, {relay})",
+  "@uiAllFailed": {
+    "placeholders": {
+      "direct": {
+        "type": "String"
+      },
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "uiTimeoutIn": "Timeout in {seconds}s",
+  "@uiTimeoutIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "uiRequestRelay": "Requesting a cloud relay…",
+  "uiWaitRelay": "Waiting for the other device to join the relay…"
 }

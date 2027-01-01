@@ -17,10 +17,12 @@ struct Index {
   @LocalStorageLink('viewId') viewId: string = "";
 
   @StorageLink('osmiumVerificationUrl') challenge: string = ''
+  @StorageLink('osmiumVerificationTitle') challengeTitle: string = ''
   @StorageLink('osmiumAgreementUrl') agreementUrl: string = ''
   @StorageLink('osmiumAgreementTitle') agreementTitle: string = ''
   @StorageLink('osmiumFeedbackUrl') feedbackUrl: string = ''
   @StorageLink('osmiumFeedbackSuggest') feedbackSuggest: boolean = false
+  @StorageLink('osmiumFeedbackTitle') feedbackTitle: string = ''
   @StorageLink('osmiumFeedbackPopupUrl') feedbackPopupUrl: string = ''
   private web = new webview.WebviewController()
   private agreementWeb = new webview.WebviewController()
@@ -46,8 +48,9 @@ struct Index {
           Row() {
             Button('×', { type: ButtonType.Circle })
               .onClick(() => Verification.close(false))
-            Text($r('app.string.captcha_title')).fontSize(18).margin({ left: 14 })
-            Blank()
+            Text(this.challengeTitle.length > 0 ? this.challengeTitle : $r('app.string.captcha_title'))
+              .layoutWeight(1).fontSize(18).margin({ left: 14 }).maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             Button('↻', { type: ButtonType.Circle }).onClick(() => this.web.refresh())
           }.width('100%').padding(12)
           Web({ src: this.challenge, controller: this.web })
@@ -85,9 +88,10 @@ struct Index {
         Stack() {
           Column() {
             Row() {
-              Blank()
-              Text(this.feedbackSuggest ? $r('app.string.feedback_suggest') : $r('app.string.feedback_title')).fontSize(18)
-              Blank()
+              Text(this.feedbackTitle.length > 0 ? this.feedbackTitle :
+                (this.feedbackSuggest ? $r('app.string.feedback_suggest') : $r('app.string.feedback_title')))
+                .layoutWeight(1).textAlign(TextAlign.Center).fontSize(18).maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Button('×', { type: ButtonType.Circle })
                 .onClick(() => FeedbackWebView.close())
             }.width('100%').padding(12)
@@ -117,9 +121,10 @@ struct Index {
           if (this.feedbackPopupUrl.length > 0) {
             Column() {
               Row() {
-                Blank()
-                Text(this.feedbackSuggest ? $r('app.string.feedback_suggest') : $r('app.string.feedback_title')).fontSize(18)
-                Blank()
+                Text(this.feedbackTitle.length > 0 ? this.feedbackTitle :
+                  (this.feedbackSuggest ? $r('app.string.feedback_suggest') : $r('app.string.feedback_title')))
+                  .layoutWeight(1).textAlign(TextAlign.Center).fontSize(18).maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Button('×', { type: ButtonType.Circle })
                   .onClick(() => FeedbackWebView.closePopup())
               }.width('100%').padding(12)

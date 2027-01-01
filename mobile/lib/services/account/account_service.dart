@@ -129,6 +129,7 @@ class AccountService implements FeedbackAccount, CrashAccount, SteamAccess {
             throw const FormatException();
           }
           request.followRedirects = false;
+          request.headers[HttpHeaders.acceptLanguageHeader] = OsmiumI18n.languageCode;
           request.extra['originRevision'] = revision;
           await ServerTrust.check(server);
           final access = request.headers['X-LToken'] as String?;

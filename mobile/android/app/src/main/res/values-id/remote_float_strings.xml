@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Seret jendela mengambang</string>
+    <string name="remote_float_size">Ubah ukuran jendela mengambang</string>
+    <string name="remote_float_restore">Kembali ke kendali jarak jauh layar penuh</string>
+</resources>

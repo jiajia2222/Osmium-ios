@@ -701,22 +701,21 @@ class MobileOnlineBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final Color dotColor;
     final Color textColor;
     final String label;
     if (!online) {
       dotColor = OsmiumColors.offlineDot;
       textColor = compact ? Colors.white : OsmiumColors.textSecondary(isDark);
-      label = offlineLabel ?? (isZh ? '离线' : 'Offline');
+      label = offlineLabel ?? context.l10n.uiOffline;
     } else if (controlled) {
       dotColor = OsmiumColors.busyDot;
       textColor = compact ? Colors.white : OsmiumColors.warnFg(isDark);
-      label = controlledLabel ?? (isZh ? '受控中' : 'In use');
+      label = controlledLabel ?? context.l10n.uiControlled;
     } else {
       dotColor = OsmiumColors.onlineDot;
       textColor = compact ? Colors.white : OsmiumColors.onlineFg(isDark);
-      label = onlineLabel ?? (isZh ? '在线' : 'Online');
+      label = onlineLabel ?? context.l10n.uiOnline;
     }
 
     return Row(

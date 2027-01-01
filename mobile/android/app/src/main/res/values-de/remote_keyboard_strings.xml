@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Osmium-Kurzbefehle für externe Tastaturen</string>
+    <string name="remote_keyboard_accessibility_description">Wenn das Remotebild den Fokus hat, werden Tastenkürzel der physischen Tastatur an den Remotecomputer gesendet. Außerhalb der Sitzung und bei Verwendung der Eingabemethode des Smartphones verarbeitet das Smartphone die Tasten.</string>
+</resources>

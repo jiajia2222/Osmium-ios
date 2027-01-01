@@ -143,7 +143,7 @@ final class OsmiumNativeBridge: NSObject, FlutterStreamHandler, FlutterSceneLife
       let texture = OsmiumVideoTexture(registry: registry)
       guard let textureId = texture.textureId, textureId >= 0, texture.surfaceId > 0 else {
         texture.close()
-        result(FlutterError(code: "texture", message: "无法创建视频纹理", details: nil))
+        result(FlutterError(code: "texture", message: "Could not create the video texture.", details: nil))
         return
       }
       video = texture

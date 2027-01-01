@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_network/feedback.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,8 +53,10 @@ class HarmonyPlatform {
   static Future<String?> scan() => channel.invokeMethod<String>('scanQr');
 
   static Future<bool> verify(Uri url) async =>
-      await channel.invokeMethod<bool>('verify', {'url': url.toString()}) ??
-      false;
+      await channel.invokeMethod<bool>('verify', {
+        'url': url.toString(),
+        'title': OsmiumI18n.current.securityCheck,
+      }) ?? false;
 
   static Future<bool> openAgreementWebView(Uri document, String title) async =>
       await channel.invokeMethod<bool>('openAgreementWebView', {
@@ -63,6 +66,10 @@ class HarmonyPlatform {
 
   static Future<bool> openFeedbackWebView(FeedbackEntry entry) async =>
       await channel.invokeMethod<bool>('openFeedbackWebView', {
+        'language': OsmiumI18n.languageCode,
+        'title': entry.target == FeedbackTarget.suggest
+            ? OsmiumI18n.current.feedbackSuggest
+            : OsmiumI18n.current.feedbackTitle,
         'ticket': entry.ticket ?? '',
         'target': entry.target.name,
         'payload': entry.payload ?? Uint8List(0),

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Pintasan keyboard fisik Osmium</string>
+    <string name="remote_keyboard_accessibility_description">Saat layar jarak jauh mendapat fokus, pintasan keyboard fisik dikirim ke komputer jarak jauh. Saat Anda beralih dari sesi atau memakai keyboard ponsel, penekanan tombol ditangani ponsel.</string>
+</resources>

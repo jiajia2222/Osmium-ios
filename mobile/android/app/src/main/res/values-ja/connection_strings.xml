@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Osmium接続</string>
+    <string name="connection_online">オンライン状態を維持しています</string>
+    <string name="connection_active">リモートセッション中</string>
+    <string name="connection_disconnect">リモート接続を切断</string>
+    <string name="connection_open_app">Osmiumを開く</string>
+</resources>

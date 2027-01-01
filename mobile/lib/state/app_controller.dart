@@ -178,6 +178,7 @@ class AppController extends ChangeNotifier {
     if (_initialized) return;
 
     _settings = await settingsRepo.loadSettings();
+    OsmiumI18n.install(lookupAppLocalizations(_settings.languagePreference.resolve()));
     final suffix = ServerTrust.suffix(_settings.signalingServerUrl);
     settingsRepo.useServer(_settings.signalingServerUrl);
     wallpaperStore.serverSuffix = suffix;

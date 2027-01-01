@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmium遠端控制"
+    },
+    {
+      "name": "microphone",
+      "value": "僅在您啟用麥克風轉送時，才會傳送聲音到正在控制的裝置。"
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "啟用剪貼簿同步時讀取剪貼簿內容。"
+    },
+    {
+      "name": "remote_session",
+      "value": "遠端控制中"
+    },
+    {
+      "name": "end_session",
+      "value": "中斷連線"
+    },
+    {
+      "name": "open_app",
+      "value": "開啟應用程式"
+    },
+    {
+      "name": "captcha_title",
+      "value": "安全驗證"
+    },
+    {
+      "name": "feedback_title",
+      "value": "意見回饋社群"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "功能建議"
+    }
+  ]
+}

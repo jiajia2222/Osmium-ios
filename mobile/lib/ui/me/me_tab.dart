@@ -147,7 +147,6 @@ class _MeTabState extends ConsumerState<MeTab> {
     final app = ref.watch(appControllerProvider);
     final acct = app.account;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final topPad = MediaQuery.paddingOf(context).top;
     final avatar = ref.watch(accountAvatarProvider);
 
@@ -157,7 +156,7 @@ class _MeTabState extends ConsumerState<MeTab> {
               : (acct.hasEmail && acct.email.isNotEmpty
                     ? acct.email
                     : context.l10n.osmiumUser))
-        : (isZh ? '登录 Osmium' : context.l10n.signIn2);
+        : context.l10n.uiLoginOsmium;
 
     return SizedBox.expand(
       child: MobilePullToRefresh(
@@ -238,10 +237,8 @@ class _MeTabState extends ConsumerState<MeTab> {
                               children: [
                                 Text(
                                   app.isLoggedIn
-                                      ? (isZh ? '我的账号' : 'My Account')
-                                      : (isZh
-                                            ? '点击登录同步设备'
-                                            : 'Sign in to sync devices'),
+                                      ? context.l10n.uiMyAccount
+                                      : context.l10n.uiSignInSync,
                                   style: TextStyle(
                                     fontFamily: OsmiumTheme.fontFamily,
                                     fontSize: 13.5,
@@ -281,8 +278,8 @@ class _MeTabState extends ConsumerState<MeTab> {
                     Expanded(
                       child: _MiniFeatureCard(
                         icon: Icons.keyboard_outlined,
-                        title: isZh ? '键位工坊' : 'Key Layouts',
-                        actionLabel: isZh ? '前往管理' : 'Manage',
+                        title: context.l10n.uiLayoutWorkshop,
+                        actionLabel: context.l10n.uiManage,
                         watermarkIcon: Icons.gamepad_outlined,
                         onTap: () => _openLayoutExchange(app),
                       ),
@@ -292,7 +289,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                       child: _MiniFeatureCard(
                         icon: Icons.devices_rounded,
                         title: app.identity.deviceName,
-                        actionLabel: isZh ? '修改名称' : 'Rename',
+                        actionLabel: context.l10n.uiChangeName,
                         watermarkIcon: Icons.smartphone_rounded,
                         onTap: () => _editSelfName(app.identity.deviceName),
                       ),
@@ -350,7 +347,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                       const MobileDivider(indent: 52),
                       MobileListTile(
                         icon: Icons.verified_user_outlined,
-                        title: isZh ? '账号与安全' : 'Account & Security',
+                        title: context.l10n.uiAccountSecurity,
                         badgeCount:
                             app.isLoggedIn && !app.isProfileComplete ? 1 : 0,
                         onTap: () => _openAccountPage(app),
@@ -400,7 +397,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                       const MobileDivider(indent: 52),
                       MobileListTile(
                         icon: Icons.settings_outlined,
-                        title: isZh ? '设置' : 'Settings',
+                        title: context.l10n.uiSettings,
                         onTap: () => _push(const SettingsPage()),
                       ),
                     ],

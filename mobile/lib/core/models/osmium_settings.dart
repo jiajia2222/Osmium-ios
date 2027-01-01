@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_network/client_locale.dart';
+
+export 'package:osmium_network/client_locale.dart' show AppLanguage;
 
 enum ControlMode {
   /// Default: direct screen tap-to-click with precision drag/long-press right-click
@@ -39,9 +42,6 @@ enum ExtendedDisplayScalePreset { native, comfortable, fhd1080p, qhd1440p }
 enum ExtendedDisplayOrientation { landscape, portrait, followDevice }
 
 enum ThemePreference { system, light, dark, monetSystem }
-
-/// UI language. [system] follows the OS locale (English fallback).
-enum AppLanguage { system, zh, en }
 
 enum VideoCodecPref { auto, h264, hevc, av1 }
 
@@ -531,15 +531,6 @@ class OsmiumSettings {
     return defaultThemeColorArgb;
   }
 
-  /// Reads the language choice, falling back to the system locale.
-  static AppLanguage _languagePreferenceFromJson(Map<String, dynamic> json) {
-    final name = json['languagePreference']?.toString();
-    for (final language in AppLanguage.values) {
-      if (language.name == name) return language;
-    }
-    return AppLanguage.system;
-  }
-
   /// Reads the extended display scale preset, falling back to native.
   static ExtendedDisplayScalePreset _scalePresetFromJson(
     Map<String, dynamic> json,
@@ -666,7 +657,7 @@ class OsmiumSettings {
       ),
       themeColorArgb: _themeColorArgbFromJson(json),
       useBackgroundAccent: json['useBackgroundAccent'] != false,
-      languagePreference: _languagePreferenceFromJson(json),
+      languagePreference: AppLanguage.parse(json['languagePreference']),
       sharedClipboardEnabled: json['sharedClipboardEnabled'] != false,
       clipboardInlineMb:
           (json['clipboardInlineMb'] as num?)?.toInt().clamp(1, 64) ?? 5,

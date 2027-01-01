@@ -78,7 +78,8 @@ namespace osmium::proto
         P2pUpgradeControl = 0x51,
         P2pPathProbe = 0x52,
         ControlSuperScreen = 0x53,
-        ControlNativeMouseCursor = 0x54
+        ControlNativeMouseCursor = 0x54,
+        InputPen = 0x55
     };
 
     enum class VideoCodecId : uint8_t
@@ -468,6 +469,55 @@ namespace osmium::proto
 
     constexpr size_t kInputTouchHeaderSize = sizeof(AppPacketHeader) + 4;
 
+    enum class PenPhase : uint8_t
+    {
+        Down = 1,
+        Move = 2,
+        Up = 3,
+        Cancel = 4,
+        Hover = 5,
+        Leave = 6
+    };
+
+    constexpr uint8_t kPenFlagEraser = 0x01;
+    constexpr uint8_t kPenFlagBarrel = 0x02;
+    constexpr uint16_t kMaxPenPressure = 1024;
+    constexpr uint8_t kMaxPenSamples = 8;
+
+    struct InputPenSample
+    {
+        uint8_t phase;
+        uint8_t flags;
+        uint16_t pressure;
+        float x;
+        float y;
+        // Degrees from upright, towards the right and the bottom of the display.
+        int8_t tiltX;
+        int8_t tiltY;
+        uint16_t rotation;
+    };
+
+    // One pen, oldest sample first. Only the last sample may change the phase.
+    // Each press counts `stroke` up, so that moves of a new stroke that overtake the
+    // lift and press before them do not extend the old one.
+    struct InputPenPayload
+    {
+        AppPacketHeader hdr;
+        uint8_t count;
+        uint8_t stroke;
+        uint16_t seq;
+        InputPenSample samples[kMaxPenSamples];
+    };
+
+    constexpr size_t kInputPenHeaderSize = sizeof(AppPacketHeader) + 4;
+
+    inline bool IsValidPenPacket(const void* payload, size_t len)
+    {
+        if (!payload || len < kInputPenHeaderSize) return false;
+        const auto count = reinterpret_cast<const InputPenPayload*>(payload)->count;
+        return count > 0 && count <= kMaxPenSamples && len >= kInputPenHeaderSize + count * sizeof(InputPenSample);
+    }
+
     struct ControlSwitchDisplayPayload
     {
         AppPacketHeader hdr;
@@ -755,6 +805,15 @@ namespace osmium::proto
                         return kKcpConvControl;
                     }
                 }
+            }
+            return 0;
+
+        case AppPacketType::InputPen:
+            if (IsValidPenPacket(payload, len))
+            {
+                const auto* pen = reinterpret_cast<const InputPenPayload*>(payload);
+                const auto phase = static_cast<PenPhase>(pen->samples[pen->count - 1].phase);
+                if (phase != PenPhase::Move && phase != PenPhase::Hover) return kKcpConvControl;
             }
             return 0;
 

@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Conexão do Osmium</string>
+    <string name="connection_online">Mantendo a conexão ativa</string>
+    <string name="connection_active">Sessão remota em andamento</string>
+    <string name="connection_disconnect">Desconectar sessão remota</string>
+    <string name="connection_open_app">Abrir Osmium</string>
+</resources>

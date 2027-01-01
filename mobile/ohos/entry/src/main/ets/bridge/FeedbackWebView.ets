@@ -7,6 +7,7 @@ import { MobileFiles } from './Files'
 const entryUrl = 'https://feedback.osmium.org.cn/client'
 const manualUrl = 'https://web.osmium.org.cn/?feedback=login'
 const guard = "if (window === top && location.href === '" + entryUrl + "') "
+const manualGuard = "if (window === top && location.href === '" + manualUrl + "') "
 const key = 'osmiumFeedbackUrl'
 const popupKey = 'osmiumFeedbackPopupUrl'
 const authHosts = new Set<string>([
@@ -42,6 +43,7 @@ export class FeedbackWebView {
   private static address = ''
   private static ticket = ''
   private static target = 'report'
+  private static language = ''
   private static payload?: Uint8Array
   private static generation = 0
   private static saving = false
@@ -107,7 +109,7 @@ export class FeedbackWebView {
     }
   }
 
-  static open(ticket: string, target: string, payload: Uint8Array): Promise<boolean> {
+  static open(ticket: string, target: string, payload: Uint8Array, language: string, title: string): Promise<boolean> {
     if (FeedbackWebView.pending || payload.length > 10000000 ||
       (target !== 'report' && target !== 'mine' && target !== 'suggest') ||
       (target === 'suggest' && payload.length > 0) ||
@@ -117,10 +119,12 @@ export class FeedbackWebView {
     FeedbackWebView.generation++
     FeedbackWebView.ticket = ticket
     FeedbackWebView.target = target
+    FeedbackWebView.language = /^[a-z]{2}-[A-Z]{2}$/.test(language) ? language : ''
     FeedbackWebView.payload = payload
     return new Promise<boolean>((resolve) => {
       FeedbackWebView.pending = resolve
       AppStorage.setOrCreate('osmiumFeedbackSuggest', target === 'suggest')
+      AppStorage.setOrCreate('osmiumFeedbackTitle', title || '')
       AppStorage.setOrCreate(key, entryUrl)
     })
   }
@@ -154,8 +158,15 @@ export class FeedbackWebView {
         .catch(() => '')
       return
     }
-    if (address !== entryUrl || !FeedbackWebView.payload) return
+    if (address !== entryUrl && address !== manualUrl) return
     const generation = FeedbackWebView.generation
+    if (FeedbackWebView.language) {
+      const pageGuard = address === entryUrl ? guard : manualGuard
+      await controller.runJavaScript(pageGuard + "void window.osmiumFeedbackLanguage?.(" +
+        JSON.stringify(FeedbackWebView.language) + ");").catch(() => '')
+    }
+    if (generation !== FeedbackWebView.generation || controller !== FeedbackWebView.controller ||
+      address !== entryUrl || FeedbackWebView.address !== entryUrl || !FeedbackWebView.payload) return
     const payload = FeedbackWebView.payload
     const ticket = FeedbackWebView.ticket
     const target = FeedbackWebView.target
@@ -195,18 +206,23 @@ export class FeedbackWebView {
 
   static closePopup(): void {
     AppStorage.setOrCreate(popupKey, '')
-    FeedbackWebView.controller?.runJavaScript("window.dispatchEvent(new Event('osmium-feedback-auth-closed'));").catch(() => {})
+    if (FeedbackWebView.pending && FeedbackWebView.address === manualUrl) {
+      FeedbackWebView.controller?.runJavaScript(manualGuard +
+        "window.dispatchEvent(new Event('osmium-feedback-auth-closed'));").catch(() => {})
+    }
   }
 
   static close(ok: boolean = true): void {
     FeedbackWebView.generation++
     FeedbackWebView.address = ''
     FeedbackWebView.controller = undefined
+    FeedbackWebView.language = ''
     FeedbackWebView.ticket = ''
     FeedbackWebView.payload = undefined
     AppStorage.setOrCreate(popupKey, '')
     AppStorage.setOrCreate(key, '')
     AppStorage.setOrCreate('osmiumFeedbackSuggest', false)
+    AppStorage.setOrCreate('osmiumFeedbackTitle', '')
     const complete = FeedbackWebView.pending
     FeedbackWebView.pending = undefined
     complete?.(ok)

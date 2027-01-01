@@ -203,12 +203,13 @@ export class OsmiumBridge {
       case 'exportFile': return this.files.exportFile(call.argument('path') as string)
       case 'shareSessionDebugLog': return this.files.exportLog(call.argument('name') as string)
       case 'compressAvatar': return this.files.avatar(call.argument('bytes') as Uint8Array)
-      case 'verify': return Verification.show(call.argument('url') as string)
+      case 'verify': return Verification.show(call.argument('url') as string, call.argument('title') as string)
       case 'dismissVerification': Verification.close(false); return null
       case 'openAgreementWebView': return AgreementWebView.open(call.argument('url') as string,
         call.argument('title') as string)
       case 'openFeedbackWebView': return FeedbackWebView.open(call.argument('ticket') as string,
-        call.argument('target') as string, call.argument('payload') as Uint8Array)
+        call.argument('target') as string, call.argument('payload') as Uint8Array,
+        call.argument('language') as string, call.argument('title') as string)
       case 'closeFeedbackWebView': FeedbackWebView.close(); return null
       case 'scanQr': {
         const options: scanBarcode.ScanOptions = {

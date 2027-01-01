@@ -1232,7 +1232,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final theme = MiuixTheme.of(context);
     final colors = theme.colors;
     final isDark = theme.brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final pad = MediaQuery.paddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final brandColor = OsmiumColors.brand(isDark);
@@ -1586,9 +1585,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         },
                                         child: Text(
                                           _isRegister
-                                              ? (isZh
-                                                    ? '已有账号？去登录'
-                                                    : context.l10n.signIn3)
+                                              ? context.l10n.uiSigninExisting
                                               : context.l10n.signUp,
                                           style: TextStyle(
                                             fontFamily: OsmiumTheme.fontFamily,
@@ -1669,9 +1666,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     const SizedBox(height: 16),
                                   ],
                                   Text(
-                                    isZh
-                                        ? '登录 Osmium 账号\n同步我的设备与远控配置'
-                                        : 'Sign in with your Osmium account\nto sync devices and preferences',
+                                    context.l10n.uiSyncLoginIntro,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontFamily: OsmiumTheme.fontFamily,

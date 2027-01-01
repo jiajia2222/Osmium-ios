@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">छोटी विंडो खिसकाएँ</string>
+    <string name="remote_float_size">छोटी विंडो का आकार बदलें</string>
+    <string name="remote_float_restore">फ़ुल स्क्रीन रिमोट कंट्रोल पर लौटें</string>
+</resources>

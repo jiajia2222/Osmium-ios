@@ -76,7 +76,7 @@ class _AboutPageState extends State<AboutPage> {
     final strings = context.l10n;
     try {
       final reference = await ErrorReference.load(
-        Localizations.localeOf(context).languageCode,
+        Localizations.localeOf(context).toLanguageTag(),
         rootBundle.loadString,
       );
       if (!mounted) return;

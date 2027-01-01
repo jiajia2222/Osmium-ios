@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:osmium_network/client_locale.dart';
 import 'package:osmium_network/crash_reports.dart';
 
 import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
@@ -102,16 +103,6 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
     };
   }
 
-  /// `null` hands locale resolution to Flutter, which follows the system
-  /// language and falls back to English for unsupported locales.
-  Locale? _resolveLocale(AppLanguage pref) {
-    return switch (pref) {
-      AppLanguage.system => null,
-      AppLanguage.zh => const Locale('zh'),
-      AppLanguage.en => const Locale('en'),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final pref = ref.watch(
@@ -139,9 +130,10 @@ class _OsmiumAppState extends ConsumerState<OsmiumApp> {
       navigatorObservers: [_crashObserver],
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
-      locale: _resolveLocale(language),
+      locale: language == AppLanguage.system ? null : language.resolve(),
+      localeListResolutionCallback: (locales, _) => language.resolve(locales),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+      supportedLocales: ClientLocale.supported,
       themeMode: themeMode,
       theme: ThemeData(
         useMaterial3: true,

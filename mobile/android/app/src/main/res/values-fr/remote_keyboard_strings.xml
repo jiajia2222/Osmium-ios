@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Raccourcis du clavier physique dans Osmium</string>
+    <string name="remote_keyboard_accessibility_description">Lorsque l’écran distant est actif, les raccourcis du clavier physique sont envoyés à l’ordinateur distant. Si vous quittez la session ou utilisez la méthode de saisie du téléphone, celui-ci traite les touches.</string>
+</resources>

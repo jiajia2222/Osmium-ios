@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Controllo remoto Osmium"
+    },
+    {
+      "name": "microphone",
+      "value": "Invia l’audio al dispositivo controllato solo quando attivi l’inoltro del microfono."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "Leggi il contenuto degli appunti quando ne attivi la sincronizzazione."
+    },
+    {
+      "name": "remote_session",
+      "value": "Controllo remoto attivo"
+    },
+    {
+      "name": "end_session",
+      "value": "Disconnetti"
+    },
+    {
+      "name": "open_app",
+      "value": "Apri app"
+    },
+    {
+      "name": "captcha_title",
+      "value": "Verifica di sicurezza"
+    },
+    {
+      "name": "feedback_title",
+      "value": "Forum di feedback"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "Suggerisci una funzionalità"
+    }
+  ]
+}

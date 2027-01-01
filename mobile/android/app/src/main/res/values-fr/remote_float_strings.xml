@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Déplacer la mini-fenêtre</string>
+    <string name="remote_float_size">Redimensionner la mini-fenêtre</string>
+    <string name="remote_float_restore">Revenir au contrôle à distance en plein écran</string>
+</resources>

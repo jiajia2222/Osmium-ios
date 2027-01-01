@@ -371,19 +371,17 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
 
   void _hotSwitch(TouchLayoutPreset preset) {
     if (widget.syncBusy) return;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     OsmiumHaptics.confirm();
     widget.onSelectPreset(preset.id);
     showMiuixToast(
       context,
-      isZh ? '已切换：${preset.name}' : 'Switched to ${preset.name}',
+      context.l10n.uiSwitchedLayout(preset.name),
     );
     widget.onClose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pad = MediaQuery.paddingOf(context);
     final size = MediaQuery.sizeOf(context);
@@ -451,7 +449,7 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                             ),
                           ),
                           Text(
-                            isZh ? '操控方案' : 'Control Schemes',
+                            context.l10n.uiLayouts,
                             style: TextStyle(
                               fontFamily: OsmiumTheme.fontFamily,
                               fontSize: 18.5,
@@ -491,7 +489,7 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _SchemeTextTab(
-                              label: isZh ? '官方方案' : 'Built-in',
+                              label: context.l10n.uiBuiltIn,
                               selected: _tabIndex == 0 && !_searching,
                               onTap: () {
                                 OsmiumHaptics.selection();
@@ -505,7 +503,7 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                             ),
                             const SizedBox(width: 24),
                             _SchemeTextTab(
-                              label: isZh ? '我的方案' : 'My Schemes',
+                              label: context.l10n.uiMine,
                               selected: _tabIndex == 1 && !_searching,
                               onTap: () {
                                 OsmiumHaptics.selection();
@@ -524,7 +522,7 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                           children: [
                             _HeaderPillButton(
                               icon: Icons.search_rounded,
-                              label: isZh ? '搜索' : 'Search',
+                              label: context.l10n.uiSearch,
                               primary: false,
                               active: _searching,
                               onTap: _toggleSearch,
@@ -532,14 +530,14 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                             const SizedBox(width: 10),
                             _HeaderPillButton(
                               icon: Icons.download_rounded,
-                              label: isZh ? '导入' : 'Import',
+                              label: context.l10n.uiImportLayout,
                               primary: true,
                               onTap: _chooseImport,
                             ),
                             const SizedBox(width: 10),
                             _HeaderPillButton(
                               icon: Icons.add_rounded,
-                              label: isZh ? '新建' : 'New',
+                              label: context.l10n.uiNewLayout,
                               primary: true,
                               onTap: _createPreset,
                             ),
@@ -560,7 +558,7 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                       OsmiumTextField(
                         controller: _searchCtrl,
                         focusNode: _searchFocus,
-                        hintText: isZh ? '搜索方案名称' : 'Search schemes',
+                        hintText: context.l10n.uiLayoutSearch,
                         cornerRadius: 12,
                         insideMargin: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -605,10 +603,8 @@ class _TouchSchemePickerOverlayState extends State<TouchSchemePickerOverlay>
                             const SizedBox(height: 10),
                             Text(
                               _searching
-                                  ? (isZh ? '未找到匹配的方案' : 'No matching schemes')
-                                  : (isZh
-                                        ? '暂无自定义方案，点击右上角「新建」或「导入」'
-                                        : 'No custom schemes yet'),
+                                  ? context.l10n.uiNoMatch
+                                  : context.l10n.uiEmptyLayouts,
                               style: TextStyle(
                                 fontFamily: OsmiumTheme.fontFamily,
                                 fontSize: 14,

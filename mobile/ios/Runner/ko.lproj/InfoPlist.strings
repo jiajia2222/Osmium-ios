@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "이 기기에서 Osmium 하드웨어 키를 만들거나 사용할 때 Face ID로 인증합니다.";
+"NSCameraUsageDescription" = "Osmium 로그인 또는 연결용 QR 코드를 스캔합니다.";
+"NSLocalNetworkUsageDescription" = "같은 로컬 네트워크에 있는 PC에 원격 제어로 연결합니다.";
+"NSMicrophoneUsageDescription" = "마이크 전달을 켜면 원격 PC로 소리를 보냅니다.";
+"NSPhotoLibraryUsageDescription" = "QR 코드 인식, 프로필 사진 변경, 배경 설정 또는 파일 전송에 사용할 사진을 선택합니다.";

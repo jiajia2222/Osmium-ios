@@ -224,7 +224,6 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
 
   void _openHistorySheet(AppController app) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     OsmiumHaptics.selection();
     showMiuixModalSheet<void>(
       context: context,
@@ -235,7 +234,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
             padding: const EdgeInsets.symmetric(vertical: 36),
             child: Center(
               child: Text(
-                isZh ? '暂无最近连接记录' : 'No recent connections yet',
+                context.l10n.uiRecentEmpty,
                 style: TextStyle(
                   fontFamily: OsmiumTheme.fontFamily,
                   fontSize: 14,
@@ -289,7 +288,6 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
       _interrupted = SessionHint.previous(scope);
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final topPad = MediaQuery.paddingOf(context).top;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final scrollBottom = keyboardInset > 0 ? 20.0 : widget.bottomInset + 24;
@@ -337,7 +335,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        isZh ? '远控伙伴设备' : 'Control a partner device',
+                        context.l10n.uiPartnerConnect,
                         style: TextStyle(
                           fontFamily: OsmiumTheme.fontFamily,
                           fontSize: 17.5,
@@ -347,9 +345,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        isZh
-                            ? '通过其他设备的【设备ID】及【访问密码】启动远程控制'
-                            : 'Enter another device\'s ID and access code to start remote control.',
+                        context.l10n.uiPartnerIntro,
                         style: TextStyle(
                           fontFamily: OsmiumTheme.fontFamily,
                           fontSize: 13.5,
@@ -361,7 +357,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                       Row(
                         children: [
                           Text(
-                            isZh ? '伙伴的设备ID' : context.l10n.str9DigitDeviceCode,
+                            context.l10n.uiPartnerId,
                             style: TextStyle(
                               fontFamily: OsmiumTheme.fontFamily,
                               fontSize: 14,
@@ -410,9 +406,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                     border: InputBorder.none,
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
-                                    hintText: isZh
-                                        ? '请输入设备ID'
-                                        : context.l10n.str9DigitDeviceCode,
+                                    hintText: context.l10n.uiEnterPartnerId,
                                     hintStyle: TextStyle(
                                       fontFamily: OsmiumTheme.fontFamily,
                                       fontSize: 15.5,
@@ -457,9 +451,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                           (ready && !sameAccount)) ...[
                         const SizedBox(height: 14),
                         Text(
-                          isZh
-                              ? '访问密码（选填，同账号设备免密）'
-                              : context.l10n.accessPassword,
+                          context.l10n.uiAccessOptional,
                           style: TextStyle(
                             fontFamily: OsmiumTheme.fontFamily,
                             fontSize: 13.5,
@@ -496,9 +488,7 @@ class _ConnectTabState extends ConsumerState<ConnectTab> {
                                     border: InputBorder.none,
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
-                                    hintText: isZh
-                                        ? '请输入访问密码'
-                                        : context.l10n.accessPassword,
+                                    hintText: context.l10n.uiEnterAccess,
                                     hintStyle: TextStyle(
                                       fontFamily: OsmiumTheme.fontFamily,
                                       fontSize: 15,

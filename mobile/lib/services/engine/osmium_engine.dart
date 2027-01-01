@@ -855,6 +855,37 @@ class OsmiumEngine {
 
   Pointer<Uint8>? _touchBuf;
 
+  void sendPen(
+    Pointer<Void>? session, {
+    required int seq,
+    required int stroke,
+    required List<PenSample> samples,
+  }) {
+    final send = _bindings?.sendPen;
+    if (send == null || session == null || session == nullptr) return;
+    const size = PenSample.byteSize;
+    const capacity = PenSample.maxPerPacket * size;
+    final count = math.min(samples.length, PenSample.maxPerPacket);
+    final buf = _penBuf ??= calloc<Uint8>(capacity);
+    final data = ByteData.sublistView(buf.asTypedList(capacity));
+    for (var i = 0; i < count; i++) {
+      final sample = samples[i];
+      final o = i * size;
+      data
+        ..setUint8(o, sample.phase.index + 1)
+        ..setUint8(o + 1, (sample.eraser ? 1 : 0) | (sample.barrel ? 2 : 0))
+        ..setUint16(o + 2, sample.pressure, Endian.little)
+        ..setFloat32(o + 4, sample.x, Endian.little)
+        ..setFloat32(o + 8, sample.y, Endian.little)
+        ..setInt8(o + 12, sample.tiltX)
+        ..setInt8(o + 13, sample.tiltY)
+        ..setUint16(o + 14, 0, Endian.little);
+    }
+    send(session, seq & 0xFFFF, stroke & 0xFF, buf, count);
+  }
+
+  Pointer<Uint8>? _penBuf;
+
   void sendKey(
     Pointer<Void>? session, {
     required int vk,

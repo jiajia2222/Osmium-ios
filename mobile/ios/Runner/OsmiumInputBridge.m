@@ -3,10 +3,81 @@
 #import <CoreHaptics/CoreHaptics.h>
 #import <GameController/GameController.h>
 #import <QuartzCore/CADisplayLink.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 #include <math.h>
 
-@interface OsmiumViewController ()
+@interface OsmiumViewController () <UIPencilInteractionDelegate>
 @property (nonatomic) BOOL requestsPointerLock;
+@end
+
+static NSNotificationName const OsmiumPencilNotification = @"OsmiumPencil";
+static NSNotificationName const OsmiumPencilHoverNotification = @"OsmiumPencilHover";
+static NSNotificationName const OsmiumPencilGestureNotification = @"OsmiumPencilGesture";
+
+/// Reads every sample Apple Pencil takes, which Flutter reduces to one a frame.
+/// It only watches: the touches still reach Flutter, which decides what they mean.
+@interface OsmiumPencilSampler : UIGestureRecognizer
+@end
+
+@implementation OsmiumPencilSampler {
+    BOOL _forceKnown;
+}
+
+- (instancetype)init {
+    self = [super initWithTarget:nil action:nil];
+    if (self) {
+        self.allowedTouchTypes = @[@(UITouchTypePencil)];
+        self.cancelsTouchesInView = NO;
+        self.delaysTouchesEnded = NO;
+    }
+    return self;
+}
+
+- (void)report:(UITouch *)touch event:(UIEvent *)event began:(BOOL)began {
+    NSMutableData *samples = [NSMutableData data];
+    for (UITouch *sample in [event coalescedTouchesForTouch:touch] ?: @[touch]) {
+        // iPadOS notices the lift up to three frames late and ends the stroke where
+        // the pen has got to in the air.
+        if (touch.phase == UITouchPhaseEnded && sample.force <= 0) continue;
+        // The force follows the position by some 30 ms. Until the first real value
+        // arrives, iPadOS fills in a constant.
+        if (!(sample.estimatedPropertiesExpectingUpdates & UITouchPropertyForce)) _forceKnown = YES;
+        CGPoint at = [sample preciseLocationInView:self.view];
+        double values[] = {
+            sample.timestamp * 1e6, at.x, at.y,
+            _forceKnown && sample.maximumPossibleForce > 0 ? sample.force / sample.maximumPossibleForce : -1,
+            sample.altitudeAngle, [sample azimuthAngleInView:self.view],
+        };
+        [samples appendBytes:values length:sizeof(values)];
+    }
+    if (!samples.length) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:OsmiumPencilNotification object:self
+        userInfo:@{@"began": @(began), @"samples": [FlutterStandardTypedData typedDataWithFloat64:samples]}];
+}
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    _forceKnown = NO;
+    [self report:touches.anyObject event:event began:YES];
+}
+
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    [self report:touches.anyObject event:event began:NO];
+}
+
+- (void)touchesEstimatedPropertiesUpdated:(NSSet<UITouch *> *)touches {
+    for (UITouch *touch in touches) {
+        if (!(touch.estimatedPropertiesExpectingUpdates & UITouchPropertyForce)) _forceKnown = YES;
+    }
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    [self report:touches.anyObject event:event began:NO];
+    self.state = UIGestureRecognizerStateFailed;
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    self.state = UIGestureRecognizerStateFailed;
+}
 @end
 
 static NSNotificationName const OsmiumTrackpadContactNotification = @"OsmiumTrackpadContact";
@@ -19,6 +90,47 @@ static NSNotificationName const OsmiumTrackpadContactNotification = @"OsmiumTrac
     [super viewDidLoad];
     [self.view addGestureRecognizer:[[UIHoverGestureRecognizer alloc]
         initWithTarget:self action:@selector(trackpadHover:)]];
+    [self.view addGestureRecognizer:[OsmiumPencilSampler new]];
+    UIHoverGestureRecognizer *pencilHover = [[UIHoverGestureRecognizer alloc]
+        initWithTarget:self action:@selector(pencilHover:)];
+    pencilHover.allowedTouchTypes = @[@(UITouchTypePencil)];
+    [self.view addGestureRecognizer:pencilHover];
+    UIPencilInteraction *pencilGestures = [UIPencilInteraction new];
+    pencilGestures.delegate = self;
+    [self.view addInteraction:pencilGestures];
+}
+
+// Apps are to honor the choice to turn these off in Settings.
+- (void)pencilInteractionDidTap:(UIPencilInteraction *)interaction {
+    if (UIPencilInteraction.preferredTapAction == UIPencilPreferredActionIgnore) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:OsmiumPencilGestureNotification object:self
+        userInfo:@{@"squeeze": @NO}];
+}
+
+- (void)pencilInteraction:(UIPencilInteraction *)interaction
+         didReceiveTap:(UIPencilInteractionTap *)tap API_AVAILABLE(ios(17.5)) {
+    [self pencilInteractionDidTap:interaction];
+}
+
+- (void)pencilInteraction:(UIPencilInteraction *)interaction
+    didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze API_AVAILABLE(ios(17.5)) {
+    // The tip drifts while the fingers press and let go.
+    if (squeeze.phase != UIPencilInteractionPhaseBegan ||
+        UIPencilInteraction.preferredSqueezeAction == UIPencilPreferredActionIgnore) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:OsmiumPencilGestureNotification object:self
+        userInfo:@{@"squeeze": @YES}];
+}
+
+// Flutter reports a hovering Apple Pencil as a mouse and leaves out how it leans.
+- (void)pencilHover:(UIHoverGestureRecognizer *)hover {
+    BOOL near = hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged;
+    double altitude = M_PI_2, azimuth = 0;
+    if (@available(iOS 16.4, *)) {
+        altitude = hover.altitudeAngle;
+        azimuth = [hover azimuthAngleInView:self.view];
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:OsmiumPencilHoverNotification object:self
+        userInfo:@{@"near": @(near), @"altitude": @(altitude), @"azimuth": @(azimuth)}];
 }
 
 // While a finger rests on the trackpad, iPadOS keeps repeating the pointer's
@@ -72,10 +184,34 @@ static NSNotificationName const OsmiumTrackpadContactNotification = @"OsmiumTrac
         }
         [center addObserver:self selector:@selector(trackpadContactChanged:)
                       name:OsmiumTrackpadContactNotification object:nil];
+        [center addObserver:self selector:@selector(pencilMoved:) name:OsmiumPencilNotification object:nil];
+        [center addObserver:self selector:@selector(pencilHovered:) name:OsmiumPencilHoverNotification object:nil];
+        [center addObserver:self selector:@selector(pencilGestured:) name:OsmiumPencilGestureNotification object:nil];
         [center addObserver:self selector:@selector(pointerLockChanged:)
                       name:UIPointerLockStateDidChangeNotification object:nil];
     }
     return self;
+}
+
+- (void)pencilHovered:(NSNotification *)notification {
+    if (_eventSink && _foreground) {
+        _eventSink(@{@"kind": @"pencil_hover", @"near": notification.userInfo[@"near"],
+                       @"altitude": notification.userInfo[@"altitude"],
+                       @"azimuth": notification.userInfo[@"azimuth"]});
+    }
+}
+
+- (void)pencilGestured:(NSNotification *)notification {
+    if (_eventSink && _foreground) {
+        _eventSink(@{@"kind": @"pencil_gesture", @"squeeze": notification.userInfo[@"squeeze"]});
+    }
+}
+
+- (void)pencilMoved:(NSNotification *)notification {
+    if (_eventSink && _foreground) {
+        _eventSink(@{@"kind": @"pencil", @"began": notification.userInfo[@"began"],
+                       @"samples": notification.userInfo[@"samples"]});
+    }
 }
 
 - (void)dealloc {

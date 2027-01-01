@@ -98,7 +98,11 @@
   "serverPlanTcpPing": "TCPing",
   "serverPlanPing": "Ping",
   "serverPlanEdgeRegion": "CDN接入地区",
-  "serverPlanMetricUnavailable": "不可用",
+  "serverPlanEdgeCandidate": "CDN候选节点",
+  "serverPlanEdgeIndirect": "当前线路未提供公网节点地址",
+  "serverPlanEdgeUnverified": "未能验证CDN节点，请重试",
+  "serverPlanPingNoReply": "无应答",
+  "serverPlanMetricUnavailable": "未测得",
   "serverPlanResponse": "API响应",
   "serverPlanChecking": "正在比较线路",
   "serverPlanCheckingShort": "连接中",
@@ -470,8 +474,6 @@
   "actionCopy": "复制",
   "settingsLanguage": "语言",
   "languageSystem": "跟随系统",
-  "languageChinese": "简体中文",
-  "languageEnglish": "English",
   "serverUnreachableTitle": "无法连接服务器",
   "touchLayoutTitle": "触屏键位",
   "showButtons": "显示按键",
@@ -524,7 +526,7 @@
   "muted": "静音",
   "lookSpeed": "滑动速度",
   "lookSensitivity": "滑动灵敏度",
-  "sprintShift": "摇杆叠加 Shift",
+  "sprintShift": "摇杆叠加Shift",
   "stickAsWheel": "摇杆作滚轮",
   "tapAsTouch": "触摸模式",
   "tapAsMouse": "鼠标模式",
@@ -600,8 +602,8 @@
   "decline": "拒绝",
   "useAsExtendedDisplay": "确认作为扩展屏",
   "aNewVersionIsAvailable": "有新版本可用。",
-  "downloadIpa": "下载 IPA",
-  "downloadApk": "下载 APK",
+  "downloadIpa": "下载IPA",
+  "downloadApk": "下载APK",
   "downloadHap": "下载HAP",
   "exportReceivedFile": "导出接收的文件",
   "noReceivedFiles": "暂无接收的文件",
@@ -635,7 +637,7 @@
   "closeCountdown": "关闭（{seconds}s）",
   "updateAvailableTitle": "Osmium {version} 已发布",
   "confirmSignInCountdown": "确认登录（{seconds}s）",
-  "extendedDisplayInviteBody": "{device}请求将本设备作为 Windows 无线扩展显示器。\n\n屏幕规格：{width} × {height} @ {refreshRate}Hz\n退出连接后，该虚拟显示器将自动从电脑移除。",
+  "extendedDisplayInviteBody": "{device}请求将本设备作为Windows无线扩展显示器。\n\n屏幕规格：{width} × {height} @ {refreshRate}Hz\n退出连接后，该虚拟显示器将自动从电脑移除。",
   "extDisplayPresetNative": "原生",
   "extDisplayPresetComfortable": "舒适缩放",
   "extDisplayPreset1080p": "1080P",
@@ -651,7 +653,22 @@
   "extDisplayReconnecting": "正在切换副屏规格...",
   "extDisplayLaunchTitle": "无线扩展显示器",
   "extDisplayLaunchBody": "将本设备作为 {device} 的无线扩展显示器。\n\n输出规格：{width} × {height} @ {refreshRate}Hz",
-  "@extDisplayLaunchBody": {"placeholders":{"device":{"type":"String"},"width":{"type":"int"},"height":{"type":"int"},"refreshRate":{"type":"int"}}},
+  "@extDisplayLaunchBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "refreshRate": {
+        "type": "int"
+      }
+    }
+  },
   "extDisplayConnectNow": "立即连接",
   "extDisplaySpecSummary": "虚拟副屏",
   "restart": "重启",
@@ -717,11 +734,15 @@
   "windowsFpsLimitNotice": "串流帧率设为{requested}帧/秒，超过被控Windows端的{limit}帧/秒上限。",
   "@windowsFpsLimitNotice": {
     "placeholders": {
-      "requested": {"type": "int"},
-      "limit": {"type": "int"}
+      "requested": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
     }
   },
-  "unlock500MbpsCap": "解锁 500M 上限",
+  "unlock500MbpsCap": "解锁 500M上限",
   "bitrate": "码率",
   "off": "关",
   "compact": "简",
@@ -771,7 +792,7 @@
   "noRulesYetAddOneToForwardALocalPortToAnAddressOn": "还没有规则。新增一条后，本机的端口会被转发到被控端的地址。",
   "localPortMustBeBetween1And65535": "本机端口需在 1-65535 之间",
   "targetPortMustBeBetween1And65535": "目标端口需在 1-65535 之间",
-  "targetAddressIsnTAValidIpOrHostname": "目标地址不是有效的 IP 或域名",
+  "targetAddressIsnTAValidIpOrHostname": "目标地址不是有效的IP或域名",
   "newPortMapping": "新增端口映射",
   "editPortMapping": "编辑端口映射",
   "localPort": "本机端口",
@@ -924,7 +945,7 @@
   "completeProviderAuthInBrowser": "请在浏览器中完成{provider}登录授权，完成后将自动返回Osmium。",
   "receiveEmailAt": "接收邮箱：{email}",
   "codeSentTo": "请输入{email}对应的6位验证码。",
-  "thisServerHasnTPublishedAnIosBuildYet": "当前服务器暂未发布 iOS 版本",
+  "thisServerHasnTPublishedAnIosBuildYet": "当前服务器暂未发布iOS版本",
   "checkFailedPleaseTryAgain": "检查失败，请重试",
   "youReOnTheLatestVersion": "已是最新版本",
   "couldnTStartLinkingPleaseTryAgain": "发起绑定失败，请重试",
@@ -994,7 +1015,7 @@
   "ipv6Direct": "IPv6直连",
   "ipv6DirectHint": "双方都开启后，新连接才可使用IPv6直连。默认使用IPv4 P2P，局域网始终使用IPv4。",
   "conservativePunching": "保守打洞模式",
-  "turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe": "路由器易断流或卡顿时开启，降低 P2P 探测并发",
+  "turnOnWhenTheRouterDropsOrStuttersLowersP2pProbe": "路由器易断流或卡顿时开启，降低P2P探测并发",
   "clipboardSync": "剪贴板同步",
   "serverAddress": "服务器地址",
   "showControllerOnlyDevices": "显示仅主控设备",
@@ -1013,9 +1034,21 @@
   "networkOsdMedium": "中",
   "networkOsdLarge": "大",
   "networkOsdBitrate": "码率{value} Mbps",
-  "@networkOsdBitrate": {"placeholders": {"value": {"type": "String"}}},
+  "@networkOsdBitrate": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "networkOsdLoss": "丢包{value}%",
-  "@networkOsdLoss": {"placeholders": {"value": {"type": "String"}}},
+  "@networkOsdLoss": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "viewDetailedStats": "查看详细统计",
   "statNetworkLatency": "网络延时",
   "statFrameLatency": "帧延时",
@@ -1036,12 +1069,18 @@
   "statColorFormat": "色彩格式",
   "statDecoder": "解码方式",
   "statHardwareDecode": "硬件解码",
-  "statRouteLanDirect": "UDP 局域网直连",
+  "statRouteLanDirect": "UDP局域网直连",
   "statRouteIpv6Direct": "UDP IPv6 直连",
-  "statRouteP2pDirect": "UDP P2P 直连",
+  "statRouteP2pDirect": "UDP P2P直连",
   "statRouteRelay": "云端中继",
   "statRouteRelayWithLocation": "云端中继 ({location})",
-  "@statRouteRelayWithLocation": {"placeholders": {"location": {"type": "String"}}},
+  "@statRouteRelayWithLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "compact2": "精简",
   "standard2": "标准",
   "detailed2": "详细",
@@ -1193,7 +1232,7 @@
   "thisSignInMethodIsnTAvailableYetTryAgainLaterOrS": "暂不支持该登录方式，请稍后再试或使用邮箱登录",
   "youVeReachedTheLoginKeyLimit10": "登录密钥数量已达上限（最多10个）",
   "thisAppVersionIsNoLongerSupportedUpdateToTheLate": "当前客户端版本已停用，请更新到最新版本",
-  "deviceIdConflictPleaseTryAgain": "设备 ID 发生冲突，请重试",
+  "deviceIdConflictPleaseTryAgain": "设备ID发生冲突，请重试",
   "yourSessionExpiredPleaseSignInAgain": "登录状态已失效，请重新登录",
   "verificationFailed": "验证失败",
   "canTReachTheAccountServiceCheckYourNetworkAndTry": "无法连接到账号服务，请检查网络后重试",
@@ -1246,7 +1285,7 @@
   "thePcDoesnTHaveTheVirtualExtendedDisplayDriverYe": "电脑端尚未安装虚拟扩展显示器驱动，请在电脑端安装后重试",
   "thePcCouldnTCreateTheVirtualExtendedDisplayPleas": "电脑端创建虚拟扩展显示器失败，请重试",
   "wirelessExtendedDisplayOnlyWorksBetweenDevicesOn": "无线扩展显示器仅支持同一账号下的设备使用",
-  "theTargetDeviceDoesnTSupportWirelessExtendedDisp": "目标设备不支持无线扩展显示器功能（仅支持 Windows 电脑）",
+  "theTargetDeviceDoesnTSupportWirelessExtendedDisp": "目标设备不支持无线扩展显示器功能（仅支持Windows电脑）",
   "thePcCouldnTStartExtendedScreenStreaming": "电脑端启动扩展屏幕串流失败",
   "theHostDeclinedTheConnection": "目标主机拒绝连接",
   "failedToLoadTheNativeEngineLibraryOnlyAndroidDev": "无法加载远控组件。请重新打开Osmium后再试。",
@@ -1309,7 +1348,7 @@
   "directRetry": "直连通道重试中（第{attempt}/{max}次）…",
   "relayQueue": "中继满载，排队第 {position} 位，共 {total} 人",
   "connectionError": "连接异常: {error}",
-  "savedFilesToOsmiumFolder": "已保存 {count} 个文件到「文件」中的 OsmiumReceived",
+  "savedFilesToOsmiumFolder": "已保存 {count} 个文件到「文件」中的OsmiumReceived",
   "receivedFiles": "已接收{count}个文件",
   "codecHardwareUnavailable": "被控端不支持或无法启动 {codec} 硬件编码，请切换编码格式或改用自动编码",
   "codecModeUnsupported": "被控端不支持当前 {codec} 编码模式",
@@ -1380,7 +1419,13 @@
   "touchEditorDiscard": "放弃未保存的修改？",
   "touchEditorDiscardAction": "放弃修改",
   "touchEditorNameLength": "请输入1至{max}个字符。",
-  "@touchEditorNameLength": {"placeholders":{"max":{"type":"int"}}},
+  "@touchEditorNameLength": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "touchToolbarMove": "拖动工具栏",
   "touchToolbarExpand": "展开工具栏",
   "touchToolbarCollapse": "收起工具栏",
@@ -1429,10 +1474,31 @@
   "layoutExchangeAllGames": "全部游戏",
   "layoutExchangeSearch": "搜索名称或ID",
   "layoutExchangeIdentifier": "模板ID-{id}",
-  "@layoutExchangeIdentifier": {"placeholders":{"id":{"type":"String"}}},
+  "@layoutExchangeIdentifier": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "layoutExchangeEngagement": "{uses}人使用 - {shares}人接收分享",
-  "@layoutExchangeEngagement": {"placeholders":{"uses":{"type":"int"},"shares":{"type":"int"}}},
-  "@touchLayoutsCount": {"placeholders":{"count":{"type":"int"}}},
+  "@layoutExchangeEngagement": {
+    "placeholders": {
+      "uses": {
+        "type": "int"
+      },
+      "shares": {
+        "type": "int"
+      }
+    }
+  },
+  "@touchLayoutsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@portMappingSummary": {
     "placeholders": {
       "localPort": {
@@ -1572,7 +1638,13 @@
   "avatarReviewRejectedBody": "你提交的头像未通过审核，原头像已保留。请选择符合社区规范的清晰静态图片，在账户设置中重新上传。",
   "layoutShareMessageTitle": "收到新的键位方案",
   "layoutShareMessageBody": "对方向你分享了键位方案“{name}”。",
-  "@layoutShareMessageBody": {"placeholders":{"name":{"type":"String"}}},
+  "@layoutShareMessageBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "layoutShareGuide": "打开我的-键位工坊-收件箱，选择该方案，检查按键后点击确认接收。分享自发送起30天内有效。",
   "layoutShareAccepted": "你已接收这份方案，可在我的方案中查看。",
   "layoutShareSender": "分享者",
@@ -1644,5 +1716,71 @@
   "lanStorage": "无法读取或保存本机配对信息。",
   "lanMedia": "无法建立加密局域网媒体连接。",
   "lanTimeout": "局域网连接超时，请重试。",
-  "vpnConnectionWarning": "VPN已开启，可能影响P2P直连和中转的速度与稳定性。建议在远控期间临时关闭VPN。"
+  "vpnConnectionWarning": "VPN已开启，可能影响P2P直连和中转的速度与稳定性。建议在远控期间临时关闭VPN。",
+  "uiSigninExisting": "已有账号？去登录",
+  "uiSyncLoginIntro": "登录Osmium账号\n同步设备与远控设置",
+  "uiRecentEmpty": "暂无最近连接记录",
+  "uiPartnerConnect": "控制伙伴设备",
+  "uiPartnerIntro": "输入对方的设备ID和访问密码，开始远程控制。",
+  "uiPartnerId": "伙伴设备ID",
+  "uiEnterPartnerId": "请输入设备ID",
+  "uiAccessOptional": "访问密码（选填，同账号设备免密）",
+  "uiEnterAccess": "请输入访问密码",
+  "uiAvailableHosts": "可控设备",
+  "uiMissingDevice": "设备不存在或已移除",
+  "uiAccessDesktop": "进入桌面",
+  "uiHostUnsupported": "该设备不支持被控",
+  "uiDesktopOnly": "手机和网页端不能作为被控端。请选择一台电脑。",
+  "uiHostDisabled": "该设备不允许被控",
+  "uiHostPermission": "请在目标设备的Osmium中打开“设置”-“安全”，允许远程控制。",
+  "uiDeviceUnavailable": "目标设备当前离线",
+  "uiWakeHint": "请确认目标电脑已开机并登录Osmium，或选择“远程开机”唤醒设备。",
+  "uiExtendDisplay": "扩展屏",
+  "uiDeviceCode": "设备码",
+  "uiViewMode": "观看模式",
+  "uiCopyCode": "复制设备ID",
+  "uiRemoveDevice": "确定将“{name}”从账号设备列表中移除吗？",
+  "uiMoreTools": "更多工具",
+  "uiMyAccount": "我的账号",
+  "uiNotSignedIn": "尚未登录账号",
+  "uiLoginOsmium": "登录Osmium",
+  "uiSignInSync": "登录后同步设备",
+  "uiLayoutWorkshop": "键位工坊",
+  "uiManage": "管理",
+  "uiChangeName": "修改名称",
+  "uiAccountSecurity": "账号与安全",
+  "uiSettings": "设置",
+  "uiEncryptHelp": "开启后，远控音视频和键鼠指令将使用端到端加密。如需使用自建服务器，请选择",
+  "uiConfigureAddress": "配置服务器地址",
+  "uiOffline": "离线",
+  "uiControlled": "受控中",
+  "uiOnline": "在线",
+  "uiPrivacyScreen": "隐私屏保护已开启 - {name}",
+  "uiEncrypted": "端到端加密连接 - {name}",
+  "uiUnencrypted": "未启用端到端加密 - {name}",
+  "uiRotate": "旋转屏幕",
+  "uiEnableMapping": "启用按键映射",
+  "uiPinchTip": "双指捏合缩放，双指滑动滚动画面。",
+  "uiVirtualMouse": "虚拟鼠标",
+  "uiFileTransfer": "文件传输",
+  "uiSwitchedLayout": "已切换到“{name}”",
+  "uiLayouts": "操控方案",
+  "uiBuiltIn": "官方方案",
+  "uiMine": "我的方案",
+  "uiSearch": "搜索",
+  "uiImportLayout": "导入",
+  "uiNewLayout": "新建",
+  "uiLayoutSearch": "搜索方案名称",
+  "uiNoMatch": "未找到匹配的方案",
+  "uiEmptyLayouts": "暂无自定义方案，点击右上角“新建”或“导入”。",
+  "uiCombo": "组合键模式",
+  "uiDirectFailed": "直连失败",
+  "uiPunchFailed": "P2P打洞失败",
+  "uiDirectPunchFailed": "直连和P2P连接均失败",
+  "uiRelayTimeout": "云端中继连接超时",
+  "uiRelayFailed": "云端中继连接失败",
+  "uiAllFailed": "连接失败（{direct}，{relay}）",
+  "uiTimeoutIn": "距超时还有{seconds}秒",
+  "uiRequestRelay": "正在申请云端中继",
+  "uiWaitRelay": "正在等待中继对端"
 }

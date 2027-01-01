@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmium रिमोट कंट्रोल"
+    },
+    {
+      "name": "microphone",
+      "value": "माइक्रोफ़ोन फ़ॉरवर्डिंग चालू करने पर ही आपकी आवाज़ उस डिवाइस को भेजी जाती है जिसे आप नियंत्रित कर रहे हैं।"
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "सिंक चालू होने पर क्लिपबोर्ड का डेटा पढ़ा जाता है।"
+    },
+    {
+      "name": "remote_session",
+      "value": "रिमोट कंट्रोल जारी है"
+    },
+    {
+      "name": "end_session",
+      "value": "डिसकनेक्ट करें"
+    },
+    {
+      "name": "open_app",
+      "value": "ऐप खोलें"
+    },
+    {
+      "name": "captcha_title",
+      "value": "सुरक्षा जाँच"
+    },
+    {
+      "name": "feedback_title",
+      "value": "फ़ीडबैक फ़ोरम"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "सुविधा का सुझाव दें"
+    }
+  ]
+}

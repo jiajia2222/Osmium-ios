@@ -314,6 +314,7 @@ class SessionSignals {
           a.lockPinSupported == b.lockPinSupported &&
           a.touchInput == b.touchInput &&
           a.touchTap == b.touchTap &&
+          a.penInput == b.penInput &&
           a.mouseClick == b.mouseClick &&
           a.sessionVirtualDisplay == b.sessionVirtualDisplay &&
           a.mouseMode == b.mouseMode);

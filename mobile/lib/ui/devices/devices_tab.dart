@@ -362,7 +362,6 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
   Widget build(BuildContext context) {
     final app = ref.watch(appControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final topPad = MediaQuery.paddingOf(context).top;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final scrollBottom = keyboardInset > 0 ? 20.0 : widget.bottomInset + 24;
@@ -398,7 +397,7 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                 children: [
                   // Top bold title + view toggle & soft pill filter button
                   MobilePageHeader(
-                    title: isZh ? '可控设备' : context.l10n.tabDevices,
+                    title: context.l10n.uiAvailableHosts,
                     padding: const EdgeInsets.fromLTRB(0, 10, 0, 16),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

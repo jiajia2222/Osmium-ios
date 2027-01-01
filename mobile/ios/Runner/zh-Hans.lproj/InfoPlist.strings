@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "使用面容ID确认创建或使用此设备的Osmium硬件密钥。";
+"NSCameraUsageDescription" = "扫描Osmium登录或连接二维码。";
+"NSLocalNetworkUsageDescription" = "与同一局域网内的电脑建立远程控制连接。";
+"NSMicrophoneUsageDescription" = "在你启用麦克风直通后，将声音发送给被控电脑。";
+"NSPhotoLibraryUsageDescription" = "选择图片用于识别二维码、更换头像、设置背景或发送文件。";

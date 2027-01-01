@@ -184,12 +184,9 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
   }
 
   Future<void> _removeDevice(AccountDeviceDto device) async {
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final ok = await _confirmDialog(
       title: context.l10n.removeDevice,
-      body: isZh
-          ? '确定将「${device.displayName}」从账号设备列表中移除吗？'
-          : 'Remove "${device.displayName}" from your account?',
+      body: context.l10n.uiRemoveDevice(device.displayName),
       confirmLabel: context.l10n.removeDevice,
       danger: true,
     );
@@ -234,7 +231,6 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
     final app = ref.watch(appControllerProvider);
     final device = _resolveDevice(app);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     if (device == null) {
@@ -242,11 +238,11 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
         backgroundColor: OsmiumColors.pageBg(isDark),
         body: Column(
           children: [
-            MobileTopBar(title: isZh ? '更多工具' : 'More tools'),
+            MobileTopBar(title: context.l10n.uiMoreTools),
             Expanded(
               child: Center(
                 child: Text(
-                  isZh ? '设备不存在或已移除' : 'Device not found',
+                  context.l10n.uiMissingDevice,
                   style: TextStyle(
                     fontFamily: OsmiumTheme.fontFamily,
                     color: OsmiumColors.textSecondary(isDark),
@@ -287,7 +283,7 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
       body: Column(
         children: [
           MobileTopBar(
-            title: isZh ? '更多工具' : 'More tools',
+            title: context.l10n.uiMoreTools,
             trailing: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
@@ -354,7 +350,7 @@ class _DeviceMoreToolsPageState extends ConsumerState<DeviceMoreToolsPage> {
                                 const MobileDivider(indent: 52),
                                 MobileListTile(
                                   icon: Icons.smart_display_outlined,
-                                  title: isZh ? '观看模式' : context.l10n.viewOnly,
+                                  title: context.l10n.uiViewMode,
                                   enabled: canView,
                                   onTap: () => _connect(device, viewOnly: true),
                                 ),

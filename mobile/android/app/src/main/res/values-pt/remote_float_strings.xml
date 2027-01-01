@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Arrastar janela flutuante</string>
+    <string name="remote_float_size">Alterar tamanho da janela flutuante</string>
+    <string name="remote_float_restore">Voltar ao controle remoto em tela cheia</string>
+</resources>

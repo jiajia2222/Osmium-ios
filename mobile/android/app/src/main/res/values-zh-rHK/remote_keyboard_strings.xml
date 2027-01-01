@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Osmium實體鍵盤快捷鍵</string>
+    <string name="remote_keyboard_accessibility_description">遙距畫面取得焦點時，會將實體鍵盤快捷鍵傳送到受控電腦。離開工作階段或使用手機輸入法時，按鍵會交由手機處理。</string>
+</resources>

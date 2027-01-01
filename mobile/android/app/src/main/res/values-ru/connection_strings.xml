@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Подключение Osmium</string>
+    <string name="connection_online">Соединение поддерживается</string>
+    <string name="connection_active">Удалённый сеанс активен</string>
+    <string name="connection_disconnect">Завершить сеанс</string>
+    <string name="connection_open_app">Открыть Osmium</string>
+</resources>

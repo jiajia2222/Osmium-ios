@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Osmium連線</string>
+    <string name="connection_online">維持上線中</string>
+    <string name="connection_active">遠端工作階段進行中</string>
+    <string name="connection_disconnect">中斷遠端連線</string>
+    <string name="connection_open_app">開啟Osmium</string>
+</resources>

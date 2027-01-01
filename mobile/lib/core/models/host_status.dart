@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:osmium_network/session_virtual_display.dart';
 
@@ -134,6 +134,7 @@ class HostSessionStatusDto {
     this.privacyScreenActive = false,
     this.touchInput = false,
     this.touchTap = false,
+    this.penInput = false,
     this.mouseClick = false,
     this.extendedDisplay = false,
     this.lastAction = '',
@@ -173,6 +174,7 @@ class HostSessionStatusDto {
   /// hosts only take mouse events.
   final bool touchInput;
   final bool touchTap;
+  final bool penInput;
   final bool mouseClick;
   final bool extendedDisplay;
   final String lastAction;
@@ -253,6 +255,7 @@ class HostSessionStatusDto {
       privacyScreenActive: json['privacyScreenActive'] == true,
       touchInput: json['touchInput'] == true,
       touchTap: json['touchTap'] == true,
+      penInput: json['penInput'] == true,
       mouseClick: json['mouseClick'] == true,
       extendedDisplay: json['extendedDisplay'] == true,
       lastAction: (json['lastAction'] ?? '').toString(),
@@ -330,6 +333,83 @@ class TouchContact {
   final TouchPhase phase;
   final double x;
   final double y;
+}
+
+/// Radians from upright, and the direction the pen leans from the right edge
+/// towards the bottom one.
+typedef PencilLean = ({double tilt, double heading});
+
+/// Gestures on the barrel of an Apple Pencil.
+enum PencilGesture { doubleTap, squeeze }
+
+/// One Apple Pencil sample as the device took it.
+class PencilTouch {
+  const PencilTouch({
+    required this.at,
+    required this.position,
+    required this.force,
+    required this.tilt,
+    required this.heading,
+  });
+
+  /// On the clock of `PointerEvent.timeStamp`.
+  final Duration at;
+
+  /// In the app's window.
+  final Offset position;
+
+  /// 0..1, or null while the device has not measured it yet.
+  final double? force;
+
+  /// See [PencilLean].
+  final double tilt;
+  final double heading;
+}
+
+/// Protocol `PenPhase` order, offset by one on the wire.
+enum PenPhase { down, move, up, cancel, hover, leave }
+
+/// One `InputPen` sample; [x] and [y] are normalized to the streamed display.
+class PenSample {
+  const PenSample({
+    required this.phase,
+    required this.x,
+    required this.y,
+    this.pressure = 0,
+    this.tiltX = 0,
+    this.tiltY = 0,
+    this.eraser = false,
+    this.barrel = false,
+  });
+
+  static const byteSize = 16;
+  static const maxPerPacket = 8;
+  static const maxPressure = 1024;
+
+  final PenPhase phase;
+  final double x;
+  final double y;
+  final int pressure;
+
+  /// Degrees from upright, towards the right and the bottom of the display.
+  final int tiltX;
+  final int tiltY;
+  final bool eraser;
+
+  /// Whether the button on the barrel is pressed, which makes a tap a right click.
+  final bool barrel;
+
+  /// The pen in the same place, in another phase.
+  PenSample as(PenPhase phase, {int pressure = 0, bool? eraser, bool barrel = false}) => PenSample(
+    phase: phase,
+    x: x,
+    y: y,
+    pressure: pressure,
+    tiltX: tiltX,
+    tiltY: tiltY,
+    eraser: eraser ?? this.eraser,
+    barrel: barrel,
+  );
 }
 
 class SessionStatsSnapshot {

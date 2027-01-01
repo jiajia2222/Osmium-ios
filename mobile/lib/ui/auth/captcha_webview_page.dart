@@ -62,7 +62,9 @@ class _CaptchaWebViewPageState extends State<CaptchaWebViewPage> {
         if (mounted) Navigator.of(context).pop();
       });
     }
-    _captchaUri = target;
+    _captchaUri = target.replace(
+      queryParameters: {...target.queryParametersAll, 'locale': OsmiumI18n.languageCode},
+    );
     if (_invalidDestination) return;
     final expiresIn = widget.challenge.expiresIn;
     _deadline = DateTime.now().add(

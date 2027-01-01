@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">拖曳小視窗</string>
+    <string name="remote_float_size">切換小視窗大小</string>
+    <string name="remote_float_restore">返回全螢幕遠端控制</string>
+</resources>

@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "Confirm it’s you when creating or using an Osmium passkey on this device.";
+"NSCameraUsageDescription" = "Scan a QR code to sign in to Osmium or connect to a device.";
+"NSLocalNetworkUsageDescription" = "Connect to computers on your local network for remote control.";
+"NSMicrophoneUsageDescription" = "Send your voice to the computer you control when microphone forwarding is turned on.";
+"NSPhotoLibraryUsageDescription" = "Choose an image to scan a QR code, change your profile picture or background, or send a file.";

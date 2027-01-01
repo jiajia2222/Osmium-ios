@@ -1250,7 +1250,6 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
     final app = ref.watch(appControllerProvider);
     final acct = app.account;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     if (!app.isLoggedIn || acct == null) {
@@ -1258,11 +1257,11 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
         backgroundColor: OsmiumColors.pageBg(isDark),
         body: Column(
           children: [
-            MobileTopBar(title: isZh ? '我的账号' : 'My Account'),
+            MobileTopBar(title: context.l10n.uiMyAccount),
             Expanded(
               child: Center(
                 child: Text(
-                  isZh ? '尚未登录账号' : 'Not signed in',
+                  context.l10n.uiNotSignedIn,
                   style: TextStyle(
                     fontFamily: OsmiumTheme.fontFamily,
                     color: OsmiumColors.textSecondary(isDark),
@@ -1292,7 +1291,7 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage> {
         children: [
           Column(
             children: [
-              MobileTopBar(title: isZh ? '我的账号' : 'My Account'),
+              MobileTopBar(title: context.l10n.uiMyAccount),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {

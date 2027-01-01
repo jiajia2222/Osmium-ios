@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">小窓をドラッグ</string>
+    <string name="remote_float_size">小窓のサイズを変更</string>
+    <string name="remote_float_restore">全画面のリモート操作に戻る</string>
+</resources>

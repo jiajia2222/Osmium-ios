@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmiumリモート操作"
+    },
+    {
+      "name": "microphone",
+      "value": "マイク転送をオンにした場合のみ、操作中のデバイスに音声を送信します。"
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "クリップボードの同期をオンにしたときに内容を読み取ります。"
+    },
+    {
+      "name": "remote_session",
+      "value": "リモート操作中"
+    },
+    {
+      "name": "end_session",
+      "value": "接続を切断"
+    },
+    {
+      "name": "open_app",
+      "value": "アプリを開く"
+    },
+    {
+      "name": "captcha_title",
+      "value": "セキュリティ確認"
+    },
+    {
+      "name": "feedback_title",
+      "value": "フィードバックコミュニティ"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "機能の提案"
+    }
+  ]
+}

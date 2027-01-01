@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Contrôle à distance Osmium"
+    },
+    {
+      "name": "microphone",
+      "value": "Transmettre le son à l’appareil contrôlé uniquement si vous activez le transfert du microphone."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "Lire le contenu du presse-papiers lorsque vous activez sa synchronisation."
+    },
+    {
+      "name": "remote_session",
+      "value": "Contrôle à distance en cours"
+    },
+    {
+      "name": "end_session",
+      "value": "Fermer la connexion"
+    },
+    {
+      "name": "open_app",
+      "value": "Ouvrir l’application"
+    },
+    {
+      "name": "captcha_title",
+      "value": "Vérification de sécurité"
+    },
+    {
+      "name": "feedback_title",
+      "value": "Forum des retours"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "Suggérer une fonctionnalité"
+    }
+  ]
+}

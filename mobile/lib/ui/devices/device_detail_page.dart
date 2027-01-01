@@ -236,7 +236,6 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
     final app = ref.watch(appControllerProvider);
     final device = _resolveDevice(app);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     if (device == null) {
@@ -248,7 +247,7 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
             Expanded(
               child: Center(
                 child: Text(
-                  isZh ? '设备不存在或已移除' : 'Device not found',
+                  context.l10n.uiMissingDevice,
                   style: TextStyle(
                     fontFamily: OsmiumTheme.fontFamily,
                     color: OsmiumColors.textSecondary(isDark),
@@ -265,7 +264,7 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
     final hasWallpaper = wallpaperPath != null && wallpaperPath.isNotEmpty;
     final canView = device.canViewDesktop;
     final desktopLabel = device.allowInput
-        ? (isZh ? '进入桌面' : context.l10n.remoteControl)
+        ? context.l10n.uiAccessDesktop
         : context.l10n.startViewing;
     final supportsExtended =
         device.isComputerDevice &&
@@ -278,20 +277,14 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
     final String? alertTitle;
     final String? alertBody;
     if (!device.supportsRemoteHost) {
-      alertTitle = isZh ? '该设备不支持被控' : 'Host mode unavailable';
-      alertBody = isZh
-          ? '当前设备类型为移动端或网页端，仅电脑端设备支持远程控制。'
-          : 'Only desktop hosts can accept incoming remote control sessions.';
+      alertTitle = context.l10n.uiHostUnsupported;
+      alertBody = context.l10n.uiDesktopOnly;
     } else if (device.isOnline && !device.allowRemote) {
-      alertTitle = isZh ? '该设备不允许被控' : 'Remote control disabled';
-      alertBody = isZh
-          ? '请在该设备的 Osmium【设置】-【安全】中进行权限设置。'
-          : 'Enable remote control in Osmium Settings > Security on this device.';
+      alertTitle = context.l10n.uiHostDisabled;
+      alertBody = context.l10n.uiHostPermission;
     } else if (!device.isOnline) {
-      alertTitle = isZh ? '该设备当前离线' : 'Device is offline';
-      alertBody = isZh
-          ? '请确认目标电脑已开机并登录 Osmium，或通过下方「远程开机」唤醒设备。'
-          : 'Make sure the host is powered on and signed into Osmium, or use Wake-on-LAN below.';
+      alertTitle = context.l10n.uiDeviceUnavailable;
+      alertBody = context.l10n.uiWakeHint;
     } else if (!device.allowInput) {
       alertTitle = context.l10n.viewOnly;
       alertBody = context.l10n.hostInputNotAllowed;
@@ -513,8 +506,8 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
                                             ? Icons.connected_tv_rounded
                                             : Icons.copy_rounded,
                                         label: supportsExtended
-                                            ? (isZh ? '扩展屏' : 'Extend')
-                                            : (isZh ? '设备码' : 'Copy ID'),
+                                            ? context.l10n.uiExtendDisplay
+                                            : context.l10n.uiDeviceCode,
                                         enabled: supportsExtended
                                             ? canView
                                             : true,
@@ -536,9 +529,7 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
                                       ),
                                       _DetailActionSlot(
                                         icon: Icons.smart_display_outlined,
-                                        label: isZh
-                                            ? '观看模式'
-                                            : context.l10n.viewOnly,
+                                        label: context.l10n.uiViewMode,
                                         enabled: canView,
                                         onTap: () => _connectDesktop(
                                           device,
@@ -550,7 +541,7 @@ class _DeviceDetailPageState extends ConsumerState<DeviceDetailPage> {
                                             ? Icons.copy_rounded
                                             : Icons.settings_power_rounded,
                                         label: device.isOnline
-                                            ? (isZh ? '复制码' : 'Copy ID')
+                                            ? context.l10n.uiCopyCode
                                             : context.l10n.wake,
                                         enabled: device.isOnline
                                             ? true

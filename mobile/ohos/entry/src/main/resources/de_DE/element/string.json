@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmium-Fernsteuerung"
+    },
+    {
+      "name": "microphone",
+      "value": "Ton nur dann an das ferngesteuerte Gerät senden, wenn Sie die Mikrofonweiterleitung aktiviert haben."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "Inhalt der Zwischenablage lesen, wenn Sie die Synchronisierung aktivieren."
+    },
+    {
+      "name": "remote_session",
+      "value": "Fernsteuerung aktiv"
+    },
+    {
+      "name": "end_session",
+      "value": "Verbindung trennen"
+    },
+    {
+      "name": "open_app",
+      "value": "App öffnen"
+    },
+    {
+      "name": "captcha_title",
+      "value": "Sicherheitsprüfung"
+    },
+    {
+      "name": "feedback_title",
+      "value": "Feedbackforum"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "Funktion vorschlagen"
+    }
+  ]
+}

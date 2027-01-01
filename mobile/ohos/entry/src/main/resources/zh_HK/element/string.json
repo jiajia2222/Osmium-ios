@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmium遙距控制"
+    },
+    {
+      "name": "microphone",
+      "value": "只會在你啟用咪高峰轉送時，將聲音傳送至你正在控制的裝置。"
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "啟用剪貼板同步時讀取剪貼板內容。"
+    },
+    {
+      "name": "remote_session",
+      "value": "遙距控制中"
+    },
+    {
+      "name": "end_session",
+      "value": "斷開連線"
+    },
+    {
+      "name": "open_app",
+      "value": "開啟應用程式"
+    },
+    {
+      "name": "captcha_title",
+      "value": "安全驗證"
+    },
+    {
+      "name": "feedback_title",
+      "value": "意見反饋社群"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "功能建議"
+    }
+  ]
+}

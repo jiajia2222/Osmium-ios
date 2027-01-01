@@ -76,14 +76,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final app = ref.watch(appControllerProvider);
     final s = app.settings;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     return AppBackgroundScaffold(
       backgroundColor: OsmiumColors.pageBg(isDark),
       body: Column(
         children: [
-          MobileTopBar(title: isZh ? '设置' : 'Settings'),
+          MobileTopBar(title: context.l10n.uiSettings),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -140,14 +139,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: isZh
-                                        ? '开启后，远控会话的音视频流与键鼠控制指令均采用端到端加密传输，确保远程操控过程安全私密。如需自建私有信令服务器，可前往'
-                                        : 'When enabled, remote media and input traffic use end-to-end encryption. To configure a custom signaling endpoint, open ',
+                                    text: context.l10n.uiEncryptHelp,
                                   ),
+                                  if (!const {'zh', 'ja'}.contains(
+                                    Localizations.localeOf(context).languageCode,
+                                  ))
+                                    const TextSpan(text: ' '),
                                   TextSpan(
-                                    text: isZh
-                                        ? '配置服务器地址'
-                                        : 'Server address',
+                                    text: context.l10n.uiConfigureAddress,
                                     style: TextStyle(
                                       color: OsmiumColors.brand(isDark),
                                       fontWeight: FontWeight.w500,
@@ -751,11 +750,6 @@ class AppearanceSettingsPage extends ConsumerWidget {
       context.l10n.standard,
       context.l10n.detailed,
     ];
-    final langLabels = [
-      context.l10n.languageSystem,
-      context.l10n.languageChinese,
-      context.l10n.languageEnglish,
-    ];
     final themeLabels = [
       context.l10n.languageSystem,
       context.l10n.light,
@@ -804,7 +798,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
                             title: context.l10n.settingsLanguage,
                             options: AppLanguage.values,
                             value: s.languagePreference,
-                            labelFor: (lang) => langLabels[lang.index],
+                            labelFor: (lang) => lang.label(context.l10n.languageSystem),
                             onSelected: (lang) =>
                                 update(s.copyWith(languagePreference: lang)),
                           ),

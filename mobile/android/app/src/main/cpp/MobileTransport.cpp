@@ -2940,6 +2940,7 @@ namespace osmium::mobile
         {
             std::lock_guard<std::mutex> kl(m_KcpMutex);
             m_KcpCtrl.reset();
+            m_PenTransitionEnd.reset();
             m_KcpAux.reset();
             m_AuxChunkRoute = {};
             m_KcpDeliveredQueue.clear();
@@ -3084,7 +3085,32 @@ namespace osmium::mobile
 
         if (!m_RelayMode.load(std::memory_order_acquire) && m_KcpActive.load(std::memory_order_acquire))
         {
-            const uint32_t conv = proto::SelectKcpChannel(type, appPayload, len);
+            uint32_t conv = proto::SelectKcpChannel(type, appPayload, len);
+            bool penTransition = false;
+            if (type == proto::AppPacketType::InputPen && proto::IsValidPenPacket(appPayload, len))
+            {
+                const auto& pen = *static_cast<const proto::InputPenPayload*>(appPayload);
+                const auto& sample = pen.samples[pen.count - 1];
+                const auto phase = static_cast<proto::PenPhase>(sample.phase);
+                penTransition = (sample.flags & proto::kPenFlagBarrel) != 0 || phase == proto::PenPhase::Leave;
+                if (penTransition)
+                {
+                    conv = proto::kKcpConvControl;
+                }
+                else if (conv == 0)
+                {
+                    std::lock_guard<std::mutex> kl(m_KcpMutex);
+                    if (m_KcpCtrl && m_PenTransitionEnd)
+                    {
+                        if (m_KcpCtrl->AcknowledgedThrough(*m_PenTransitionEnd))
+                            m_PenTransitionEnd.reset();
+                        else if (phase == proto::PenPhase::Hover && m_KcpCtrl->WaitSnd() >= 32U)
+                            return true;
+                        else
+                            conv = proto::kKcpConvControl;
+                    }
+                }
+            }
             if (conv != 0)
             {
                 std::vector<uint8_t> appMsg(len);
@@ -3110,6 +3136,7 @@ namespace osmium::mobile
                             m_AuxChunkRoute.ShouldSendDirect(appMsg.data(), appMsg.size());
                         if (!directChunk && sess->Send(appMsg.data(), appMsg.size(), nowMs))
                         {
+                            if (penTransition) m_PenTransitionEnd = sess->SendEnd();
                             sess->Flush(nowMs, outSegs, (conv == proto::kKcpConvAux) ? 24U : 0U);
                             sent = true;
                         }

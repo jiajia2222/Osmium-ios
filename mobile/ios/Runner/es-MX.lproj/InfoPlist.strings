@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "Usa Face ID para confirmar la creación o el uso de la llave de seguridad física de Osmium de este dispositivo.";
+"NSCameraUsageDescription" = "Escanea códigos QR para iniciar sesión o conectarte con Osmium.";
+"NSLocalNetworkUsageDescription" = "Conéctate a computadoras de la misma red local para controlarlas de forma remota.";
+"NSMicrophoneUsageDescription" = "Al activar la transmisión del micrófono, se enviará el audio a la computadora remota.";
+"NSPhotoLibraryUsageDescription" = "Selecciona imágenes para leer códigos QR, cambiar tu foto de perfil, definir un fondo o enviar archivos.";

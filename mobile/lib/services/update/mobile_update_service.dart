@@ -2,6 +2,7 @@ import 'package:osmium_network/official_servers.dart';
 import 'package:dio/dio.dart';
 
 import 'package:osmium_mobile/core/constants/osmium_constants.dart';
+import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
 
 class MobileUpdate {
@@ -47,10 +48,16 @@ class MobileUpdateService {
     }
     final response = await _client.get<Map<String, dynamic>>(
       '$effectiveBase/api/update',
-      queryParameters: {'platform': isHarmonyOS ? 'harmonyos' : isIos ? 'ios' : 'android', 'lang': 'zh-CN'},
-      options: isIos
-          ? Options(validateStatus: (status) => status == 200 || status == 400)
-          : null,
+      queryParameters: {
+        'platform': isHarmonyOS ? 'harmonyos' : isIos ? 'ios' : 'android',
+        'lang': OsmiumI18n.languageCode,
+      },
+      options: Options(
+        headers: {'Accept-Language': OsmiumI18n.languageCode},
+        validateStatus: isIos
+            ? (status) => status == 200 || status == 400
+            : null,
+      ),
     );
     final manifest = response.data;
     final release = manifest?['data'];

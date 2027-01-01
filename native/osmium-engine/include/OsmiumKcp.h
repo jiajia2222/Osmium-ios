@@ -91,6 +91,9 @@ namespace osmium::kcp
 
         size_t WaitSnd() const { return m_SndBuf.size() + m_SndQueue.size(); }
 
+        uint32_t SendEnd() const { return m_SndNxt + static_cast<uint32_t>(m_SndQueue.size()); }
+        bool AcknowledgedThrough(uint32_t end) const { return TimeDiff(m_SndUna, end) >= 0; }
+
         bool IsCongestedStale(uint32_t nowMs, size_t maxPending, uint32_t maxNoAckMs) const
         {
             if (WaitSnd() < maxPending) return false;

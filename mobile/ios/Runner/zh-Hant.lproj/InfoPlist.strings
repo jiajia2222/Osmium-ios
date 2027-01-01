@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "使用Face ID確認在此裝置建立或使用Osmium通行金鑰。";
+"NSCameraUsageDescription" = "掃描Osmium登入或連線用的QR Code。";
+"NSLocalNetworkUsageDescription" = "與同一區域網路的電腦建立遠端連線。";
+"NSMicrophoneUsageDescription" = "啟用麥克風直通後，將聲音傳送至受控電腦。";
+"NSPhotoLibraryUsageDescription" = "選取圖片以辨識QR Code、更換頭像、設定背景或傳送檔案。";

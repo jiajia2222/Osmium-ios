@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Kendali jarak jauh Osmium"
+    },
+    {
+      "name": "microphone",
+      "value": "Audio hanya dikirim ke perangkat yang Anda kendalikan setelah penerusan mikrofon diaktifkan."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "Membaca isi papan klip saat Anda mengaktifkan sinkronisasi."
+    },
+    {
+      "name": "remote_session",
+      "value": "Kendali jarak jauh aktif"
+    },
+    {
+      "name": "end_session",
+      "value": "Putuskan koneksi"
+    },
+    {
+      "name": "open_app",
+      "value": "Buka aplikasi"
+    },
+    {
+      "name": "captcha_title",
+      "value": "Verifikasi keamanan"
+    },
+    {
+      "name": "feedback_title",
+      "value": "Forum masukan"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "Usulkan fitur"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Scorciatoie di Osmium per la tastiera fisica</string>
+    <string name="remote_keyboard_accessibility_description">Quando lo schermo remoto è attivo, le scorciatoie della tastiera fisica vengono inviate al computer remoto. Se passi a un’altra app o usi il metodo di immissione del telefono, i tasti vengono gestiti dal telefono.</string>
+</resources>

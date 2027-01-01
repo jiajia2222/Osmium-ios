@@ -704,11 +704,7 @@ class _SessionViewState extends State<SessionView> with WidgetsBindingObserver {
                       if (widget.onOpenTouchSchemePicker != null)
                         SessionRailAction(
                           icon: Icons.gamepad_outlined,
-                          label:
-                              Localizations.localeOf(context).languageCode ==
-                                      'zh'
-                                  ? '操控方案'
-                                  : 'Schemes',
+                          label: context.l10n.uiLayouts,
                           active:
                               widget.touchSchemePickerOpen ||
                               widget.touchEnabled,

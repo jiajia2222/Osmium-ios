@@ -407,7 +407,6 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
 
   /// Main page (matching Image 8).
   Widget _buildMainPage(bool isLandscape, EdgeInsets pad) {
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final scrollView = SingleChildScrollView(
       padding: EdgeInsets.only(
         top: 6,
@@ -430,9 +429,9 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
                   widget.onOpenKeyboard(KeyboardOverlayMode.floatingIme),
             ),
             const SizedBox(height: 12),
-            _buildKeyMappingCard(isZh),
+            _buildKeyMappingCard(),
             const SizedBox(height: 12),
-            _buildControlModeCard(isZh),
+            _buildControlModeCard(),
           ],
           SessionSectionTitle(context.l10n.display),
           _buildDisplayGroup(),
@@ -458,7 +457,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           ),
           const SizedBox(height: 10),
         ],
-        _buildStatusHeader(isZh),
+        _buildStatusHeader(),
         const SizedBox(height: 10),
         if (isLandscape)
           Expanded(child: scrollView)
@@ -468,7 +467,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     );
   }
 
-  Widget _buildStatusHeader(bool isZh) {
+  Widget _buildStatusHeader() {
     final encrypted = widget.settings.enableEncryption;
     final privacyActive = widget.controller.hostStatus.privacyScreenActive;
     final tint = privacyActive
@@ -490,14 +489,10 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             valueListenable: widget.signals.hostName,
             builder: (_, name, _) => Text(
               privacyActive
-                  ? (isZh ? '隐私屏保护已开启 | $name' : 'Privacy screen on | $name')
+                  ? context.l10n.uiPrivacyScreen(name)
                   : (encrypted
-                        ? (isZh
-                              ? '端到端加密连接 | $name'
-                              : 'Encrypted | $name')
-                        : (isZh
-                              ? '未启用端到端加密 | $name'
-                              : 'Unencrypted | $name')),
+                        ? context.l10n.uiEncrypted(name)
+                        : context.l10n.uiUnencrypted(name)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -517,7 +512,6 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
   /// ("退出远控", "旋转屏幕", "声音", "仅观看", "刷新画面", "更多").
   Widget _buildQuickTilesRow() {
     final ctrl = widget.controller;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final items = <Widget>[
       SizedBox(
         width: 72,
@@ -547,7 +541,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           label: switch (ctrl.orientationMode) {
             1 => context.l10n.portrait,
             2 => context.l10n.landscape,
-            _ => isZh ? '旋转屏幕' : context.l10n.languageSystem,
+            _ => context.l10n.uiRotate,
           },
           active: ctrl.orientationMode != 0,
           onTap: ctrl.cycleOrientation,
@@ -659,7 +653,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
 
   /// Key Mapping toggle card matching Image 8 ("[A] 启用按键映射  [switch]").
   /// Tapping opens the hot-switch Control Scheme overlay.
-  Widget _buildKeyMappingCard(bool isZh) {
+  Widget _buildKeyMappingCard() {
     final presetName = widget.activeTouchPresetName?.trim() ?? '';
     final change = widget.onTouchEnabledChanged;
     return Container(
@@ -675,7 +669,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
             behavior: HitTestBehavior.opaque,
             onTap: change == null ? null : () => change(!widget.touchEnabled),
             child: SessionToggleRow(
-              label: isZh ? '启用按键映射' : context.l10n.touchLayoutTitle,
+              label: context.l10n.uiEnableMapping,
               value: widget.touchEnabled,
               onChanged: change ?? (_) {},
             ),
@@ -791,7 +785,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
   }
 
   /// Split-tab Control Mode card matching Image 8 ("屏幕触控" | "鼠标指针").
-  Widget _buildControlModeCard(bool isZh) {
+  Widget _buildControlModeCard() {
     final s = widget.settings;
     final ctrl = widget.controller;
     final isDirect = s.controlMode == ControlMode.directTouch;
@@ -855,9 +849,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
                 if (isDirect) ...[
                   SessionToggleRow(
                     label: context.l10n.pinchToZoom,
-                    subtitle: isZh
-                        ? '支持双指捏合缩放与滚动画面，便捷定位桌面细节。'
-                        : 'Pinch to zoom and scroll smoothly with two fingers.',
+                    subtitle: context.l10n.uiPinchTip,
                     value: s.pinchZoomEnabled,
                     onChanged: (v) => widget.onSettingsChanged(
                       s.copyWith(pinchZoomEnabled: v),
@@ -865,7 +857,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
                   ),
                   _panelDivider(),
                   SessionToggleRow(
-                    label: isZh ? '虚拟鼠标' : context.l10n.bottomMouseBar,
+                    label: context.l10n.uiVirtualMouse,
                     value: s.precisionDockEnabled,
                     onChanged: (v) => widget.onSettingsChanged(
                       s.copyWith(
@@ -885,7 +877,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
                   ),
                 ] else ...[
                   SessionToggleRow(
-                    label: isZh ? '虚拟鼠标' : context.l10n.bottomMouseBar,
+                    label: context.l10n.uiVirtualMouse,
                     value: s.precisionDockEnabled,
                     onChanged: (v) => widget.onSettingsChanged(
                       s.copyWith(precisionDockEnabled: v),
@@ -1389,7 +1381,6 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
   Widget _buildMorePage(bool isLandscape, EdgeInsets pad) {
     final ctrl = widget.controller;
     final canPower = widget.onPowerAction != null && !ctrl.viewOnly && !ctrl.isExtendedDisplay;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
 
     void sendAndClose(int code) {
       ctrl.sendSystemAction(code);
@@ -1408,7 +1399,7 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
           if (ctrl.canSendFiles)
             _MoreActionCard(
               icon: Icons.drive_file_move_outlined,
-              title: isZh ? '文件传输' : context.l10n.sendFile,
+              title: context.l10n.uiFileTransfer,
               onTap: _pickAndSendFile,
             ),
           if (isHarmonyOS)
@@ -2258,8 +2249,11 @@ class _NetworkDetailPageState extends State<_NetworkDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
-    final sep = isZh ? '：' : ': ';
+    final sep = switch (Localizations.localeOf(context).languageCode) {
+      'zh' || 'ja' => '：',
+      'fr' => ' : ',
+      _ => ': ',
+    };
     final clientOs = isHarmonyOS
         ? 'HarmonyOS'
         : Platform.isAndroid

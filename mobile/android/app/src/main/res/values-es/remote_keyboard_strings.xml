@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Atajos de teclado físico de Osmium</string>
+    <string name="remote_keyboard_accessibility_description">Cuando la pantalla remota tiene el foco, los atajos del teclado físico se envían al ordenador remoto. Si sales de la sesión o usas el teclado del móvil, el móvil procesa las pulsaciones.</string>
+</resources>

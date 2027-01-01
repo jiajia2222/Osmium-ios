@@ -6,13 +6,14 @@ export class Verification {
   private static pending?: (verified: boolean) => void
   private static origin = ''
 
-  static show(address: string): Promise<boolean> {
+  static show(address: string, title: string): Promise<boolean> {
     const parsed = url.URL.parseURL(address)
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('Invalid link')
     Verification.close(false)
     Verification.origin = parsed.origin
     return new Promise<boolean>((resolve) => {
       Verification.pending = resolve
+      AppStorage.setOrCreate('osmiumVerificationTitle', title || '')
       AppStorage.setOrCreate(key, address)
     })
   }
@@ -37,6 +38,7 @@ export class Verification {
     Verification.pending = undefined
     Verification.origin = ''
     AppStorage.setOrCreate(key, '')
+    AppStorage.setOrCreate('osmiumVerificationTitle', '')
     callback?.(verified)
   }
 }

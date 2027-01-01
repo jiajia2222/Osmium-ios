@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Controle remoto do Osmium"
+    },
+    {
+      "name": "microphone",
+      "value": "O áudio só será enviado ao dispositivo que você controla remotamente quando ativar o encaminhamento do microfone."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "Lê o conteúdo da área de transferência quando você ativa a sincronização."
+    },
+    {
+      "name": "remote_session",
+      "value": "Controle remoto em andamento"
+    },
+    {
+      "name": "end_session",
+      "value": "Desconectar"
+    },
+    {
+      "name": "open_app",
+      "value": "Abrir aplicativo"
+    },
+    {
+      "name": "captcha_title",
+      "value": "Verificação de segurança"
+    },
+    {
+      "name": "feedback_title",
+      "value": "Comunidade de feedback"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "Sugerir um recurso"
+    }
+  ]
+}

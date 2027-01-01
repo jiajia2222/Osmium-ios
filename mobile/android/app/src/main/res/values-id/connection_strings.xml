@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Koneksi Osmium</string>
+    <string name="connection_online">Menjaga koneksi tetap aktif</string>
+    <string name="connection_active">Sesi jarak jauh sedang berlangsung</string>
+    <string name="connection_disconnect">Putuskan sesi jarak jauh</string>
+    <string name="connection_open_app">Buka Osmium</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Arrastrar ventana flotante</string>
+    <string name="remote_float_size">Cambiar tamaño de la ventana flotante</string>
+    <string name="remote_float_restore">Volver al control remoto a pantalla completa</string>
+</resources>

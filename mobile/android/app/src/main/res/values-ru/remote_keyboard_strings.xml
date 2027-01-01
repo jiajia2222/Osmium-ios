@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Сочетания клавиш внешней клавиатуры в Osmium</string>
+    <string name="remote_keyboard_accessibility_description">Когда активен удалённый экран, сочетания клавиш внешней клавиатуры передаются на компьютер. Вне сеанса и при вводе с экранной клавиатуры нажатия обрабатывает телефон.</string>
+</resources>

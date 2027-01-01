@@ -1,0 +1,7 @@
+<resources>
+    <string name="connection_channel">Osmium कनेक्शन</string>
+    <string name="connection_online">ऑनलाइन रखा जा रहा है</string>
+    <string name="connection_active">रिमोट सत्र चल रहा है</string>
+    <string name="connection_disconnect">रिमोट कनेक्शन बंद करें</string>
+    <string name="connection_open_app">Osmium खोलें</string>
+</resources>

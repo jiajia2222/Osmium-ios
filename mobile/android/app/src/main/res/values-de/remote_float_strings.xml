@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Minifenster verschieben</string>
+    <string name="remote_float_size">Größe des Minifensters ändern</string>
+    <string name="remote_float_restore">Zurück zur Fernsteuerung im Vollbildmodus</string>
+</resources>

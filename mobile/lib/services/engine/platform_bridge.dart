@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:osmium_mobile/core/mobile_platform.dart';
+import 'package:osmium_mobile/core/models/host_status.dart';
 
 class NativeSurfaceInfo {
   const NativeSurfaceInfo({
@@ -91,6 +94,24 @@ class NativeTrackpadContactEvent extends NativeInputEvent {
 
   /// On the clock of [PointerEvent.timeStamp].
   final Duration time;
+}
+
+/// Apple Pencil samples, oldest first.
+class NativePencilEvent extends NativeInputEvent {
+  const NativePencilEvent(this.touches, {required this.began});
+  final List<PencilTouch> touches;
+  final bool began;
+}
+
+/// How a hovering Apple Pencil leans, or null once it is out of range.
+class NativePencilHoverEvent extends NativeInputEvent {
+  const NativePencilHoverEvent(this.lean);
+  final PencilLean? lean;
+}
+
+class NativePencilGestureEvent extends NativeInputEvent {
+  const NativePencilGestureEvent(this.gesture);
+  final PencilGesture gesture;
 }
 
 class NativePointerWheelEvent extends NativeInputEvent {
@@ -491,6 +512,32 @@ class PlatformBridge {
         return time is int
             ? NativeTrackpadContactEvent(Duration(microseconds: time))
             : null;
+      case 'pencil_gesture':
+        return NativePencilGestureEvent(
+          raw['squeeze'] == true ? PencilGesture.squeeze : PencilGesture.doubleTap,
+        );
+      case 'pencil_hover':
+        return NativePencilHoverEvent(
+          raw['near'] == true
+              ? (
+                  tilt: math.pi / 2 - ((raw['altitude'] as num?)?.toDouble() ?? math.pi / 2),
+                  heading: (raw['azimuth'] as num?)?.toDouble() ?? 0,
+                )
+              : null,
+        );
+      case 'pencil':
+        final samples = raw['samples'];
+        if (samples is! Float64List || samples.isEmpty || samples.length % 6 != 0) return null;
+        return NativePencilEvent(began: raw['began'] == true, [
+          for (var i = 0; i < samples.length; i += 6)
+            PencilTouch(
+              at: Duration(microseconds: samples[i].round()),
+              position: Offset(samples[i + 1], samples[i + 2]),
+              force: samples[i + 3] < 0 ? null : samples[i + 3],
+              tilt: math.pi / 2 - samples[i + 4],
+              heading: samples[i + 5],
+            ),
+        ]);
       case 'pointer_wheel':
         return NativePointerWheelEvent(
           (raw['dx'] as num?)?.toDouble() ?? 0,

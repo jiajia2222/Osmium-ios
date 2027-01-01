@@ -25,7 +25,7 @@ public:
     }
     static bool Blocks(uint8_t type) {
         return ((type >= 0x30 && type <= 0x3d) || type == 0x41 ||
-                (type >= 0x45 && type <= 0x4f)) && Active();
+                (type >= 0x45 && type <= 0x4f) || type == 0x55) && Active();
     }
 };
 }

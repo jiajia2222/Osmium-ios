@@ -2127,6 +2127,28 @@ extern "C"
         }
     }
 
+    void OsmiumMobile_SendPen(
+        void* session, uint16_t seq, uint8_t stroke, const uint8_t* samples, int32_t count)
+    {
+        if (!session || !samples || count <= 0 || count > osmium::proto::kMaxPenSamples) return;
+        auto* ctx = static_cast<MobileSessionContext*>(session);
+        osmium::proto::InputPenPayload pkt{};
+        pkt.count = static_cast<uint8_t>(count);
+        pkt.stroke = stroke;
+        pkt.seq = seq;
+        std::memcpy(pkt.samples, samples, count * sizeof(osmium::proto::InputPenSample));
+        const size_t len = osmium::proto::kInputPenHeaderSize + count * sizeof(osmium::proto::InputPenSample);
+        ctx->transport->SendEncrypted(osmium::proto::AppPacketType::InputPen, &pkt, len);
+
+        const auto phase = static_cast<osmium::proto::PenPhase>(pkt.samples[count - 1].phase);
+        if (phase != osmium::proto::PenPhase::Move && phase != osmium::proto::PenPhase::Hover &&
+            !ctx->transport->IsKcpActive() &&
+            ctx->transport->GetRoute() != static_cast<int32_t>(TransportRoute::CloudRelay))
+        {
+            ctx->transport->SendEncrypted(osmium::proto::AppPacketType::InputPen, &pkt, len);
+        }
+    }
+
     uint32_t OsmiumMobile_PresentedFrameId(void* session)
     {
         if (!session) return 0;

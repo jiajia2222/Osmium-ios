@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "使用Face ID確認在此裝置建立或使用Osmium通行密鑰。";
+"NSCameraUsageDescription" = "掃描Osmium登入或連線用的二維碼。";
+"NSLocalNetworkUsageDescription" = "與同一區域網絡內的電腦建立遙距連線。";
+"NSMicrophoneUsageDescription" = "啟用咪高峰直通後，將聲音傳送至受控電腦。";
+"NSPhotoLibraryUsageDescription" = "選取圖片以識別二維碼、更換頭像、設定背景或傳送檔案。";

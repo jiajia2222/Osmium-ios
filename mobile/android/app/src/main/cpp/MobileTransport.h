@@ -19,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <netinet/in.h>
+#include <optional>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
@@ -363,6 +364,7 @@ namespace osmium::mobile
         std::condition_variable m_KcpPumpCv;
         bool m_KcpStop = false;
         std::unique_ptr<kcp::KcpSession> m_KcpCtrl;
+        std::optional<uint32_t> m_PenTransitionEnd;
         std::unique_ptr<kcp::KcpSession> m_KcpAux;
         proto::AuxChunkRoute m_AuxChunkRoute;
         std::deque<std::vector<uint8_t>> m_KcpDeliveredQueue;

@@ -335,7 +335,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     ),
   );
 
-  Widget _buildFloatingKeyboard(BuildContext context, bool isZh) {
+  Widget _buildFloatingKeyboard(BuildContext context) {
     final labels = context.l10n;
     return Padding(
       padding: const EdgeInsets.all(10),
@@ -436,7 +436,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
                             ),
                             Padding(
                               padding: const EdgeInsets.all(7),
-                              child: _buildPcKeyboardBody(isZh, compact: true),
+                              child: _buildPcKeyboardBody(compact: true),
                             ),
                           ],
                         ),
@@ -460,19 +460,18 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     );
     if (_shownMode == KeyboardOverlayMode.none) return const SizedBox.shrink();
 
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     return IgnorePointer(
       ignoring: widget.mode == KeyboardOverlayMode.none,
       child: Padding(
         padding: padding + EdgeInsets.only(bottom: inset),
         child: _shownMode == KeyboardOverlayMode.floatingIme
-            ? _buildFloatingKeyboard(context, isZh)
-            : _buildDockedKeyboard(isZh),
+            ? _buildFloatingKeyboard(context)
+            : _buildDockedKeyboard(),
       ),
     );
   }
 
-  Widget _buildDockedKeyboard(bool isZh) {
+  Widget _buildDockedKeyboard() {
     return ClipRect(
       child: LayoutBuilder(
         builder: (context, area) {
@@ -482,10 +481,9 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
             area.maxHeight - KeyboardModeSwitcher.height - videoSpace,
           );
           final body = switch (_shownMode) {
-            KeyboardOverlayMode.draft => _buildDraftBody(isZh),
-            KeyboardOverlayMode.shortcuts => _buildShortcutsBody(isZh),
+            KeyboardOverlayMode.draft => _buildDraftBody(),
+            KeyboardOverlayMode.shortcuts => _buildShortcutsBody(),
             KeyboardOverlayMode.pcFull => _buildPcKeyboardBody(
-              isZh,
               maxHeight: maxHeight,
             ),
             _ => null,
@@ -539,7 +537,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     );
   }
 
-  Widget _buildModifierRow(bool isZh, {bool compact = false}) {
+  Widget _buildModifierRow({bool compact = false}) {
     final height = compact ? 30.0 : 40.0;
     return SizedBox(
       height: height,
@@ -586,7 +584,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
                     ),
                     const SizedBox(width: 7),
                     Text(
-                      isZh ? '组合键模式' : 'Combo',
+                      context.l10n.uiCombo,
                       style: TextStyle(
                         fontFamily: OsmiumTheme.fontFamily,
                         fontSize: 13,
@@ -632,11 +630,11 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     );
   }
 
-  Widget _buildDraftBody(bool isZh) {
+  Widget _buildDraftBody() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildModifierRow(isZh),
+        _buildModifierRow(),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -726,7 +724,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     WinKeys.f12,
   ];
 
-  Widget _buildShortcutsBody(bool isZh) {
+  Widget _buildShortcutsBody() {
     Widget button(String label, VoidCallback onTap) => Padding(
       padding: const EdgeInsets.all(2),
       child: _DarkKeyButton(
@@ -820,7 +818,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
       builder: (context, area) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildModifierRow(isZh),
+          _buildModifierRow(),
           const SizedBox(height: 4),
           if (area.maxWidth >= 640)
             Row(
@@ -855,8 +853,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
   }
 
   /// Exact Image 6 PC Keyboard layout (2 swipeable pages with bottom pill dots).
-  Widget _buildPcKeyboardBody(
-    bool isZh, {
+  Widget _buildPcKeyboardBody({
     bool compact = false,
     double maxHeight = double.infinity,
   }) {
@@ -865,7 +862,7 @@ class _VirtualKeyboardOverlayState extends State<VirtualKeyboardOverlay>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildModifierRow(isZh, compact: compact),
+        _buildModifierRow(compact: compact),
         const SizedBox(height: 7),
         SizedBox(
           height: pageHeight,

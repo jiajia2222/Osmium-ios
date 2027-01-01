@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Osmium外付けキーボードのショートカット</string>
+    <string name="remote_keyboard_accessibility_description">リモート画面にフォーカスがある間、外付けキーボードのショートカットを接続先に送信します。画面を切り替えたときやスマートフォンの入力方式を使用中は、端末側で処理します。</string>
+</resources>

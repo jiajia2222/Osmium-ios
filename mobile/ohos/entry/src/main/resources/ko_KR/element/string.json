@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Osmium 원격 제어"
+    },
+    {
+      "name": "microphone",
+      "value": "마이크 전달을 켠 경우에만 제어 중인 기기로 소리를 보냅니다."
+    },
+    {
+      "name": "read_pasteboard",
+      "value": "클립보드 동기화를 켜면 클립보드 내용을 읽습니다."
+    },
+    {
+      "name": "remote_session",
+      "value": "원격 제어 중"
+    },
+    {
+      "name": "end_session",
+      "value": "연결 끊기"
+    },
+    {
+      "name": "open_app",
+      "value": "앱 열기"
+    },
+    {
+      "name": "captcha_title",
+      "value": "보안 인증"
+    },
+    {
+      "name": "feedback_title",
+      "value": "피드백 커뮤니티"
+    },
+    {
+      "name": "feedback_suggest",
+      "value": "기능 제안"
+    }
+  ]
+}

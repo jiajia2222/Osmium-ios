@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Trascina la minifinestra</string>
+    <string name="remote_float_size">Ridimensiona la minifinestra</string>
+    <string name="remote_float_restore">Torna al controllo remoto a schermo intero</string>
+</resources>

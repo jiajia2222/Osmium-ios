@@ -1,0 +1,5 @@
+<resources>
+    <string name="remote_float_move">Перетащить мини-окно</string>
+    <string name="remote_float_size">Изменить размер мини-окна</string>
+    <string name="remote_float_restore">Вернуться к управлению во весь экран</string>
+</resources>

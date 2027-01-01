@@ -710,6 +710,13 @@ class NativeBindings {
   )
   sendGamepad;
   late final void Function(Pointer<Void>, int, Pointer<Uint8>, int) sendTouch;
+  late final void Function(Pointer<Void>, int, int, Pointer<Uint8>, int)? sendPen =
+      _lib.providesSymbol('OsmiumMobile_SendPen')
+      ? _lib.lookupFunction<
+          Void Function(Pointer<Void>, Uint16, Uint8, Pointer<Uint8>, Int32),
+          void Function(Pointer<Void>, int, int, Pointer<Uint8>, int)
+        >('OsmiumMobile_SendPen')
+      : null;
   late final void Function(Pointer<Void>, int) switchDisplay;
   late final int Function(Pointer<Void>)? presentedFrameId =
       _lib.providesSymbol('OsmiumMobile_PresentedFrameId')

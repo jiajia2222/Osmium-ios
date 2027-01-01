@@ -82,6 +82,22 @@ class _HomeShellState extends ConsumerState<HomeShell>
     },
   );
   late final _messageAccount = ref.read(accountServiceProvider);
+  Locale? _messageLocale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final previous = _messageLocale;
+    final locale = Localizations.localeOf(context);
+    _messageLocale = locale;
+    if (previous == null || previous == locale) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _messageLocale == locale && ref.read(appControllerProvider).initialized) {
+        unawaited(_messageCenter.refresh());
+      }
+    });
+  }
+
   late final _messageCenter = MessageCenter(
     baseUrl: () => _messageAccount.apiBaseUrl,
     userId: () => _messageAccount.isLoggedIn && _messageAccount.session?.locked == false
@@ -90,7 +106,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     token: (force) async => await _messageAccount.ensureAuthenticated(forceRotate: force)
         ? _messageAccount.currentLtoken
         : '',
-    language: () => Localizations.localeOf(context).languageCode,
+    language: () => OsmiumI18n.languageCode,
     shareTitle: () => context.l10n.layoutShareMessageTitle,
     rejection: (kind) => kind == 'layout_icon_rejected'
         ? (title: context.l10n.layoutIconRejectedTitle, body: context.l10n.layoutIconRejectedBody)
@@ -101,6 +117,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       token: token,
       sign: ref.read(appControllerProvider).accountService.messageProof,
       version: OsmiumConstants.protocolVersion,
+      language: OsmiumI18n.languageCode,
       createClient: HttpClient.new,
     ),
     dismiss: (id) async {

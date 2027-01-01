@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keyboard_accessibility_name">Métodos abreviados del teclado físico de Osmium</string>
+    <string name="remote_keyboard_accessibility_description">Cuando la pantalla remota tiene el foco, los métodos abreviados del teclado físico se envían a la computadora remota. Si sales de la sesión o usas el teclado del celular, el celular procesa las pulsaciones.</string>
+</resources>

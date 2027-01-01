@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +36,75 @@ namespace osmium::video
         using Clock = std::chrono::steady_clock;
         Clock::time_point start{};
         uint64_t intervalNs = 0;
+    };
+
+    /// Tells a LAN from a VPN, which uses private addresses too but crosses the internet:
+    /// it has less bandwidth and drops packets larger than its tunnel, often 1280 bytes.
+    /// Observe() belongs to one thread, the rest may be read from any. What is known
+    /// holds for one `path` only.
+    class LanPath
+    {
+    public:
+        void Observe(uint32_t path, uint32_t rttMs, uint32_t lossPermille)
+        {
+            if (path != m_Path)
+            {
+                const bool migrated = m_Path != UINT32_MAX || path != 0;
+                m_Path = path;
+                m_State = State::Probing;
+                m_FarSamples = m_NearSamples = 0;
+                m_Lossy = false;
+                if (migrated)
+                {
+                    m_Known.store(uint64_t{path} << 2, std::memory_order_relaxed);
+                    return;
+                }
+            }
+            const bool heavyLoss = lossPermille >= kHeavyLossPermille;
+            if (rttMs == 0 && !heavyLoss) return;
+            const bool local = m_State == State::Local;
+            if (local && heavyLoss) m_Lossy = true;
+            const bool localSample = rttMs > 0 && rttMs <= kLocalRttMs && lossPermille < kCleanLossPermille;
+            const bool remoteSample = heavyLoss || rttMs > (local ? kLeaveLocalRttMs : kLocalRttMs);
+            const uint32_t nearRequired = m_Lossy && m_State == State::Remote ? kRecoverySamples : kNearSamples;
+            m_NearSamples = localSample ? (std::min)(m_NearSamples + 1, nearRequired) : 0;
+            m_FarSamples = remoteSample ? (std::min)(m_FarSamples + 1, kLeaveLocalSamples) : 0;
+            if (m_NearSamples >= nearRequired) m_State = State::Local;
+            else if (m_FarSamples >= (local ? kLeaveLocalSamples : kFarSamples)) m_State = State::Remote;
+            m_Known.store(uint64_t{path} << 2 | (m_State == State::Local && !m_Lossy ? kLargePackets : 0) |
+                (m_State == State::Remote ? kRemote : 0), std::memory_order_relaxed);
+        }
+
+        bool Remote(uint32_t path) const { return Knows(path, kRemote); }
+
+        /// Only once the path has proven local, and not after it lost much: a tunnel nearby
+        /// answers as fast as a LAN.
+        bool LargePackets(uint32_t path) const { return Knows(path, kLargePackets); }
+
+    private:
+        bool Knows(uint32_t path, uint64_t what) const
+        {
+            const uint64_t known = m_Known.load(std::memory_order_relaxed);
+            return known >> 2 == path && (known & what) != 0;
+        }
+
+        enum class State { Probing, Local, Remote };
+        static constexpr uint32_t kLocalRttMs = 8;
+        static constexpr uint32_t kLeaveLocalRttMs = 16;
+        static constexpr uint32_t kNearSamples = 3;
+        static constexpr uint32_t kRecoverySamples = 12;
+        static constexpr uint32_t kFarSamples = 4;
+        static constexpr uint32_t kLeaveLocalSamples = 8;
+        static constexpr uint32_t kCleanLossPermille = 20;
+        static constexpr uint32_t kHeavyLossPermille = 80;
+        static constexpr uint64_t kRemote = 1;
+        static constexpr uint64_t kLargePackets = 2;
+        std::atomic<uint64_t> m_Known{0};
+        uint32_t m_Path = UINT32_MAX;
+        uint32_t m_NearSamples = 0;
+        uint32_t m_FarSamples = 0;
+        State m_State = State::Probing;
+        bool m_Lossy = false;
     };
 
     constexpr int RelayCaptureFpsLimit(int bitrateKbps)

@@ -1,0 +1,5 @@
+"NSFaceIDUsageDescription" = "このデバイスでOsmiumのパスキーを作成または使用する際にFace IDで本人確認します。";
+"NSCameraUsageDescription" = "Osmiumのログイン用または接続用のQRコードを読み取ります。";
+"NSLocalNetworkUsageDescription" = "同じローカルネットワーク内のPCにリモート接続します。";
+"NSMicrophoneUsageDescription" = "マイクの転送を有効にしたとき、接続先のPCに音声を送信します。";
+"NSPhotoLibraryUsageDescription" = "QRコードの読み取り、プロフィール画像の変更、背景の設定、ファイル送信に使う写真を選択します。";
