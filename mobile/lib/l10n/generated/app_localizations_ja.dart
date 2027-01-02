@@ -2151,7 +2151,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get physicalKeyboardAccessibilityUnavailable => 'ユーザー補助の設定を開けません';
 
   @override
-  String get commandKeyMapping => 'Commandキーの割り当て';
+  String get commandKeyMapping => 'CommandをCtrlに割り当てる';
+
+  @override
+  String get commandKeyMappingOnMac => 'Macデバイスでも割り当てる';
 
   @override
   String get altCapsLockAsAltTab => 'Alt+CapsLockをAlt+Tabに割り当てる';

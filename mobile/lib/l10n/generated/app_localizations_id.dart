@@ -2245,7 +2245,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Pengaturan aksesibilitas sistem tidak bisa dibuka.';
 
   @override
-  String get commandKeyMapping => 'Pemetaan tombol Command';
+  String get commandKeyMapping => 'Petakan Command ke Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Petakan juga di perangkat Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Petakan Alt+CapsLock ke Alt+Tab';

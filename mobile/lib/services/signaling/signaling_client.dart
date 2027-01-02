@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:osmium_network/official_servers.dart';
 import 'package:osmium_network/server_trust.dart';
 import 'package:osmium_network/server_probe.dart';
@@ -255,8 +256,13 @@ class _Opening {
 }
 
 class SignalingClient {
-  SignalingClient() : _dial = _openSignal, _routeIpv4 = RouteIpv4Resolver(OsmiumConstants.protocolVersion);
-  SignalingClient.forTesting(this._dial) : _routeIpv4 = null;
+  SignalingClient()
+    : _dial = _openSignal,
+      _checkServer = ServerTrust.check,
+      _routeIpv4 = RouteIpv4Resolver(OsmiumConstants.protocolVersion);
+
+  @visibleForTesting
+  SignalingClient.forTesting(this._dial, this._checkServer) : _routeIpv4 = null;
 
   static const _relayTransportCaps = [
     'kcp-v1',
@@ -277,6 +283,7 @@ class SignalingClient {
   static const int offlineFailureThreshold = 3;
 
   final SignalingDial _dial;
+  final Future<String> Function(String) _checkServer;
   final RouteIpv4Resolver? _routeIpv4;
   SignalingSocket? _ws;
   _Opening? _opening;
@@ -796,7 +803,7 @@ class SignalingClient {
     _setState(SignalingConnectionState.connecting);
 
     try {
-      await ServerTrust.check(_serverUrl);
+      await _checkServer(_serverUrl);
       if (!_running || epoch != _socketEpoch) return;
       _stageClock..reset()..start();
       final opening = _opening = _Opening(_dial, _serverUrl);

@@ -2267,7 +2267,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d’ouvrir les réglages d’accessibilité du système';
 
   @override
-  String get commandKeyMapping => 'Affectation de la touche Commande';
+  String get commandKeyMapping => 'Associer Commande à Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Associer aussi sur les appareils Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Associer Alt+Verr. maj. à Alt+Tab';

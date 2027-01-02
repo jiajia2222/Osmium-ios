@@ -2260,7 +2260,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bedienungshilfen des Systems konnten nicht geöffnet werden';
 
   @override
-  String get commandKeyMapping => 'Zuordnung der Befehlstaste';
+  String get commandKeyMapping => 'Befehlstaste als Strg senden';
+
+  @override
+  String get commandKeyMappingOnMac => 'Auch bei Mac-Geräten';
 
   @override
   String get altCapsLockAsAltTab => 'Alt+Feststelltaste als Alt+Tab senden';

@@ -2222,7 +2222,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open Accessibility settings';
 
   @override
-  String get commandKeyMapping => 'Command key mapping';
+  String get commandKeyMapping => 'Map Command to Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Also map on Mac devices';
 
   @override
   String get altCapsLockAsAltTab => 'Map Alt+CapsLock to Alt+Tab';

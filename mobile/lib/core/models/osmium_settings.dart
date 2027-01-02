@@ -100,6 +100,7 @@ class OsmiumSettings {
     this.autoShowIme = false,
     this.altCapsLockAsAltTab = false,
     this.commandKeyMapping = CommandKeyMapping.ctrl,
+    this.commandKeyMappingOnMac = false,
     this.enableHaptics = true,
     this.desiredWidth = 1920,
     this.desiredHeight = 1080,
@@ -165,6 +166,14 @@ class OsmiumSettings {
   final bool autoShowIme;
   final bool altCapsLockAsAltTab;
   final CommandKeyMapping commandKeyMapping;
+
+  /// A Mac has both keys itself, so it is left out unless asked for.
+  final bool commandKeyMappingOnMac;
+
+  bool mapsCommandToCtrl(String hostPlatform) =>
+      commandKeyMapping == CommandKeyMapping.ctrl &&
+      (hostPlatform != 'macos' || commandKeyMappingOnMac);
+
   final bool enableHaptics;
   final int desiredWidth;
   final int desiredHeight;
@@ -318,6 +327,7 @@ class OsmiumSettings {
     bool? autoShowIme,
     bool? altCapsLockAsAltTab,
     CommandKeyMapping? commandKeyMapping,
+    bool? commandKeyMappingOnMac,
     bool? enableHaptics,
     int? desiredWidth,
     int? desiredHeight,
@@ -384,6 +394,8 @@ class OsmiumSettings {
       altCapsLockAsAltTab:
           altCapsLockAsAltTab ?? this.altCapsLockAsAltTab,
       commandKeyMapping: commandKeyMapping ?? this.commandKeyMapping,
+      commandKeyMappingOnMac:
+          commandKeyMappingOnMac ?? this.commandKeyMappingOnMac,
       enableHaptics: enableHaptics ?? this.enableHaptics,
       desiredWidth: desiredWidth ?? this.desiredWidth,
       desiredHeight: desiredHeight ?? this.desiredHeight,
@@ -454,6 +466,7 @@ class OsmiumSettings {
     'autoShowIme': autoShowIme,
     'altCapsLockAsAltTab': altCapsLockAsAltTab,
     'commandKeyMapping': commandKeyMapping.index,
+    'commandKeyMappingOnMac': commandKeyMappingOnMac,
     'enableHaptics': enableHaptics,
     'desiredWidth': desiredWidth,
     'desiredHeight': desiredHeight,
@@ -605,6 +618,7 @@ class OsmiumSettings {
       pinchZoomEnabled: json['pinchZoomEnabled'] != false,
       autoShowIme: json['autoShowIme'] == true,
       altCapsLockAsAltTab: json['altCapsLockAsAltTab'] == true,
+      commandKeyMappingOnMac: json['commandKeyMappingOnMac'] == true,
       commandKeyMapping: enumAt(
         CommandKeyMapping.values,
         json['commandKeyMapping'],

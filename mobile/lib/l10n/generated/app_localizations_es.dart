@@ -2278,7 +2278,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pueden abrir los ajustes de accesibilidad del sistema.';
 
   @override
-  String get commandKeyMapping => 'Asignación de la tecla Comando';
+  String get commandKeyMapping => 'Asignar Comando a Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Asignar también en dispositivos Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Asignar Alt+Bloq Mayús a Alt+Tab';
@@ -7876,7 +7879,10 @@ class AppLocalizationsEsMx extends AppLocalizationsEs {
       'No se puede abrir la configuración de accesibilidad del sistema.';
 
   @override
-  String get commandKeyMapping => 'Asignación de la tecla Comando';
+  String get commandKeyMapping => 'Asignar Comando a Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Asignar también en dispositivos Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Asignar Alt+Bloq Mayús a Alt+Tab';

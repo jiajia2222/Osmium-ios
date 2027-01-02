@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/services/engine/osmium_engine.dart';
@@ -138,7 +139,10 @@ class _Socket extends StreamView<dynamic> implements SignalingSocket {
 class _Signaling extends SignalingClient {
   _Signaling(_Socket socket, int Function() now)
     : _window = ReconnectWindow(now),
-      super.forTesting((_, {required poll}) async => socket);
+      super.forTesting((_, {required poll}) async => socket, (address) async {
+        expect(address, 'https://signaling.invalid');
+        return address;
+      });
   final ReconnectWindow _window;
   @override
   ReconnectWindow get reconnectWindow => _window;
@@ -171,6 +175,7 @@ class _Harness {
       serverUrl: 'https://signaling.invalid',
       deviceId: '123456789',
       deviceName: 'Controller',
+      ltoken: 'test-account-token',
       instanceId: 'abcdefghijklmnopqrstuvwx',
     );
     await socket.untilSent('register');
@@ -211,6 +216,7 @@ void _test(String name, Future<void> Function(_Harness h) body) {
 }
 
 void main() {
+  FlutterSecureStorage.setMockInitialValues({});
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final code in <Object>[4005, 'HOST_BUSY']) {
     _test(
@@ -233,8 +239,12 @@ void main() {
         final next = h.socket.requests.last;
         expect(next['sessionId'], isNot(first['sessionId']));
         expect(next['clientPublicKey'], isNot(first['clientPublicKey']));
+        expect(first['deviceProof'], allOf(isA<String>(), isNotEmpty));
+        expect(next['deviceProof'], allOf(isA<String>(), isNotEmpty));
+        expect(next['deviceProof'], isNot(first['deviceProof']));
         expect(next, {
           ...first,
+          'deviceProof': next['deviceProof'],
           'sessionId': next['sessionId'],
           'clientPublicKey': next['clientPublicKey'],
         });

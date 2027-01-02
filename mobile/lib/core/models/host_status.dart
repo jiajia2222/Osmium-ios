@@ -107,6 +107,7 @@ typedef HostInputBackend = ({
 
 class HostSessionStatusDto {
   const HostSessionStatusDto({
+    this.platform = '',
     this.activeDisplayIndex = 0,
     this.displayFirstFrameId = 0,
     this.nativeWidth = 1920,
@@ -143,6 +144,8 @@ class HostSessionStatusDto {
     this.sessionVirtualDisplay,
   });
 
+  /// Empty until the host reports it.
+  final String platform;
   final int activeDisplayIndex;
   final int displayFirstFrameId;
   final int nativeWidth;
@@ -186,6 +189,8 @@ class HostSessionStatusDto {
     final displays = hostDisplayEntries(json).map(HostDisplayDto.fromJson).toList();
     final desktopPair = json['desktopPair'];
     return HostSessionStatusDto(
+      // Windows sends no platform.
+      platform: (json['platform'] ?? 'windows').toString(),
       activeDisplayIndex: (json['activeDisplayIndex'] as num?)?.toInt() ?? 0,
       displayFirstFrameId: (json['displayFirstFrameId'] as num?)?.toInt() ?? 0,
       nativeWidth: (json['nativeWidth'] as num?)?.toInt() ?? 1920,

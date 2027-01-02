@@ -2164,7 +2164,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get physicalKeyboardAccessibilityUnavailable => '시스템 접근성 설정을 열 수 없습니다';
 
   @override
-  String get commandKeyMapping => 'Command 키 매핑';
+  String get commandKeyMapping => 'Command를 Ctrl로 매핑';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mac 기기에서도 매핑';
 
   @override
   String get altCapsLockAsAltTab => 'Alt+CapsLock을 Alt+Tab으로 매핑';

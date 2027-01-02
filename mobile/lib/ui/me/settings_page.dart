@@ -373,18 +373,27 @@ class ControlSettingsPage extends ConsumerWidget {
                             ),
                           if (Platform.isIOS) ...[
                             const MobileDivider(),
-                            MobileOptionTile<CommandKeyMapping>(
+                            _SwitchRow(
                               title: context.l10n.commandKeyMapping,
-                              options: CommandKeyMapping.values,
-                              value: s.commandKeyMapping,
-                              labelFor: (mapping) =>
-                                  mapping == CommandKeyMapping.ctrl
-                                  ? 'Ctrl'
-                                  : 'Windows',
-                              onSelected: (mapping) => update(
-                                s.copyWith(commandKeyMapping: mapping),
+                              value: s.commandKeyMapping == CommandKeyMapping.ctrl,
+                              onChanged: (v) => update(
+                                s.copyWith(
+                                  commandKeyMapping: v
+                                      ? CommandKeyMapping.ctrl
+                                      : CommandKeyMapping.win,
+                                ),
                               ),
                             ),
+                            if (s.commandKeyMapping == CommandKeyMapping.ctrl) ...[
+                              const MobileDivider(),
+                              _SwitchRow(
+                                title: context.l10n.commandKeyMappingOnMac,
+                                value: s.commandKeyMappingOnMac,
+                                onChanged: (v) => update(
+                                  s.copyWith(commandKeyMappingOnMac: v),
+                                ),
+                              ),
+                            ],
                           ],
                           const MobileDivider(),
                           _SwitchRow(

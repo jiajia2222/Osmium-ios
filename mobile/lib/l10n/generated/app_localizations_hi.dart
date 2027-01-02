@@ -2230,7 +2230,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'सिस्टम की सुलभता सेटिंग नहीं खुली';
 
   @override
-  String get commandKeyMapping => 'Command कुंजी मैपिंग';
+  String get commandKeyMapping => 'Command को Ctrl से मैप करें';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mac डिवाइस पर भी मैप करें';
 
   @override
   String get altCapsLockAsAltTab => 'Alt+CapsLock को Alt+Tab से मैप करें';

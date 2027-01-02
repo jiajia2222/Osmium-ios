@@ -2239,7 +2239,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось открыть настройки специальных возможностей';
 
   @override
-  String get commandKeyMapping => 'Назначение клавиши Command';
+  String get commandKeyMapping => 'Передавать Command как Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Также для устройств Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Передавать Alt+CapsLock как Alt+Tab';

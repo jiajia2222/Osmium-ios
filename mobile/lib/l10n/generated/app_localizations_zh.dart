@@ -2117,7 +2117,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get physicalKeyboardAccessibilityUnavailable => '无法打开系统无障碍设置';
 
   @override
-  String get commandKeyMapping => 'Command键映射';
+  String get commandKeyMapping => 'Command键映射为Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mac设备也映射';
 
   @override
   String get altCapsLockAsAltTab => 'Alt+CapsLock映射为Alt+Tab';
@@ -7298,7 +7301,10 @@ class AppLocalizationsZhHk extends AppLocalizationsZh {
   String get physicalKeyboardAccessibilityUnavailable => '無法開啟系統無障礙設定';
 
   @override
-  String get commandKeyMapping => 'Command鍵映射';
+  String get commandKeyMapping => '將Command鍵映射至Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mac裝置也映射';
 
   @override
   String get altCapsLockAsAltTab => '將Alt+CapsLock映射至Alt+Tab';
@@ -12483,7 +12489,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get physicalKeyboardAccessibilityUnavailable => '無法開啟系統無障礙設定';
 
   @override
-  String get commandKeyMapping => 'Command鍵對應';
+  String get commandKeyMapping => '將Command鍵對應為Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mac裝置也對應';
 
   @override
   String get altCapsLockAsAltTab => '將Alt+CapsLock對應為Alt+Tab';

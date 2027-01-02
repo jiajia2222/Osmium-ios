@@ -1443,6 +1443,8 @@ abstract class AppLocalizations {
 
   String get commandKeyMapping;
 
+  String get commandKeyMappingOnMac;
+
   String get altCapsLockAsAltTab;
 
   String get altCapsLockAsAltTabHint;

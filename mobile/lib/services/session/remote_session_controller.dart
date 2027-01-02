@@ -4168,7 +4168,7 @@ class RemoteSessionController extends ChangeNotifier {
   /// Control becomes Win when Command takes over Ctrl, as on the Mac client,
   /// so neither modifier is lost.
   WinKeySpec _mapCommandKey(WinKeySpec key) {
-    if (!Platform.isIOS || _settings.commandKeyMapping != CommandKeyMapping.ctrl) {
+    if (!Platform.isIOS || !_settings.mapsCommandToCtrl(_hostStatus.platform)) {
       return key;
     }
     if (key.vk == WinKeys.lWin.vk) return WinKeys.lCtrl;

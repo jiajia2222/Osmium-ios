@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 import 'package:osmium_network/https_channel.dart';
+import 'package:osmium_network/official_servers.dart';
 
 class _Socket extends Stream<dynamic> implements SignalingSocket {
   _Socket(this.protocol);
@@ -66,7 +67,7 @@ class _Check {
 class _Harness {
   _Harness(this.tester) {
     client.start(
-      serverUrl: 'https://signaling.invalid',
+      serverUrl: OfficialServers.optimized,
       deviceId: '123456789',
       deviceName: 'test',
       instanceId: 'abcdefghijklmnopqrstuvwx',
@@ -81,12 +82,16 @@ class _Harness {
     final opening = Completer<SignalingSocket>();
     openings.add(opening);
     return opening.future;
+  }, (address) async {
+    if (!OfficialServers.isOfficial(address)) throw StateError('Unexpected origin');
+    return address;
   });
 
   Future<void> pump([int milliseconds = 0]) =>
       tester.pump(Duration(milliseconds: milliseconds));
 
   Future<_Socket> open(int index, {String protocol = 'test'}) async {
+    await pump();
     final socket = _Socket(protocol);
     openings[index].complete(socket);
     await pump();
@@ -122,6 +127,7 @@ void _test(String name, Future<void> Function(_Harness) body) {
   testWidgets(name, (tester) async {
     final h = _Harness(tester);
     try {
+      await h.pump();
       await body(h);
     } finally {
       h.client.dispose();
@@ -131,6 +137,29 @@ void _test(String name, Future<void> Function(_Harness) body) {
 }
 
 void main() {
+  testWidgets('identity verification must succeed before a transport opens', (tester) async {
+    var checked = false;
+    var dialed = false;
+    final client = SignalingClient.forTesting((url, {required poll}) async {
+      dialed = true;
+      throw StateError('Unexpected dial');
+    }, (address) async {
+      checked = true;
+      throw const FormatException();
+    });
+    try {
+      client.start(serverUrl: 'https://signaling.invalid', deviceId: '123456789', deviceName: 'test');
+      await tester.pump();
+      expect(checked, isTrue);
+      expect(dialed, isFalse);
+      expect(client.canRequestRelay, isFalse);
+      expect(client.state, SignalingConnectionState.disconnected);
+    } finally {
+      client.dispose();
+      await tester.pump();
+    }
+  });
+
   _test('retain cooldown notices even when the old controller is gone', (h) async {
     final socket = await h.register(0);
     socket._incoming.add(jsonEncode({'type': 'connect_cooldown', 'remainingMs': 2210}));
@@ -141,7 +170,9 @@ void main() {
         'sessionId': 'rejected', 'remainingMs': 3000, 'cooldownMs': 9000}));
     await h.pump();
     expect(window.remainingMs, inInclusiveRange(2500, 3000));
-    h.client.updateServerUrl('https://new.invalid');
+    expect(() => h.client.updateServerUrl('https://new.invalid'), throwsStateError);
+    expect(window.remainingMs, greaterThan(0));
+    h.client.updateServerUrl(OfficialServers.international);
     expect(window.remainingMs, 0);
   });
 
@@ -262,7 +293,7 @@ void main() {
     expect(check.result, isFalse);
     await h.pump(60000);
     expect(h.polls, [false]);
-    h.client.updateServerUrl('https://another.invalid');
+    h.client.updateServerUrl(OfficialServers.international);
     await h.register(1);
     expect(h.client.registrationError, isNull);
   });
@@ -339,6 +370,7 @@ void main() {
     await h.pump();
     expect(h.client.state, SignalingConnectionState.disconnected);
     final check = h.check();
+    await h.pump();
     expect(h.polls, [false, false]);
     final next = await h.open(1);
     expect(check.result, isNull);

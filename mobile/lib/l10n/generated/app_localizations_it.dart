@@ -2256,7 +2256,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile aprire le impostazioni di accessibilità del sistema';
 
   @override
-  String get commandKeyMapping => 'Mappatura tasto Comando';
+  String get commandKeyMapping => 'Mappa Comando su Ctrl';
+
+  @override
+  String get commandKeyMappingOnMac => 'Mappa anche sui dispositivi Mac';
 
   @override
   String get altCapsLockAsAltTab => 'Mappa Alt+Bloc Maiusc su Alt+Tab';
